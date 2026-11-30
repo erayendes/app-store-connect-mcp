@@ -2,7 +2,7 @@
 
 🇬🇧 English · 🇹🇷 [Türkçe](SETUP_tr.md)
 
-Without a profile argument, Heimdall starts **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only. No write tools are listed, even with `ASC_READ_ONLY=false`. Tools can be listed without credentials; live account reads need credentials. For full use, run `npx -y @erayendes/asc-mcp setup` in a terminal and pick profiles. An unknown or retired profile name still gives only the `asc__profile_unknown` notice.
+Without a profile argument, Heimdall starts **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only. No write tools are listed, even with `ASC_READ_ONLY=false`. Tools can be listed without credentials; live account reads need credentials. For full use, run `npx -y @erayendes/asc-mcp@beta setup` in a terminal and pick profiles. An unknown or retired profile name still gives only the `asc__profile_unknown` notice.
 
 Heimdall runs anywhere Node.js **20.19+** runs: macOS, Linux and Windows. One feature is macOS-only: keeping the `.p8` key in the **macOS Keychain**. On Linux and Windows, setup saves the path to the key file instead. One more difference: automatic registration with the Claude desktop app currently works on macOS only.
 
@@ -20,7 +20,7 @@ If this is the first API key on the account, the Account Holder has to enable AP
 
 Open a terminal:
 ```bash
-npx -y @erayendes/asc-mcp setup
+npx -y @erayendes/asc-mcp@beta setup
 ```
 
 **Do it in your browser.** Setup first asks whether to continue in the browser or the terminal; pick the browser. A page opens on your own computer and walks you through the four steps below.
@@ -96,7 +96,7 @@ No two AI apps share a settings file. Setup registers your profiles, with ASC-Co
 To have Heimdall in some projects and not everywhere, pick **In chosen projects** at the start of setup in the browser. It lists the projects your AI apps have opened, with a column per app: tick a project and the apps you use it in, or add another folder with **Add project**. From the terminal, or from your AI app, the same is one command run in that project:
 
 ```bash
-npx -y @erayendes/asc-mcp register analytics --scope=project
+npx -y @erayendes/asc-mcp@beta register analytics --scope=project
 ```
 
 It writes the project's own files at the repository root: `.mcp.json` (Claude Code, which asks once before starting them; a profile also registered for all projects keeps that entry), `.codex/config.toml` (Codex, which reads it only in a project you trust), `.agents/mcp_config.json` (Antigravity), `.cursor/mcp.json` and `.vscode/mcp.json`. Claude Desktop and Windsurf have no project file. Commit them and every worktree has the same servers. They hold no key: a teammate who opens the project without one sees a single tool that says to run `setup` or turn the server off. Your key still comes from `setup`, once per computer.
@@ -115,7 +115,7 @@ The steps are the same, just easier: you pick what you need, the page tells you 
 
 You don't have to install everything up front. Start with the few profiles you need and add more as your project grows.
 
-- **Run setup again**: `npx -y @erayendes/asc-mcp setup`.
+- **Run setup again**: `npx -y @erayendes/asc-mcp@beta setup`.
 - It reuses your credentials and shows the pickers again.
 - Apps and profiles come pre-ticked the way they are now. Tick or untick; setup adds and removes them in every app you selected. An app you untick loses Heimdall.
 - Coming from 2.x? Profile names changed in 3.0: `app-info` is now `general`, and most sub-profiles were cut again. Setup doesn't translate the old names. It removes the entries whose profile no longer exists, when they are Heimdall's own and carry no credentials or `envFile` of their own; any others it lists and leaves alone. Then you pick your profiles again. Until you do, a server with an old name shows a single tool that says so. A 2.x entry that ran without a profile is left alone and now starts ASC-Default, the read-only starter set. After setup, you can remove that entry from your app’s MCP settings to avoid duplicate read tools.
@@ -126,7 +126,7 @@ Ask the AI. Heimdall finds the tool and, if needed, tells you how to add it. So 
 
 ## Using Heimdall in Xcode 27
 
-1. If you haven't yet, run `npx -y @erayendes/asc-mcp setup` once. Your key goes into the Keychain.
+1. If you haven't yet, run `npx -y @erayendes/asc-mcp@beta setup` once. Your key goes into the Keychain.
 2. Xcode → Settings → Intelligence → Plug-ins → **Add Plug-in…**
 3. Choose **Add from URL** and paste `https://github.com/erayendes/app-store-connect-mcp`.
 
@@ -154,7 +154,7 @@ Read-only mode, trying changes without making them, a second App Store Connect a
 Start with the local report:
 
 ```bash
-npx -y @erayendes/asc-mcp doctor
+npx -y @erayendes/asc-mcp@beta doctor
 ```
 
 `doctor` reports your Node and package versions, stable or beta release channel, each MCP client found, and its Heimdall entries and profile selections. It checks ASC-Core separately for each settings file and reports credential availability from the environment or shared config: whether a Keychain item is present or a key file is readable. It reports a next step for each problem.

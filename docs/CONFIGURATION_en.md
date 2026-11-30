@@ -2,13 +2,13 @@
 
 🇬🇧 English · 🇹🇷 [Türkçe](CONFIGURATION_tr.md)
 
-Without a profile argument, Heimdall starts **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only. No write tools are listed, even with `ASC_READ_ONLY=false`. Tools can be listed without credentials; live account reads need credentials. For full use, run `npx -y @erayendes/asc-mcp setup` in a terminal and pick profiles. An unknown or retired profile name still gives only the `asc__profile_unknown` notice.
+Without a profile argument, Heimdall starts **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only. No write tools are listed, even with `ASC_READ_ONLY=false`. Tools can be listed without credentials; live account reads need credentials. For full use, run `npx -y @erayendes/asc-mcp@beta setup` in a terminal and pick profiles. An unknown or retired profile name still gives only the `asc__profile_unknown` notice.
 
 Most people never need this page: [setup](SETUP_en.md) saves everything Heimdall needs. Read on if you want to lock the AI out of changes, try a change without making it, use a second App Store Connect account, or run Heimdall without setup (in CI, for example).
 
 **Setup asks the two you are most likely to want**, and saves the answers next to your key, so every profile reads them and no app config is touched:
 
-- **How careful Heimdall is with changes:** ask before risky changes (the default), ask before every change, or read-only. `npx -y @erayendes/asc-mcp register --read-only` (or `--confirm`, `--confirm-risky`) sets the same answer without the key, so your AI app can do it for you. A flag or environment variable below still wins, and can only make it stricter.
+- **How careful Heimdall is with changes:** ask before risky changes (the default), ask before every change, or read-only. `npx -y @erayendes/asc-mcp@beta register --read-only` (or `--confirm`, `--confirm-risky`) sets the same answer without the key, so your AI app can do it for you. A flag or environment variable below still wins, and can only make it stricter.
 - **How review replies sound**, asked when you pick review replies: brand voice, phrases a reply must never use and the support URL. The `ASC_REVIEWS_*` variables below still win.
 
 `asc__status` shows the mode in effect. Restart your AI app after changing it.
@@ -144,7 +144,7 @@ Two ways, no extra setup needed:
 - **A separate settings folder.** Run setup once for the second account with its own folder:
 
   ```bash
-  ASC_CONFIG_DIR=~/.config/asc-clientB npx -y @erayendes/asc-mcp setup
+  ASC_CONFIG_DIR=~/.config/asc-clientB npx -y @erayendes/asc-mcp@beta setup
   ```
 
   Setup removes Heimdall from every app you leave unticked, so do not untick them. Choose the terminal when it asks, and answer **n** at *Apply these changes?*: the key is saved by then, and your first account's servers stay as they are. Then put the same `ASC_CONFIG_DIR` in the second server's `env` block. Each folder keeps its own key, Vendor number and Bundle ID.

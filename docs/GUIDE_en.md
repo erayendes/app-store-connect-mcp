@@ -2,7 +2,7 @@
 
 🇬🇧 English · 🇹🇷 [Türkçe](GUIDE_tr.md)
 
-Without a profile argument, Heimdall starts **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only. No write tools are listed, even with `ASC_READ_ONLY=false`. Tools can be listed without credentials; live account reads need credentials. For full use, run `npx -y @erayendes/asc-mcp setup` in a terminal and pick profiles. An unknown or retired profile name still gives only the `asc__profile_unknown` notice.
+Without a profile argument, Heimdall starts **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only. No write tools are listed, even with `ASC_READ_ONLY=false`. Tools can be listed without credentials; live account reads need credentials. For full use, run `npx -y @erayendes/asc-mcp@beta setup` in a terminal and pick profiles. An unknown or retired profile name still gives only the `asc__profile_unknown` notice.
 
 Apple's API has traps that return a plausible answer instead of an error — three-letter territory codes, the two meanings of a 403, what has to go to review together. They are collected in [What Apple's API doesn't tell you](PITFALLS_en.md).
 
@@ -90,7 +90,7 @@ A prompt only appears when all the tools it uses are installed. Each one stops b
 
 > **You:** Is there a tool for managing in-app events? *(you haven't installed `marketing`)*
 >
-> **AI:** *(calls `asc__search_tools`)* Yes: the `app_events__*` tools, in `marketing:app-events`, which isn't installed. With your yes I can run `npx -y @erayendes/asc-mcp register marketing:app-events` to add it; then restart the app.
+> **AI:** *(calls `asc__search_tools`)* Yes: the `app_events__*` tools, in `marketing:app-events`, which isn't installed. With your yes I can run `npx -y @erayendes/asc-mcp@beta register marketing:app-events` to add it; then restart the app.
 
 > - Submit version 3.2 for review and start a phased release once it's approved.
 > - Show last week's TestFlight crash reports grouped by device model.
