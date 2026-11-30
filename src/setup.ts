@@ -1619,25 +1619,50 @@ export function runRegister(specs: string[], clientIds?: string[], writeMode?: W
     }
   }
 
-  // Codex refuses a CODEX_HOME that does not exist and leaves a tmp/ in it.
-  const codexHome = root && clients.some((c) => c.id === 'codex') ? join(root, '.codex') : undefined;
-  const hadCodex = codexHome !== undefined && existsSync(codexHome);
-  const hadTmp = codexHome !== undefined && existsSync(join(codexHome, 'tmp'));
-  if (codexHome) mkdirSync(codexHome, { recursive: true });
-  let changed = false;
-  try {
-    changed = registerWith(clients, specs, root !== undefined);
-  } finally {
-    if (codexHome) {
-      if (!hadTmp) rmSync(join(codexHome, 'tmp'), { recursive: true, force: true });
-      if (!hadCodex && !readdirSync(codexHome).length) rmSync(codexHome, { recursive: true, force: true });
-    }
-  }
+  const changed = root ? inCodexHome(root, clients, () => registerWith(clients, specs, true)) : registerWith(clients, specs);
   if (root && changed) {
     console.log(`\nWritten in ${root}. Commit these files so worktrees and teammates get the same servers; ` +
       'they hold no key. A teammate without one sees a single tool that says how to set it up.' +
       (clients.some((c) => c.id === 'codex') ? '\nCodex reads .codex/config.toml only in a project you have marked as trusted.' : ''));
   }
+}
+
+/**
+ * Runs `fn` with a project's `.codex` folder in place when Codex is among the
+ * clients: Codex refuses a CODEX_HOME that does not exist and leaves a tmp/ in
+ * it, so the folder is made for the call and tidied up after.
+ */
+export function inCodexHome<T>(root: string, clients: McpClient[], fn: () => T): T {
+  if (!clients.some((c) => c.id === 'codex')) return fn();
+  const codexHome = join(root, '.codex');
+  const hadCodex = existsSync(codexHome);
+  const hadTmp = existsSync(join(codexHome, 'tmp'));
+  mkdirSync(codexHome, { recursive: true });
+  try {
+    return fn();
+  } finally {
+    if (!hadTmp) rmSync(join(codexHome, 'tmp'), { recursive: true, force: true });
+    if (!hadCodex && !readdirSync(codexHome).length) rmSync(codexHome, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Setup's plan for one project: the chosen apps get exactly `specs`, and an app
+ * left unticked loses what Heimdall had written in this project. Codex is read
+ * only when chosen or when the project already has its file, since reading it
+ * means running Codex.
+ */
+export function planProject(root: string, ids: string[], specs: string[]): ClientPlan[] {
+  const all = projectClients(root);
+  const chosen = all.filter((c) => ids.includes(c.id));
+  const others = all.filter((c) => !ids.includes(c.id) && (c.id !== 'codex' || existsSync(join(root, '.codex', 'config.toml'))));
+  return inCodexHome(root, [...chosen, ...others], () => {
+    const { perClient, stale } = registeredAcross(chosen);
+    return [
+      ...planChanges(chosen, specs, perClient, { prune: true, stale }),
+      ...plansForUnticked(chosen, [...chosen, ...others]),
+    ];
+  });
 }
 
 /** Plans, prints and applies; true when anything was to change. */

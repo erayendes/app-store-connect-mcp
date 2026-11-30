@@ -9,7 +9,7 @@ import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { runInNewContext, Script } from 'node:vm';
 // Listing the AI apps on this machine asks some of them over their CLI, which
 // takes seconds; the tests that read the state allow for it.
@@ -246,5 +246,121 @@ describe('setup --web, registration confirmation', () => {
       { mark: '-', name: 'ASC-AppInfo', note: 'its profile app-info no longer exists' },
       { mark: 'o', name: 'ASC-Access', note: 'its profile access:users no longer exists; left as it is' },
     ]);
+  });
+});
+
+describe.skipIf(!canListen)('setup --web, in chosen projects', () => {
+  const project = () => mkdtempSync(join(tmpdir(), 'asc-proj-'));
+
+  it('offers the repositories the apps know, without the home folder, worktrees, chat folders or folders that are gone', async () => {
+    const repo = () => {
+      const dir = project();
+      mkdirSync(join(dir, '.git'));
+      return dir;
+    };
+    const known = repo();
+    const worktree = join(known, '.claude', 'worktrees', 'x');
+    mkdirSync(worktree, { recursive: true });
+    writeFileSync(join(worktree, '.git'), 'gitdir: elsewhere');
+    const trusted = repo();
+    // Codex trusts the folder it makes for a chat outside any project: not a project.
+    const chat = project();
+    writeFileSync(join(isolatedHome, '.claude.json'), JSON.stringify({ projects: {
+      [known]: {}, [worktree]: {}, [isolatedHome]: {}, '/no/such/folder': {},
+    } }));
+    mkdirSync(join(isolatedHome, '.codex'), { recursive: true });
+    writeFileSync(join(isolatedHome, '.codex', 'config.toml'), `[projects."${known}"]\ntrust_level = "trusted"\n\n[projects."${trusted}"]\ntrust_level = "trusted"\n\n[projects."${chat}"]\ntrust_level = "trusted"\n`);
+    try {
+      const state = await (await post('state')).json();
+      const paths = state.projects.map((p: any) => p.path);
+      expect(paths).toContain(known);
+      expect(paths).toContain(trusted);
+      expect(paths).not.toContain(worktree);
+      expect(paths).not.toContain(isolatedHome);
+      expect(paths).not.toContain('/no/such/folder');
+      expect(paths).not.toContain(chat);
+      expect(state.projects.find((p: any) => p.path === known).clients.sort()).toEqual(['claude', 'codex']);
+      // Apps with a project file only: Claude Desktop and Windsurf have none.
+      expect(state.projectApps.length).toBeGreaterThan(0);
+      for (const a of state.projectApps) expect(['claude', 'codex', 'antigravity', 'vscode', 'cursor']).toContain(a.id);
+    } finally {
+      rmSync(join(isolatedHome, '.claude.json'), { force: true });
+      rmSync(join(isolatedHome, '.codex'), { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it('plans each project apart, says what the apps will not do by themselves, and writes nothing in a dry run', async () => {
+    const root = project();
+    writeFileSync(join(isolatedHome, '.claude.json'), JSON.stringify({ mcpServers: {
+      'ASC-Analytics': { command: 'npx', args: ['-y', PACKAGE, 'analytics'] },
+    } }));
+    try {
+      const state = await (await post('state')).json();
+      const analytics = state.rows.find((r: any) => r.name === 'analytics').index;
+      expect((await post('plan', { scope: 'project', picked: [analytics], projects: [] })).status).toBe(400);
+      expect((await post('plan', { scope: 'project', picked: [analytics], projects: [{ path: '/no/such/folder', clients: ['claude'] }] })).status).toBe(400);
+      expect((await post('plan', { scope: 'project', picked: [analytics], projects: [{ path: root, clients: [] }] })).status).toBe(400);
+
+      const body = { scope: 'project', picked: [analytics], projects: [{ path: root, clients: ['claude', 'cursor', 'codex'] }] };
+      const planned = await (await post('plan', body)).json();
+      const name = basename(root);
+      const claude = planned.plan.find((p: any) => p.client === 'Claude Code');
+      expect(claude).toMatchObject({ project: name, add: ['ASC-Analytics', 'ASC-Core'] });
+      expect(planned.plan.find((p: any) => p.client === 'Cursor').project).toBe(name);
+      const notes = planned.notes.join('\n');
+      expect(notes).toMatch(/Claude Code asks once/);
+      expect(notes).toMatch(/ASC-Analytics set up for every project, and that one wins/);
+      expect(notes).toMatch(new RegExp(`Codex .* only in a project you trust\\. Not trusted yet: ${name}`));
+
+      await post('verify', {
+        keyId: 'DEMO123456',
+        issuerId: '57246e4f-1a2b-4c3d-9e8f-0123456789ab',
+        pem: '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----',
+      });
+      const applied = await (await post('apply', body)).json();
+      expect(applied.lines.some((l: string) => l.startsWith(`${name} — `))).toBe(true);
+      expect(() => readFileSync(join(root, '.mcp.json'))).toThrow();
+    } finally {
+      rmSync(join(isolatedHome, '.claude.json'), { force: true });
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe('setup in a project, applied', () => {
+  it('writes only the ticked apps\' files, and an unticked app loses what it had', async () => {
+    const { planProject, applyPlan } = await import('../src/setup.js');
+    const root = mkdtempSync(join(tmpdir(), 'asc-proj-'));
+    try {
+      applyPlan(planProject(root, ['claude', 'cursor'], ['analytics']), () => {}, false);
+      expect(Object.keys(JSON.parse(readFileSync(join(root, '.mcp.json'), 'utf8')).mcpServers)).toEqual(['ASC-Analytics', 'ASC-Core']);
+      expect(Object.keys(JSON.parse(readFileSync(join(root, '.cursor', 'mcp.json'), 'utf8')).mcpServers)).toEqual(['ASC-Analytics', 'ASC-Core']);
+      expect(() => readFileSync(join(root, '.vscode', 'mcp.json'))).toThrow();
+
+      applyPlan(planProject(root, ['claude'], ['analytics']), () => {}, false);
+      expect(JSON.parse(readFileSync(join(root, '.cursor', 'mcp.json'), 'utf8')).mcpServers).toEqual({});
+      expect(Object.keys(JSON.parse(readFileSync(join(root, '.mcp.json'), 'utf8')).mcpServers)).toEqual(['ASC-Analytics', 'ASC-Core']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('which store platforms a project builds', () => {
+  it('reads Xcode SDKs, Swift package platforms and the ios/ and android/ folders, and nothing in other projects', async () => {
+    const { appPlatforms } = await import('../src/clients.js');
+    const root = mkdtempSync(join(tmpdir(), 'asc-app-'));
+    try {
+      expect(appPlatforms(root)).toEqual([]);
+      mkdirSync(join(root, 'android'));
+      mkdirSync(join(root, 'mac', 'App.xcodeproj'), { recursive: true });
+      writeFileSync(join(root, 'mac', 'App.xcodeproj', 'project.pbxproj'), 'SDKROOT = macosx;\nSDKROOT = iphoneos;');
+      writeFileSync(join(root, 'Package.swift'), 'platforms: [.watchOS(.v10)]');
+      // A worktree's copy is not the project.
+      mkdirSync(join(root, 'worktrees', 'ios'), { recursive: true });
+      expect(appPlatforms(root)).toEqual(['iOS', 'macOS', 'watchOS', 'Android']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

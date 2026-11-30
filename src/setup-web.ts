@@ -17,7 +17,10 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
+import { basename, isAbsolute, join } from 'node:path';
+import { homedir } from 'node:os';
 import type { AddressInfo } from 'node:net';
 import { readSharedConfig, type ReviewsBrand } from './core/shared-config.js';
 import { loadConfig } from './core/config.js';
@@ -34,6 +37,10 @@ import {
   HEIMDALL_VERSION,
   claudeDesktop,
   PACKAGE,
+  knownProjects,
+  appPlatforms,
+  projectClients,
+  readRegistrations,
 } from './clients.js';
 import { TOKENS_PER_TOOL } from './profiles.js';
 import {
@@ -63,6 +70,8 @@ import {
   adminRequestMessage,
   neededRole,
   leafRows,
+  inCodexHome,
+  planProject,
   type ClientPlan,
 } from './setup.js';
 import { SETUP_PAGE } from './setup-page.js';
@@ -82,8 +91,9 @@ const IDLE_MS = 30 * 60_000;
 const MAX_BODY = 64 * 1024;
 
 /** The plan as the page shows it: the same pieces the terminal prints, kept apart. */
-export const planForPage = (steps: ClientPlan[]) => steps.map((p) => ({
+export const planForPage = (steps: ClientPlan[], project?: string) => steps.map((p) => ({
   client: p.client.label,
+  project: project ?? null,
   add: [
     ...p.toAdd.filter((s) => !p.toSwitch.includes(s) && s !== CORE_SPEC).map(serverName),
     ...(p.toAdd.includes(CORE_SPEC) ? (p.coreAdded.length ? p.coreAdded : [CORE_SERVER]) : []),
@@ -96,6 +106,48 @@ export const planForPage = (steps: ClientPlan[]) => steps.map((p) => ({
   deadDeleted: [...p.deadDeleted.values()],
   deadReported: p.deadReported,
 }));
+
+const isFolder = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/** Which apps already have Heimdall in this project, read from their files without running any of them. */
+const installedIn = (root: string): string[] => projectClients(root).filter((c) => c.targets.some((t) => {
+  const file = t.kind === 'json' ? t.path : t.localFile;
+  try {
+    return file !== undefined && readFileSync(file, 'utf8').includes('asc-mcp');
+  } catch {
+    return false;
+  }
+})).map((c) => c.id);
+
+/** Whether Codex will read this project's `.codex/config.toml`: only in a project marked trusted. */
+const codexTrusts = (root: string): boolean => {
+  let text = '';
+  try {
+    text = readFileSync(join(homedir(), '.codex', 'config.toml'), 'utf8');
+  } catch {
+    return false;
+  }
+  const at = text.indexOf(`[projects."${root}"]`);
+  if (at < 0) return false;
+  const next = text.indexOf('\n[', at + 1);
+  return /trust_level\s*=\s*"trusted"/.test(text.slice(at, next < 0 ? undefined : next));
+};
+
+/** macOS's own folder picker, which can hand back a full path where a browser's cannot. */
+const CHOOSE_FOLDER = "var app = Application.currentApplication(); app.includeStandardAdditions = true; app.activate();" +
+  " try { app.chooseFolder({ withPrompt: 'Choose a project folder for Heimdall' }).toString() } catch (e) { '' }";
+const chooseFolder = (): Promise<string | null> => new Promise((resolve) => {
+  execFile('osascript', ['-l', 'JavaScript', '-e', CHOOSE_FOLDER], (error, stdout) => {
+    const path = error ? '' : stdout.trim().replace(/\/+$/, '');
+    resolve(path || null);
+  });
+});
 
 class HttpError extends Error {
   constructor(
@@ -136,14 +188,50 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
     if (!specs.length) throw new HttpError(400, 'Pick at least one profile.');
     return specs;
   };
-  const plan = (body: Record<string, unknown>) => {
+  /** The projects ticked on the page, each with the apps ticked for it. */
+  const chosenProjects = (list: unknown): { root: string; ids: string[] }[] => {
+    if (!Array.isArray(list) || !list.length) throw new HttpError(400, 'Pick at least one project.');
+    return list.map((p) => {
+      const root = String((p as { path?: unknown })?.path ?? '').replace(/\/+$/, '');
+      if (!isAbsolute(root) || !isFolder(root)) throw new HttpError(400, `${root || 'A project'} is not a folder on this computer.`);
+      const ids = (p as { clients?: unknown }).clients;
+      if (!Array.isArray(ids) || !ids.length) throw new HttpError(400, `Tick at least one app for ${basename(root)}.`);
+      return { root, ids: ids.map(String) };
+    });
+  };
+  /** One part for every project, or a single one for "every project". */
+  const plan = (body: Record<string, unknown>): { root?: string; steps: ClientPlan[] }[] => {
+    if (body.scope === 'project') {
+      const specs = chosenSpecs(body.picked);
+      return chosenProjects(body.projects).map(({ root, ids }) => ({ root, steps: planProject(root, ids, specs) }));
+    }
     const clients = chosenClients(body.clients);
     const { perClient, stale } = registeredAcross(clients);
-    return [
+    return [{ steps: [
       ...planChanges(clients, chosenSpecs(body.picked), perClient, { prune: true, stale }),
       // An app left unticked loses Heimdall, listed in the plan like any removal.
       ...plansForUnticked(clients),
-    ];
+    ] }];
+  };
+  /** What a project setup will not do by itself, said before Install is pressed. */
+  const projectNotes = (body: Record<string, unknown>): string[] => {
+    if (body.scope !== 'project') return [];
+    const projects = chosenProjects(body.projects);
+    const names = new Set([...chosenSpecs(body.picked).map(serverName), CORE_SERVER]);
+    const claude = CLIENTS.find((c) => c.id === 'claude')!;
+    const everywhere = [...new Set(readRegistrations(claude, true).filter((r) => r.target.where === '~/.claude.json' && names.has(r.name)).map((r) => r.name))];
+    const notes: string[] = [];
+    if (projects.some((p) => p.ids.includes('claude'))) {
+      notes.push('Claude Code asks once, the first time you open each project, whether to start its Heimdall servers. Say yes.');
+      if (everywhere.length) {
+        notes.push(`⚠️ Claude Code also has ${everywhere.join(', ')} set up for every project, and that one wins over the project's. Remove it from every project to use the project's own.`);
+      }
+    }
+    const untrusted = projects.filter((p) => p.ids.includes('codex') && !codexTrusts(p.root)).map((p) => basename(p.root));
+    if (untrusted.length) {
+      notes.push(`⚠️ Codex reads a project's Heimdall file only in a project you trust. Not trusted yet: ${untrusted.join(', ')}. Open it in Codex and trust it.`);
+    }
+    return notes;
   };
 
   let finish!: () => void;
@@ -186,7 +274,21 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
           brand: draftsReviewReplies(r),
         })),
         preselected: preselect(rows, registeredAcross(present).union),
+        // The apps that can be set up per project: those on this computer, or all of them when none is.
+        projectApps: (() => {
+          const apps = projectClients(homedir());
+          const here = apps.filter((c) => present.some((p) => p.id === c.id));
+          return (here.length ? here : apps).map((c) => ({ id: c.id, label: c.label }));
+        })(),
+        projects: knownProjects().map((p) => ({ ...p, name: basename(p.path), installed: installedIn(p.path), platforms: appPlatforms(p.path) })),
       };
+    },
+
+    /** A project not in the list, picked in the system's folder dialog; null when cancelled. */
+    async browse() {
+      if (process.platform !== 'darwin') return { path: null, unsupported: true };
+      const path = await chooseFolder();
+      return { path, name: path ? basename(path) : null, installed: path ? installedIn(path) : [], platforms: path ? appPlatforms(path) : [] };
     },
 
     async verify(body) {
@@ -225,18 +327,20 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
     async plan(body) {
       return {
         // Existing entries are listed separately, including channel moves.
-        plan: planForPage(plan(body)),
+        plan: plan(body).flatMap((part) => planForPage(part.steps, part.root && basename(part.root))),
+        notes: projectNotes(body),
       };
     },
 
     async apply(body) {
       const reuse = body.reuse === true && readSharedConfig() !== undefined;
       if (!reuse && !verified) throw new HttpError(409, 'Verify the credentials first.');
-      const steps = plan(body);
+      const parts = plan(body);
+      const steps = parts.flatMap((part) => part.steps);
       // Claude Desktop writes its own settings back while it runs, so a change
       // made now would not reach it. Wait for it to be closed, unless setup
       // runs inside Desktop, where closing it would end setup too.
-      if (!dryRun && steps.some((p) => p.client.id === 'claude') && claudeDesktop() === 'open') {
+      if (!dryRun && body.scope !== 'project' && steps.some((p) => p.client.id === 'claude') && claudeDesktop() === 'open') {
         throw new HttpError(409, 'Claude Desktop is still open. Quit it (⌘Q), then press Apply again.');
       }
       const lines: string[] = [];
@@ -248,7 +352,10 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
         // The terminal's own wording, so a dry run reads like the plan it rehearses.
         // One block per client: the page joins log entries with a blank line,
         // which spread every path and server of a client apart.
-        for (const p of steps) log(planLines(p).filter(Boolean).map((l) => l.replace(/^\n+/, '')).join('\n'));
+        for (const part of parts) {
+          const lead = part.root ? `${basename(part.root)} — ` : '';
+          for (const p of part.steps) log(lead + planLines(p).filter(Boolean).map((l) => l.replace(/^\n+/, '')).join('\n').replace(/^\s+/, ''));
+        }
       } else {
         const text = (k: string) => String(body[k] ?? '').trim() || undefined;
         const writeMode = WRITE_MODES.find((m) => m.mode === body.writeMode)?.mode ?? 'strong';
@@ -273,11 +380,24 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
           updateSharedConfig({ ...(vendorNumber ? { vendorNumber } : {}), writeMode, ...brand });
         }
         // The page shows only one line per app; the key is already confirmed by step 2.
-        next = applyPlan(steps, log);
+        for (const part of parts) {
+          if (!part.root) {
+            next = applyPlan(part.steps, log);
+            continue;
+          }
+          const name = basename(part.root);
+          // A project gets no skill: that one is installed for every project.
+          next = inCodexHome(part.root, part.steps.map((p) => p.client), () =>
+            applyPlan(part.steps, (line) => log(line.replace(/^([✓✗]) /, `$1 ${name} · `)), false)) ?? next;
+        }
+        if (body.scope === 'project') {
+          log('Commit these files so worktrees and teammates get the same servers; they hold no key. ' +
+            'A teammate without one sees a single tool that says how to set it up.');
+        }
       }
       for (const line of lines) console.log(line);
       if (next) console.log(`\n${next}`);
-      const specs = dryRun || chosenClients(body.clients).some((c) => c.id === 'other')
+      const specs = dryRun || body.scope === 'project' || chosenClients(body.clients).some((c) => c.id === 'other')
         ? chosenSpecs(body.picked) : registeredProfileSpecs(chosenClients(body.clients));
       const prompts = examplePrompts(specs);
       console.log(`\n${formatExamplePrompts(specs)}`);

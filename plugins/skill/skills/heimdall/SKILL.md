@@ -151,7 +151,9 @@ Store Connect connection"* — that calls `asc__status`.
 
 If the user would rather do it all themselves, `setup` alone covers both: it
 collects credentials *and* registers with every client it finds, ASC-Core
-included.
+included. In the browser it first asks whether to set Heimdall up in every
+project or in chosen projects, and for chosen projects it writes the project
+files itself.
 
 **Coming from 2.x.** A config from 2.x names profiles that no longer exist
 (`app-info`, `monetization:subscription-pricing`). Such a server starts with a

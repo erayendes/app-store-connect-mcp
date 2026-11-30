@@ -93,7 +93,7 @@ Hiçbir yapay zekâ uygulaması ortak bir config dosyasını paylaşmaz. `setup`
 
 ### Yalnızca bir projede
 
-Heimdall'ı her yerde değil, tek bir projede kullanmak için o projede şunu çalıştırın (ya da yapay zekâ uygulamanızdan isteyin):
+Heimdall'ı her yerde değil, yalnızca bazı projelerde kullanmak için tarayıcıdaki kurulumun başında **In chosen projects** seçeneğini seçin. Sayfa, yapay zekâ uygulamalarınızın açtığı projeleri her uygulama için bir sütunla listeler: projeyi ve onu kullandığınız uygulamaları işaretleyin ya da başka bir klasörü **Add project** ile ekleyin. Terminalden ya da yapay zekâ uygulamanızdan aynı iş, o projede çalıştırılan tek bir komuttur:
 
 ```bash
 npx -y @erayendes/asc-mcp register analytics --scope=project

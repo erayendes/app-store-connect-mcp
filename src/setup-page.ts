@@ -15,29 +15,6 @@
 import { DESIGN_TOKENS } from './setup-tokens.js';
 import { PACKAGE } from './clients.js';
 
-// Sibling projects, in this order. No url = not released yet.
-const SIBLINGS: { name: string; what: string; url?: string }[] = [
-  { name: 'Mogut', what: 'Read-only App Store growth MCP: keywords, competitors, reviews and pricing.' },
-  { name: 'Kortext', what: 'The project brain for AI-driven development.', url: 'https://github.com/erayendes/kortext' },
-  { name: 'Cogitors', what: 'Codex, Claude and Antigravity deliberate and reach one reasoned decision.', url: 'https://github.com/erayendes/cogitors' },
-  { name: 'Krafta', what: 'Check interfaces against explicit design rules, in CI or in agent review.', url: 'https://github.com/erayendes/krafta' },
-  { name: 'Oduncu', what: 'Silent-executor skill for coding agents.', url: 'https://github.com/erayendes/oduncu' },
-  { name: 'Madenci', what: 'Minimal-code mode for coding agents: the smallest complete change.', url: 'https://github.com/erayendes/madenci' },
-  { name: 'Mimir', what: 'AI usage limits in your macOS menu bar.', url: 'https://github.com/erayendes/mimir' },
-  { name: 'Delling', what: 'A light, dark and auto theme switcher for any web page.', url: 'https://github.com/erayendes/themeSwitcher' },
-];
-
-const GITHUB_MARK = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
-
-function siblingCard(s: (typeof SIBLINGS)[number], i: number): string {
-  const cls = i === 0 ? 'sib lead-sib' : 'sib';
-  const inner = `<span class="name">${s.name}</span><span class="what">${s.what}</span>`
-    + `<span class="foot"><span>MIT · free</span>${s.url ? GITHUB_MARK : '<span>in development</span>'}</span>`;
-  return s.url
-    ? `<a class="${cls}" href="${s.url}" target="_blank" rel="noreferrer">${inner}</a>`
-    : `<div class="${cls}">${inner}</div>`;
-}
-
 export const SETUP_PAGE = `<!doctype html>
 <html lang="en">
 <head>
@@ -48,24 +25,8 @@ export const SETUP_PAGE = `<!doctype html>
 ${DESIGN_TOKENS}
 
 /* ---------- the setup page: layout only, every value a token ---------- */
-.layout { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 760px) 280px; gap: var(--sp-6); align-items: start; }
+.layout { max-width: 760px; margin: 0 auto; }
 main { padding: var(--sp-6) var(--sp-4); display: grid; gap: var(--sp-4); }
-@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); max-width: 760px; gap: 0; } }
-
-/* Also from Milowda: Kortext's sibling cards, as a sidebar. */
-.sibs { padding: calc(var(--sp-6) + 6px) var(--sp-4) var(--sp-6) 0; display: grid; gap: var(--sp-2); }
-@media (max-width: 960px) { .sibs { padding: 0 var(--sp-4) var(--sp-6); } }
-.sibs-head { font-size: var(--fs-label); color: var(--fg-muted); margin-bottom: var(--sp-1); }
-.sibs-head a { color: inherit; }
-.sibs-head a:hover { color: var(--fg); }
-.sib { display: flex; flex-direction: column; gap: 3px; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border);
-  border-radius: var(--r-lg); background: var(--bg-subtle); text-decoration: none; }
-.sib.lead-sib { border-color: var(--border-strong); }
-a.sib:hover { border-color: var(--border-strong); background: var(--bg-muted); }
-.sib .name { font-size: var(--fs-ui); color: var(--fg); font-weight: 500; }
-.sib .what { font-size: var(--fs-label); color: var(--fg-muted); }
-.sib .foot { display: flex; justify-content: space-between; align-items: center; padding-top: var(--sp-2); font-size: var(--fs-micro); color: var(--fg-muted); }
-a.sib:hover .foot svg { color: var(--fg); }
 header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 h1 { font-size: var(--fs-title); font-weight: 600; margin: 0; flex: 1; }
 .note { margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: var(--fs-ui);
@@ -110,6 +71,9 @@ h2 .n.done { color: var(--green); }
 .part .h { color: var(--fg-muted); }
 .part { margin: 0 calc(-1 * var(--sp-2)); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); transition: background var(--speed) var(--ease); }
 .part:hover { background: var(--bg-hover); }
+.parts { gap: 0; }
+.part { padding: var(--sp-2); }
+.part + .part { border-top: 1px solid var(--border); border-radius: 0; }
 .saved { border-top: 1px solid var(--border); margin-top: var(--sp-3); padding-top: var(--sp-3); }
 .saved .msg { margin: var(--sp-1) 0 var(--sp-2); }
 .role-tag { font-size: var(--fs-ui); color: var(--fg-muted); margin-left: var(--sp-2); }
@@ -158,6 +122,17 @@ pre.out { white-space: pre-wrap; background: var(--bg-inset); border: 1px solid 
   padding: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-label); margin: var(--sp-3) 0 0; }
 a { color: var(--fg); }
 .hidden { display: none !important; }
+.nav { margin-top: var(--sp-5); }
+.pwrap { overflow: hidden; margin-top: var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg); }
+.ptable { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
+.ptable th { background: var(--bg-muted); font-size: var(--fs-label); font-weight: 600; color: var(--fg); text-align: center; padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+.ptable th:first-child { text-align: left; }
+.ptable td { padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--border); text-align: center; }
+.ptable td:first-child { text-align: left; }
+.ptable tr:last-child td { border-bottom: 0; }
+.ptable .path { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--fg-muted); word-break: break-all; }
+.ptable .plat { margin-left: var(--sp-1); vertical-align: 1px; }
+.ptable .has { font-size: var(--fs-micro); color: var(--green); margin-left: var(--sp-1); }
 .totals { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--sp-4)); padding: var(--sp-3) var(--sp-4);
   background: var(--bg); border-top: 1px solid var(--border); font-size: var(--fs-ui); color: var(--fg-secondary); }
 .totals b { color: var(--fg); font-weight: 600; }
@@ -170,18 +145,52 @@ a { color: var(--fg); }
   <header>
     <h1>Heimdall setup</h1>
     <span id="dry" class="dry hidden">Dry run — nothing will be saved</span>
+    <button class="btn btn-link-primary" id="cancel">Cancel</button>
   </header>
   <p id="desktopNote" class="note hidden"></p>
 
   <section id="s1">
-    <h2><span class="n" id="n1">1/4</span>What do you want Heimdall to help with?</h2>
+    <h2><span class="n" id="n1">1/5</span>How do you want to set up Heimdall?</h2>
+    <div id="scopes">
+      <label class="opt"><input type="radio" name="scope" value="user" checked><div>
+        <div class="t">In every project</div>
+        <div class="h">Heimdall goes into each AI app’s own settings, so it is there in every project you open, now and later.
+          The tools you pick are loaded in every session, wherever you work.</div></div></label>
+      <label class="opt"><input type="radio" name="scope" value="project"><div>
+        <div class="t">In chosen projects</div>
+        <div class="h">Heimdall goes into each project’s own folder, so it appears only there. Commit the files and
+          teammates get the same setup; they hold no key.</div></div></label>
+    </div>
+    <div id="userBox" class="saved">
+      <p class="parts-head">Which AI apps should get Heimdall?</p>
+      <p class="lead">These are the ones we found on this computer. Untick an app to remove Heimdall from it.</p>
+      <div id="clients"><p class="lead">Looking for AI apps on this computer…</p></div>
+    </div>
+    <div id="projectBox" class="saved hidden">
+      <p class="parts-head">Which projects, and in which apps?</p>
+      <p class="lead">These are the projects your AI apps have opened. Tick the apps you use each project in.
+        Antigravity keeps no list of its projects: add those with Add project.</p>
+      <input class="input" type="search" id="filter" placeholder="Filter projects" autocomplete="off" spellcheck="false">
+      <div class="pwrap"><table class="ptable" id="ptable"></table></div>
+      <div class="row"><button type="button" class="btn btn-secondary" id="browse">+ Add project</button><span id="bmsg" class="msg"></span></div>
+      <div id="manual" class="row hidden">
+        <input class="input mono" type="text" id="manualPath" placeholder="/full/path/to/project" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn btn-secondary" id="addPath">Add</button>
+      </div>
+    </div>
+    <div class="row nav"><button class="btn btn-primary" data-next>Next</button><span class="msg" data-why></span></div>
+  </section>
+
+  <section id="s2" class="hidden">
+    <h2><span class="n" id="n2">2/5</span>What do you want Heimdall to help with?</h2>
     <p class="lead">Pick only what you use. Every extra tool is more for the AI to read, so a short list makes it
       faster. What you set up before is already picked.</p>
     <div id="rows" class="list"><p class="lead">Loading…</p></div>
+    <div class="row nav"><button class="btn btn-secondary" data-back>Back</button><button class="btn btn-primary" data-next>Next</button><span class="msg" data-why></span></div>
   </section>
 
-  <section id="s2">
-    <h2><span class="n" id="n2">2/4</span>Your App Store Connect key</h2>
+  <section id="s3" class="hidden">
+    <h2><span class="n" id="n3">3/5</span>Your App Store Connect key</h2>
     <div class="need">
       <div id="need"></div>
       <button type="button" class="btn btn-link-primary" id="adminHelp">I don’t have an API key / I am not an Admin</button>
@@ -242,51 +251,51 @@ a { color: var(--fg); }
       <label class="field" for="brandUrl">Support URL <span class="hint">— optional, where replies point customers</span></label>
       <input class="input" type="url" id="brandUrl" placeholder="https://example.com/support" autocomplete="off" spellcheck="false">
     </div>
-  </section>
-
-  <section id="s3">
-    <h2><span class="n" id="n3">3/4</span>Which AI apps should get Heimdall?</h2>
-    <p class="lead">Tick the apps you talk to. These are the ones we found on this computer. Untick an app to remove Heimdall from it.</p>
-    <div id="clients"><p class="lead">Looking for AI apps on this computer…</p></div>
-  </section>
-
-  <section id="s4" class="locked">
-    <h2><span class="n" id="n4">4/4</span>Finish</h2>
-    <label class="field" style="margin-top:0">How careful should Heimdall be with changes?</label>
+    <label class="field">How careful should Heimdall be with changes?</label>
     <div id="modes"></div>
-    <p class="lead" style="margin:var(--sp-3) 0 0">Press Apply to set up Heimdall in the apps you ticked.</p>
+    <div class="row nav"><button class="btn btn-secondary" data-back>Back</button><button class="btn btn-primary" data-next>Next</button><span class="msg" data-why></span></div>
+  </section>
+
+  <section id="s4" class="hidden">
+    <h2><span class="n" id="n4">4/5</span>Check before installing</h2>
+    <p class="lead">This is everything Install will change. Nothing has been written yet.</p>
+    <ul id="planList" class="res"></ul>
     <p id="plan" class="hint"></p>
     <p id="notes" class="hint"></p>
-    <div class="row">
-      <button class="btn btn-primary" id="apply" disabled>Apply</button>
-      <button class="btn btn-link-primary" id="cancel">Cancel</button>
+    <div class="row nav">
+      <button class="btn btn-secondary" data-back>Back</button>
+      <button class="btn btn-primary" id="apply" disabled>Install</button>
     </div>
+  </section>
+
+  <section id="s5" class="hidden">
+    <h2><span class="n" id="n5">5/5</span>Installed</h2>
     <ul id="res" class="res"></ul>
     <div class="copywrap">
       <pre id="out" class="out hidden"></pre>
       <button class="btn btn-link-primary hidden" id="copy">Copy</button>
     </div>
-    <p id="bye" class="hint hidden">All set. You can close this tab.</p>
+    <p id="bye" class="hint">All set. You can close this tab.</p>
   </section>
-  <div class="totals" id="totals" aria-live="polite"></div>
+  <div class="totals hidden" id="totals" aria-live="polite"></div>
 </main>
-<aside class="sibs" id="sibs" aria-label="Also from Milowda">
-  <div class="sibs-head">Also from <a href="https://milowda.com" target="_blank" rel="noreferrer">Milowda</a></div>
-  ${SIBLINGS.map(siblingCard).join('\n  ')}
-</aside>
 </div>
 <script>
 (function () {
   var token = new URLSearchParams(location.search).get('t') || '';
   history.replaceState(null, '', '/');
   var $ = function (id) { return document.getElementById(id); };
-  var state, boxes = {}, pem = '', reuse = false, keyReady = false, finished = false, applying = false, role = '';
+  var state, boxes = {}, pem = '', reuse = false, keyReady = false, finished = false, applying = false, role = '', step = 1;
 
   function call(name, body) {
     return fetch('/api/' + name, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-setup-token': token },
       body: JSON.stringify(body || {})
+    }).catch(function () {
+      // Only a server that is gone fails here: it closes after the setup, or after 30 minutes without use.
+      throw new Error('This setup page has closed. It closes when setup is done, or after 30 minutes without use. ' +
+        'To start again, run ' + ((state && state.setupCommand) || 'npx -y ${PACKAGE} setup') + ' in your terminal.');
     }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; });
     });
@@ -310,7 +319,7 @@ a { color: var(--fg); }
     planSeq++; // an answer already on its way is for a selection that no longer stands
     $('notes').textContent = '';
     // Say why Apply is off rather than leave a dead button.
-    if (!keyReady) { say('Add your key in step 2 first.'); return; }
+    if (!keyReady || step !== 4) return;
     planTimer = setTimeout(refreshPlan, 250);
   }
   function vendorChanged() {
@@ -330,15 +339,17 @@ a { color: var(--fg); }
   function refreshPlan() {
     var sel = selection(), seq = ++planSeq;
     // Nothing picked would unregister every profile: that is an uninstall, not a setup.
-    if (!leaves().length) { say('Pick at least one thing in step 1.'); return; }
-    if (!sel.clients.length) { say('Tick at least one app in step 3.'); return; }
+    var why = whyNot(1) || whyNot(2);
+    if (why) { say(why); return; }
+    $('planList').innerHTML = ''; say('Working out what will change…');
     call('plan', sel).then(function (r) {
       if (seq !== planSeq || applying || finished) return;
+      showPlan(r.plan);
       // What Apply cannot do, said before it is pressed: the result only
       // reports what was tried.
-      var notes = [];
+      var notes = r.notes.slice();
       r.plan.forEach(function (p) {
-        p.coreWithheld.forEach(function (why) { notes.push('⚠️ ' + p.client + ': ASC-Core will not be added — ' + why); });
+        p.coreWithheld.forEach(function (why) { notes.push('⚠️ ' + where(p) + ': ASC-Core will not be added — ' + why); });
       });
       $('notes').textContent = notes.join('\\n');
       // Only say something when Apply has nothing to do.
@@ -353,7 +364,102 @@ a { color: var(--fg); }
     }).catch(function (e) { if (seq === planSeq && !applying && !finished) say(e.message); });
   }
 
-  /* ---- step 1: needs ---------------------------------------------------- */
+  function where(p) { return p.project ? p.project + ' · ' + p.client : p.client; }
+  /** One line per app (and project): what Install adds, removes or rewrites there. */
+  function showPlan(plan) {
+    var list = $('planList'); list.innerHTML = '';
+    plan.forEach(function (p) {
+      var bits = [];
+      if (p.add.length) bits.push('adds ' + p.add.join(', '));
+      if (p.remove.length) bits.push('removes ' + p.remove.join(', '));
+      if (p.rewrites.length) bits.push('updates ' + p.rewrites.join(', '));
+      if (p.deadDeleted.length) bits.push('deletes the outdated ' + p.deadDeleted.join(', '));
+      if (!bits.length) return;
+      list.appendChild(el('li', '', where(p) + ': ' + bits.join('; ')));
+    });
+  }
+
+  /* ---- the steps: one on screen at a time ------------------------------- */
+
+  function scope() { return document.querySelector('input[name=scope]:checked').value; }
+  /** Why a step cannot be left yet, or '' when it can. */
+  function whyNot(n) {
+    if (n === 1) {
+      if (scope() === 'user') return selection().clients.length ? '' : 'Tick at least one app.';
+      return projects().some(function (p) { return p.apps.size; }) ? '' : 'Tick at least one app for a project, or add one with Add project.';
+    }
+    if (n === 2) return leaves().length ? '' : 'Pick at least one thing Heimdall should help with.';
+    if (n === 3) return keyReady ? '' : 'Add your key and check it with Apple first.';
+    return '';
+  }
+  function go(n) {
+    step = n;
+    for (var i = 1; i <= 5; i++) $('s' + i).classList.toggle('hidden', i !== n);
+    $('totals').classList.toggle('hidden', n !== 2);
+    window.scrollTo(0, 0);
+    if (n === 4) { $('apply').disabled = true; invalidatePlan(); }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-next]'), function (b) {
+    b.onclick = function () {
+      var why = whyNot(step), msg = b.parentNode.querySelector('[data-why]');
+      msg.textContent = why; msg.className = 'msg ' + (why ? 'warn' : '');
+      if (why) return;
+      mark(step); go(step + 1);
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) {
+    b.onclick = function () { go(step - 1); };
+  });
+
+  /* ---- step 1: where -------------------------------------------------- */
+
+  function projects() { return state.projects; }
+  /** The project table: a row per project, a column per app that can hold a project file. */
+  function renderProjects() {
+    var table = $('ptable'), q = $('filter').value.trim().toLowerCase(); table.innerHTML = '';
+    var head = el('tr'); head.appendChild(el('th', '', 'Project'));
+    state.projectApps.forEach(function (a) { head.appendChild(el('th', '', a.label)); });
+    table.appendChild(head);
+    // A project is picked by ticking an app for it; picked ones stay in view whatever the filter says.
+    var shown = projects().filter(function (p) { return p.apps.size || !q || p.path.toLowerCase().indexOf(q) !== -1; });
+    shown.forEach(function (p) {
+      var tr = el('tr'), td = el('td'), name = el('div', '', p.name);
+      p.platforms.forEach(function (x) { name.appendChild(el('span', 'info-pill plat', x)); });
+      if (p.installed.length) name.appendChild(el('span', 'has', 'has Heimdall'));
+      td.appendChild(name); td.appendChild(el('div', 'path', p.path)); tr.appendChild(td);
+      state.projectApps.forEach(function (a) {
+        var cell = el('td'), cb = check();
+        cb.checked = p.apps.has(a.id); cb.setAttribute('aria-label', p.name + ' in ' + a.label);
+        cb.onchange = function () { if (cb.checked) p.apps.add(a.id); else p.apps.delete(a.id); invalidatePlan(); };
+        cell.appendChild(cb); tr.appendChild(cell);
+      });
+      table.appendChild(tr);
+    });
+    if (!shown.length) {
+      var empty = el('tr'), cell = el('td', '', q ? 'No project matches.' : 'No projects found. Add one with Add project.');
+      cell.colSpan = state.projectApps.length + 1; empty.appendChild(cell); table.appendChild(empty);
+    }
+  }
+  /** Adds a folder to the top of the table, in every app until you untick some. */
+  function addProject(path, name, installed, platforms) {
+    var p = projects().filter(function (x) { return x.path === path; })[0];
+    if (!p) {
+      p = { path: path, name: name || path.split('/').filter(Boolean).pop() || path, clients: [], installed: installed || [], platforms: platforms || [], apps: new Set(installed || []) };
+      state.projects.unshift(p);
+    }
+    if (!p.apps.size) state.projectApps.forEach(function (a) { p.apps.add(a.id); });
+    $('filter').value = ''; renderProjects(); invalidatePlan();
+  }
+  function showScope() {
+    var project = scope() === 'project';
+    $('userBox').classList.toggle('hidden', project);
+    $('projectBox').classList.toggle('hidden', !project);
+    // Claude Desktop has no project file, so what it says matters only for every-project setup.
+    $('desktopNote').classList.toggle('hidden', project || !$('desktopNote').textContent);
+    invalidatePlan();
+  }
+
+  /* ---- step 2: needs ---------------------------------------------------- */
 
   function children(i) { return state.rows.filter(function (r) { return r.parent === i; }); }
   /** The rows that end up registered: a profile without parts, or the ticked parts of a ticked profile. */
@@ -529,20 +635,22 @@ a { color: var(--fg); }
   }
 
   function keyDone() {
-    keyReady = true; mark(2);
-    $('s4').classList.remove('locked');
+    keyReady = true;
     if (!reuse) checkAdmin(false);
     showFit();
     invalidatePlan();
   }
 
-  /* ---- step 3: apps, step 4: review ------------------------------------- */
+  /* ---- step 4: review ------------------------------------------------- */
 
   function selection() {
     var clients = Array.prototype.map.call(document.querySelectorAll('#clients input:checked'), function (b) { return b.value; });
     var picked = [];
     state.rows.forEach(function (r) { if (boxes[r.index] && boxes[r.index].checked) picked.push(r.index); });
-    return { clients: clients, picked: picked };
+    var chosen = state.projects.filter(function (p) { return p.apps.size; }).map(function (p) {
+      return { path: p.path, clients: state.projectApps.filter(function (a) { return p.apps.has(a.id); }).map(function (a) { return a.id; }) };
+    });
+    return { scope: scope(), clients: clients, picked: picked, projects: chosen };
   }
 
   function option(container, value, title, hint, checked, found) {
@@ -602,6 +710,16 @@ a { color: var(--fg); }
       $('clients').appendChild(toggle); $('clients').appendChild(more);
     }
     $('clients').addEventListener('change', invalidatePlan);
+    // A project that has Heimdall starts ticked in the apps it has it in, at the top; then the apps, which are what
+    // App Store Connect is for; the others start empty, below.
+    s.projects.forEach(function (p) { p.apps = new Set(p.installed); });
+    s.projects.sort(function (a, b) {
+      return (b.apps.size ? 1 : 0) - (a.apps.size ? 1 : 0) || (b.platforms.length ? 1 : 0) - (a.platforms.length ? 1 : 0);
+    });
+    if (s.projects.some(function (p) { return p.apps.size; })) document.querySelector('input[name=scope][value=project]').checked = true;
+    renderProjects(); showScope();
+    $('scopes').addEventListener('change', showScope);
+    $('filter').addEventListener('input', renderProjects);
     $('vendor').addEventListener('input', invalidatePlan);
     var current = (s.existing && s.existing.writeMode) || 'strong';
     s.writeModes.forEach(function (m) {
@@ -618,8 +736,8 @@ a { color: var(--fg); }
 
   $('reuseNo').onclick = function () {
     // The saved key is no longer the one: nothing applies until the new one is checked.
-    reuse = false; keyReady = false; $('n2').classList.remove('done'); $('n2').textContent = '2/4';
-    $('s4').classList.add('locked'); invalidatePlan();
+    reuse = false; keyReady = false; $('n3').classList.remove('done'); $('n3').textContent = '3/5';
+    invalidatePlan();
     $('reuseBox').classList.add('hidden'); $('keyBox').classList.remove('hidden'); $('backToSaved').classList.remove('hidden');
   };
   $('backToSaved').onclick = function () {
@@ -670,7 +788,7 @@ a { color: var(--fg); }
     if (brandShown()) { var b = brand(); body.brand = true; body.brandVoice = b.voice; body.brandBanned = b.banned; body.brandUrl = b.url; }
     var out = $('out'), res = $('res'); say('Applying…'); out.classList.add('hidden');
     call('apply', body).then(function (r) {
-      finished = true; mark(1); mark(3); mark(4); say('');
+      finished = true; mark(4); mark(5); say(''); go(5);
       // One line per app: ✓ App, or ✗ App: why. Anything else (a dry run, the
       // block for "Other") goes in the box below as it is.
       var rest = [];
@@ -686,6 +804,19 @@ a { color: var(--fg); }
       // Nothing was applied: let the user fix what the message says and try again.
       applying = false; say(e.message); $('apply').disabled = false; $('cancel').disabled = false;
     });
+  };
+
+  $('browse').onclick = function () {
+    var btn = this; btn.disabled = true; setMsg('bmsg', 'Choose the folder in the window that opened…');
+    call('browse').then(function (r) {
+      btn.disabled = false; setMsg('bmsg', '');
+      if (r.unsupported) { $('manual').classList.remove('hidden'); setMsg('bmsg', 'Type the folder’s full path below.'); return; }
+      if (r.path) { addProject(r.path, r.name, r.installed, r.platforms); setMsg('bmsg', '✓ Added ' + r.name + '. Add another, or press Next.', 'ok'); }
+    }).catch(function (e) { btn.disabled = false; setMsg('bmsg', e.message, 'bad'); });
+  };
+  $('addPath').onclick = function () {
+    var path = $('manualPath').value.trim();
+    if (path) { addProject(path.replace(/\\/+$/, '')); $('manualPath').value = ''; setMsg('bmsg', '✓ Added. Add another, or press Next.', 'ok'); }
   };
 
   $('copy').onclick = function () {
