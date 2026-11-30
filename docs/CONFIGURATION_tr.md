@@ -9,7 +9,7 @@ Profil argümanı vermediğinizde Heimdall, **ASC-Default** adıyla `core` + `ge
 **Setup en çok isteyeceğiniz iki ayarı kendisi sorar** ve cevapları anahtarınızın yanına kaydeder; böylece her profil onları okur, hiçbir uygulamanın ayarına dokunulmaz:
 
 - **Heimdall değişikliklerde ne kadar dikkatli olsun:** riskli değişikliklerden önce sorsun (varsayılan), her değişiklikten önce sorsun ya da salt okunur olsun. `npx -y @erayendes/asc-mcp@beta register --read-only` (ya da `--confirm`, `--confirm-risky`) aynı cevabı anahtar olmadan kaydeder; yapay zekâ uygulamanız bunu sizin için yapabilir. Aşağıdaki bayraklar ve ortam değişkenleri yine önceliklidir ve ayarı yalnızca daha sıkı yapabilir.
-- **Yorum yanıtlarının üslubu**, yorum yanıtlarını seçtiğinizde sorulur: marka sesi, yanıtta asla geçmemesi gereken ifadeler ve destek adresi. Aşağıdaki `ASC_REVIEWS_*` değişkenleri yine önceliklidir.
+- **Yorum yanıtlarının üslubu**, yorum yanıtlarını seçtiğinizde terminaldeki kurulumda sorulur: marka sesi, yanıtta asla geçmemesi gereken ifadeler ve destek adresi. Tarayıcıdaki kurulum bunu sormaz; yanıtların nasıl olacağını yapay zekâ uygulamanıza söyleyin. Aşağıdaki `ASC_REVIEWS_*` değişkenleri yine önceliklidir.
 
 Geçerli modu `asc__status` gösterir. Değiştirdikten sonra yapay zekâ uygulamanızı yeniden başlatın.
 

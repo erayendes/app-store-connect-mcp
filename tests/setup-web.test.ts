@@ -23,9 +23,9 @@ process.env.HOME = isolatedHome;
 // os.homedir() reads USERPROFILE on Windows, not HOME.
 process.env.USERPROFILE = isolatedHome;
 process.env.PATH = '/nonexistent';
-const { startWebSetup, planForPage } = await import('../src/setup-web.js');
+const { startWebSetup, planForPage, planProjectSelection } = await import('../src/setup-web.js');
 const { CLIENTS, PACKAGE, readRegistrations } = await import('../src/clients.js');
-const { planChanges } = await import('../src/setup.js');
+const { buildRows, planChanges } = await import('../src/setup.js');
 const { SETUP_PAGE } = await import('../src/setup-page.js');
 const canListen = await new Promise<boolean>((resolve) => {
   const server = createServer();
@@ -195,7 +195,7 @@ describe('setup --web, registration confirmation', () => {
     // Shown file by file: a channel move only is not shown; why core is held back is.
     expect(plan[0].files[0].rows.map((r) => r.name)).not.toContain('ASC-General');
     expect(plan[0].files[0].note).toMatch(/ASC-Core not added: .*different App Store Connect accounts/);
-    expect(SETUP_PAGE).toContain('reuse && !extrasChanged() && !r.plan.some');
+    expect(SETUP_PAGE).toContain('reuse && !extrasChanged() && !changes');
     // The page says why core is held back before Apply, since the result will not.
     expect(SETUP_PAGE).toContain("p.coreWithheld.forEach(function (why)");
     expect(readFileSync(path, 'utf8')).toContain('secret-test-value');
@@ -214,10 +214,14 @@ describe('setup --web, registration confirmation', () => {
     expect(pagePlan).toHaveLength(1);
     expect(pagePlan[0]).toMatchObject({ add: [], remove: [], rewrites: [], userManaged: ['ASC-General'], deadDeleted: [] });
     expect(pagePlan[0].coreWithheld).toHaveLength(1);
-    const expression = SETUP_PAGE.match(/\$\('apply'\)\.disabled = (reuse[\s\S]*?\n      \}\));/)?.[1];
+    const hasChanges = SETUP_PAGE.match(/function hasChanges\(p\) \{[^}]+\}/)?.[0];
+    const expression = SETUP_PAGE.match(/\$\('apply'\)\.disabled = (reuse[^;]+);/)?.[1];
+    expect(hasChanges).toBeDefined();
     expect(expression).toBeDefined();
     const disabled = (reuse: boolean, changed: boolean, plan: typeof pagePlan): boolean =>
-      runInNewContext(expression!, { reuse, extrasChanged: () => changed, r: { plan } }) as boolean;
+      runInNewContext(`${hasChanges}\nconst changes = plan.some(hasChanges);\n${expression}`, {
+        reuse, extrasChanged: () => changed, plan,
+      }) as boolean;
     expect(disabled(true, false, pagePlan)).toBe(true);
     expect(disabled(false, false, pagePlan)).toBe(false);
     expect(disabled(true, true, pagePlan)).toBe(false);
@@ -325,6 +329,48 @@ describe.skipIf(!canListen)('setup --web, in chosen projects', () => {
       rmSync(root, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe('setup in a project, planned', () => {
+  it('plans each project’s own picks and removes Heimdall from an unticked project', () => {
+    const project = () => mkdtempSync(join(tmpdir(), 'asc-proj-'));
+    const analyticsRoot = project();
+    const generalRoot = project();
+    const removedRoot = project();
+    const file = join(removedRoot, '.mcp.json');
+    const existing = JSON.stringify({ mcpServers: {
+      'ASC-Analytics': { command: 'npx', args: ['-y', PACKAGE, 'analytics'] },
+      'ASC-Core': { command: 'npx', args: ['-y', PACKAGE, 'core'] },
+    } });
+    writeFileSync(file, existing);
+    try {
+      const rows = buildRows();
+      const analytics = rows.find((r) => !r.subProfile && r.profile.name === 'analytics')!.index;
+      const generalPick = rows.filter((r) => r.profile.name === 'general').map((r) => r.index);
+      const parts = planProjectSelection([
+        { path: analyticsRoot, clients: ['claude'], picked: [analytics] },
+        { path: generalRoot, clients: ['claude'], picked: generalPick },
+        { path: removedRoot, clients: [] },
+      ], [analytics, ...generalPick]);
+      const plan = parts.flatMap((part) => planForPage(part.steps, part.root));
+      expect(plan).toHaveLength(3);
+      expect(plan).toContainEqual(expect.objectContaining({ id: 'claude', path: analyticsRoot, add: ['ASC-Analytics', 'ASC-Core'] }));
+      expect(plan).toContainEqual(expect.objectContaining({ id: 'claude', path: generalRoot, add: ['ASC-General', 'ASC-Core'] }));
+      expect(plan).toContainEqual(expect.objectContaining({
+        id: 'claude', path: removedRoot, add: [], remove: ['ASC-Analytics', 'ASC-Core (no profile left)'],
+        files: [expect.objectContaining({
+          where: ['.mcp.json'],
+          rows: [
+            expect.objectContaining({ mark: '-', name: 'ASC-Analytics' }),
+            expect.objectContaining({ mark: '-', name: 'ASC-Core' }),
+          ],
+        })],
+      }));
+      expect(readFileSync(file, 'utf8')).toBe(existing);
+    } finally {
+      for (const root of [analyticsRoot, generalRoot, removedRoot]) rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('setup in a project, applied', () => {
