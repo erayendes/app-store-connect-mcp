@@ -91,9 +91,11 @@ const IDLE_MS = 30 * 60_000;
 const MAX_BODY = 64 * 1024;
 
 /** The plan as the page shows it: the same pieces the terminal prints, kept apart. */
-export const planForPage = (steps: ClientPlan[], project?: string) => steps.map((p) => ({
+export const planForPage = (steps: ClientPlan[], root?: string) => steps.map((p) => ({
   client: p.client.label,
-  project: project ?? null,
+  id: p.client.id,
+  project: root ? basename(root) : null,
+  path: root ?? null,
   add: [
     ...p.toAdd.filter((s) => !p.toSwitch.includes(s) && s !== CORE_SPEC).map(serverName),
     ...(p.toAdd.includes(CORE_SPEC) ? (p.coreAdded.length ? p.coreAdded : [CORE_SERVER]) : []),
@@ -105,6 +107,8 @@ export const planForPage = (steps: ClientPlan[], project?: string) => steps.map(
   coreWithheld: p.coreWithheld,
   deadDeleted: [...p.deadDeleted.values()],
   deadReported: p.deadReported,
+  // File by file, the + and - lines the terminal prints, for the preview to show the same way.
+  files: p.files.map((f) => ({ where: f.where, note: f.note ?? null, rows: f.rows.map((r) => ({ mark: r.mark, name: r.name, note: r.note ?? '', subs: r.subs ?? null })) })),
 }));
 
 const isFolder = (path: string): boolean => {
@@ -124,6 +128,14 @@ const installedIn = (root: string): string[] => projectClients(root).filter((c) 
     return false;
   }
 })).map((c) => c.id);
+
+/** What the page shows for a project: its name, the apps and profiles it has Heimdall with, what it builds. */
+const aboutProject = (root: string) => ({
+  name: basename(root),
+  installed: installedIn(root),
+  profiles: registeredProfileSpecs(projectClients(root)),
+  platforms: appPlatforms(root),
+});
 
 /** Whether Codex will read this project's `.codex/config.toml`: only in a project marked trusted. */
 const codexTrusts = (root: string): boolean => {
@@ -158,6 +170,34 @@ class HttpError extends Error {
   }
 }
 
+const rows = buildRows();
+
+const chosenSpecs = (picked: unknown): string[] => {
+  if (!Array.isArray(picked) || !picked.every((i) => Number.isInteger(i) && i >= 0 && i < rows.length)) {
+    throw new HttpError(400, 'picked must be row numbers');
+  }
+  const specs = selectionToSpecs(rows, picked as number[]);
+  if (!specs.length) throw new HttpError(400, 'Pick at least one profile.');
+  return specs;
+};
+
+const chosenProjects = (list: unknown, shared: unknown): { root: string; ids: string[]; specs: string[] }[] => {
+  if (!Array.isArray(list) || !list.length) throw new HttpError(400, 'Pick at least one project.');
+  return list.map((p) => {
+    const root = String((p as { path?: unknown })?.path ?? '').replace(/\/+$/, '');
+    if (!isAbsolute(root) || !isFolder(root)) throw new HttpError(400, `${root || 'A project'} is not a folder on this computer.`);
+    const ids = (p as { clients?: unknown }).clients;
+    // An empty app list is how the page removes an existing installation.
+    if (!Array.isArray(ids) || (!ids.length && !installedIn(root).length)) throw new HttpError(400, `Tick at least one app for ${basename(root)}.`);
+    const picked = (p as { picked?: unknown }).picked;
+    return { root, ids: ids.map(String), specs: chosenSpecs(picked === undefined ? shared : picked) };
+  });
+};
+
+export function planProjectSelection(projects: unknown, picked: unknown) {
+  return chosenProjects(projects, picked).map(({ root, ids, specs }) => ({ root, ids, steps: planProject(root, ids, specs) }));
+}
+
 export interface WebSetupHandle {
   url: string;
   /** Resolves once the setup was applied, cancelled from the page, or timed out. */
@@ -170,7 +210,6 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
   const token = randomBytes(24).toString('base64url');
   const dryRun = Boolean(options.dryRun);
   const all = [...CLIENTS, OTHER_CLIENT];
-  const rows = buildRows();
   /** Credentials Apple accepted, kept here so the key crosses the wire once. */
   let verified: { keyId: string; issuerId: string; pem: string } | undefined;
 
@@ -179,31 +218,10 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
     if (!Array.isArray(ids)) throw new HttpError(400, 'clients must be a list');
     return all.filter((c) => ids.includes(c.id));
   };
-  const chosenSpecs = (picked: unknown): string[] => {
-    if (!Array.isArray(picked) || !picked.every((i) => Number.isInteger(i) && i >= 0 && i < rows.length)) {
-      throw new HttpError(400, 'picked must be row numbers');
-    }
-    const specs = selectionToSpecs(rows, picked as number[]);
-    // An empty pick would unregister every profile: an uninstall dressed as setup.
-    if (!specs.length) throw new HttpError(400, 'Pick at least one profile.');
-    return specs;
-  };
-  /** The projects ticked on the page, each with the apps ticked for it. */
-  const chosenProjects = (list: unknown): { root: string; ids: string[] }[] => {
-    if (!Array.isArray(list) || !list.length) throw new HttpError(400, 'Pick at least one project.');
-    return list.map((p) => {
-      const root = String((p as { path?: unknown })?.path ?? '').replace(/\/+$/, '');
-      if (!isAbsolute(root) || !isFolder(root)) throw new HttpError(400, `${root || 'A project'} is not a folder on this computer.`);
-      const ids = (p as { clients?: unknown }).clients;
-      if (!Array.isArray(ids) || !ids.length) throw new HttpError(400, `Tick at least one app for ${basename(root)}.`);
-      return { root, ids: ids.map(String) };
-    });
-  };
   /** One part for every project, or a single one for "every project". */
-  const plan = (body: Record<string, unknown>): { root?: string; steps: ClientPlan[] }[] => {
+  const plan = (body: Record<string, unknown>): { root?: string; ids?: string[]; steps: ClientPlan[] }[] => {
     if (body.scope === 'project') {
-      const specs = chosenSpecs(body.picked);
-      return chosenProjects(body.projects).map(({ root, ids }) => ({ root, steps: planProject(root, ids, specs) }));
+      return planProjectSelection(body.projects, body.picked);
     }
     const clients = chosenClients(body.clients);
     const { perClient, stale } = registeredAcross(clients);
@@ -216,8 +234,8 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
   /** What a project setup will not do by itself, said before Install is pressed. */
   const projectNotes = (body: Record<string, unknown>): string[] => {
     if (body.scope !== 'project') return [];
-    const projects = chosenProjects(body.projects);
-    const names = new Set([...chosenSpecs(body.picked).map(serverName), CORE_SERVER]);
+    const projects = chosenProjects(body.projects, body.picked);
+    const names = new Set([...projects.flatMap((p) => p.specs).map(serverName), CORE_SERVER]);
     const claude = CLIENTS.find((c) => c.id === 'claude')!;
     const everywhere = [...new Set(readRegistrations(claude, true).filter((r) => r.target.where === '~/.claude.json' && names.has(r.name)).map((r) => r.name))];
     const notes: string[] = [];
@@ -240,6 +258,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
   const api: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
     async state() {
       const present = all.filter((c) => c.id !== 'other' && isPresent(c));
+      const projects = knownProjects().map((p) => ({ ...p, ...aboutProject(p.path) }));
       const existing = readSharedConfig();
       return {
         dryRun,
@@ -277,18 +296,25 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
         // The apps that can be set up per project: those on this computer, or all of them when none is.
         projectApps: (() => {
           const apps = projectClients(homedir());
-          const here = apps.filter((c) => present.some((p) => p.id === c.id));
+          // An app a project already has Heimdall in stays listed, so leaving it unticked is a choice, not a removal by omission.
+          const inUse = new Set(projects.flatMap((p) => p.installed));
+          const here = apps.filter((c) => present.some((p) => p.id === c.id) || inUse.has(c.id));
           return (here.length ? here : apps).map((c) => ({ id: c.id, label: c.label }));
         })(),
-        projects: knownProjects().map((p) => ({ ...p, name: basename(p.path), installed: installedIn(p.path), platforms: appPlatforms(p.path) })),
+        projects,
       };
     },
 
     /** A project not in the list, picked in the system's folder dialog; null when cancelled. */
-    async browse() {
+    async browse(body) {
+      if (typeof body.path === 'string') {
+        const path = body.path.trim().replace(/[\\/]+$/, '');
+        if (!isAbsolute(path) || !isFolder(path)) throw new HttpError(400, 'Enter the full path to a folder on this computer.');
+        return { path, ...aboutProject(path) };
+      }
       if (process.platform !== 'darwin') return { path: null, unsupported: true };
       const path = await chooseFolder();
-      return { path, name: path ? basename(path) : null, installed: path ? installedIn(path) : [], platforms: path ? appPlatforms(path) : [] };
+      return path ? { path, ...aboutProject(path) } : { path: null };
     },
 
     async verify(body) {
@@ -325,9 +351,26 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
     },
 
     async plan(body) {
+      const parts = plan(body);
       return {
         // Existing entries are listed separately, including channel moves.
-        plan: plan(body).flatMap((part) => planForPage(part.steps, part.root && basename(part.root))),
+        plan: parts.flatMap((part) => planForPage(part.steps, part.root)),
+        // Unchanged apps have no plan rows, but their paths belong in the project preview.
+        projects: parts.flatMap(({ root, ids }) => {
+          if (!root || !ids) return [];
+          const installed = installedIn(root);
+          return [{
+            path: root,
+            name: basename(root),
+            apps: projectClients(root).filter((c) => installed.includes(c.id) || ids.includes(c.id)).map((c) => ({
+              id: c.id,
+              label: c.label,
+              where: c.targets.map((t) => t.where),
+              installed: installed.includes(c.id),
+              selected: ids.includes(c.id),
+            })),
+          }];
+        }),
         notes: projectNotes(body),
       };
     },
@@ -341,7 +384,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
       // made now would not reach it. Wait for it to be closed, unless setup
       // runs inside Desktop, where closing it would end setup too.
       if (!dryRun && body.scope !== 'project' && steps.some((p) => p.client.id === 'claude') && claudeDesktop() === 'open') {
-        throw new HttpError(409, 'Claude Desktop is still open. Quit it (⌘Q), then press Apply again.');
+        throw new HttpError(409, 'Claude Desktop is still open. Quit it (⌘Q), then press Install again.');
       }
       const lines: string[] = [];
       let next: string | undefined;
@@ -390,7 +433,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
           next = inCodexHome(part.root, part.steps.map((p) => p.client), () =>
             applyPlan(part.steps, (line) => log(line.replace(/^([✓✗]) /, `$1 ${name} · `)), false)) ?? next;
         }
-        if (body.scope === 'project') {
+        if (parts.some((part) => part.root && part.steps.some((p) => p.toAdd.length))) {
           log('Commit these files so worktrees and teammates get the same servers; they hold no key. ' +
             'A teammate without one sees a single tool that says how to set it up.');
         }

@@ -29,33 +29,35 @@ npx -y @erayendes/asc-mcp@beta setup
 
 ### Save your credentials once — the setup wizard
 
-The wizard asks in the order you'd think it through, in the browser and the terminal alike:
+The browser wizard has four steps, followed by a done screen:
 
-1. **What you need.** Each row in the [profile](PROFILES_en.md) picker shows how many tools it has and roughly how many tokens it costs; `[Admin key]` and `[vendor no.]` mark the rows that need one. The total is shown as you go.
+1. **Where should Heimdall go?** Choose **All projects** to use each AI app's global settings, or **Chosen projects** to install it in particular project folders. Chosen projects shows the projects your AI apps have opened in one list; tick the ones you want.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step1.png" alt="The browser setup, step 1: each profile with its tool count and token cost; Monetization is open, with two of its sub-profiles ticked" width="560">
 
-2. **Your key.** From what you picked, it tells you the narrowest key [role](ROLES_en.md) that covers it. A saved key is offered first, with whether it is an Admin key. For a new one it checks the `Key ID` and `Issuer ID` as you type, takes the `.p8` path (drag and drop works) and checks everything with Apple; if Apple rejects it, you enter it again. The `Vendor number` is asked only if you picked sales and finance reports.
+2. **What should Heimdall help with?** Each row in the [profile](PROFILES_en.md) picker shows how many tools it has and roughly how many tokens it costs; `[Admin key]` and `[vendor no.]` mark the rows that need one. The total is shown as you go. With several chosen projects, each has its own tab and can have its own profiles. **Apply to all projects** copies the current tab's picks to every chosen project. A project that already has Heimdall starts with its existing profiles; a new one starts with the first project's picks.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step2.png" alt="Step 2: the page says which key role to create for what you picked, how to create it, and takes the .p8 file by drag and drop" width="560">
 
-3. **Your AI apps.** It finds the ones installed on your machine. Settings files it edits directly are backed up first. Claude Desktop writes its own settings back while it is open, so setup asks you to quit it first. If setup itself runs inside Claude Desktop, quit Desktop and run setup from Terminal to include it.
+3. **Your App Store Connect key.** From everything picked across the projects, it tells you the narrowest key [role](ROLES_en.md) that covers it. A saved key is offered first, with whether it is an Admin key. For a new one it takes the `Key ID` and `Issuer ID`, takes the `.p8` path (drag and drop works) and checks everything with Apple; if Apple rejects it, you enter it again. The `Vendor number` is asked only if you picked sales and finance reports.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step3.png" alt="Step 3: the AI apps found on this computer, each ticked" width="560">
 
-4. **The plan.** What will change in each app, confirmed once.
+4. **Check before installing.** For each project, the plan shows which AI apps get Heimdall (**+**), keep it, or lose it (**−**), and one list of profile changes, including sub-profiles added or removed. Under **Which AI apps should get Heimdall?**, choose the apps once for every chosen project. Then **How careful should Heimdall be with changes?** lets you choose: ask before risky changes (the default), ask before every change, or read-only. Review the plan and click **Install**.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step4.png" alt="Step 4: what will be added to each app, with Apply and Cancel" width="560">
 
-Setup checks your credentials with Apple before saving them. A key Apple rejects is not saved; if Apple cannot be reached, setup says so and saves it anyway. Before the profiles are written to your apps, the wizard shows the plan and asks you to confirm once.
+In the browser, nothing is written before **Install**. Setup checks your credentials with Apple before saving them. A key Apple rejects is not saved; if Apple cannot be reached, setup says so and saves it anyway when you install.
 
-When it's done, restart your app and say *"Check my App Store Connect connection."*
+Settings files it edits directly are backed up first. Claude Desktop writes its own settings back while it is open, so setup asks you to quit it first. If setup itself runs inside Claude Desktop, quit Desktop and run setup from Terminal to include it.
 
-Setup ends with three prompts you can copy into your AI app, chosen for the profiles you registered. A successful `asc__status` connection check also returns three examples. For example, the monetization profile suggests reading subscription prices and checking the subscription catalog.
+The done screen explains what to do next: restart your app and say *"Check my App Store Connect connection."* It has copy buttons for the prompts, including three examples chosen for the profiles you registered. A successful `asc__status` connection check also returns three examples. For example, the monetization profile suggests reading subscription prices and checking the subscription catalog.
+
+It also offers a few tips: ask in plain words; risky changes wait for your OK; if a tool is missing, ask which profile has it and run setup again; run `doctor` when something is wrong.
 
 ### If you do not have an API key
 
@@ -79,7 +81,7 @@ Finding your apps, searching every tool, and the screenshot and video tools live
 
 ### Where it registers
 
-No two AI apps share a settings file. Setup registers your profiles, with ASC-Core, in every app it finds, so you don't have to repeat the same step in each one.
+No two AI apps share a settings file. Setup registers your profiles, with ASC-Core, in every app you choose, so you don't have to repeat the same step in each one.
 
 | App | Where | How it's written |
 |:--|:--|:--|
@@ -93,7 +95,11 @@ No two AI apps share a settings file. Setup registers your profiles, with ASC-Co
 
 ### Only in one project
 
-To have Heimdall in some projects and not everywhere, pick **In chosen projects** at the start of setup in the browser. It lists the projects your AI apps have opened, with a column per app: tick a project and the apps you use it in, or add another folder with **Add project**. From the terminal, or from your AI app, the same is one command run in that project:
+To use Heimdall in particular projects, pick **Chosen projects** at the start of setup in the browser. The projects your AI apps have opened appear in one list. Each row shows the project name, **Heimdall installed** when it already has it, its path and the Apple platforms it builds: iOS, macOS, tvOS, watchOS or visionOS, read from its Xcode project or `Package.swift`. Filter by text and platform, then tick your projects. **+ Add project** opens the macOS folder picker to add another folder.
+
+Choose profiles for each project in step 2; **Apply to all projects** copies the current tab's picks to every chosen project. The AI apps are chosen once in step 4 and apply to every chosen project. Unticking a project that already has Heimdall removes Heimdall from it; that removal appears in the step 4 plan before you click **Install**.
+
+To register profiles from the terminal, or from your AI app, run this command in the project:
 
 ```bash
 npx -y @erayendes/asc-mcp@beta register analytics --scope=project
@@ -105,7 +111,9 @@ It writes the project's own files at the repository root: `.mcp.json` (Claude Co
 
 `setup` first asks whether to continue in your browser or the terminal. We recommend the browser.
 
-The steps are the same, just easier: you pick what you need, the page tells you which key to create, you drag the `.p8` file onto it, and you see what will change before anything is saved.
+In the browser, you choose where Heimdall goes and what each project needs, the page tells you which key to create, you drag the `.p8` file onto it, and you choose your AI apps and review the changes before **Install** saves anything.
+
+Only the terminal setup asks how review replies should sound when you pick review replies: brand voice, phrases a reply must never use and the support URL. The browser leaves these out; tell your AI app how replies should sound instead.
 
 - The page opens only on your own computer (`127.0.0.1`), behind a one-time link. It closes itself when you're done, or after 30 minutes without use.
 - Your key is stored the same way as in the terminal. The details are in [Security](../.github/SECURITY.md).
