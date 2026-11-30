@@ -37,8 +37,8 @@ describe('profiles', () => {
     const names = new Set(registry.listTools().map((t) => t.name));
     expect(names.has('sales_reports__list')).toBe(true);
     expect(names.has('apps__list')).toBe(false); // core
-    expect(names.has('game_center_details__get')).toBe(false);
-    expect(names.has('apps__app_infos__list')).toBe(false);
+    expect(names.has('gc_details__get')).toBe(false);
+    expect(names.has('apps__infos__list')).toBe(false);
   });
 
   /**

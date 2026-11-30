@@ -367,7 +367,7 @@ export async function executeMetadataI18nTool(
     const row = byLocale.get(locale.toLowerCase());
     if (!row) {
       problems.push(
-        `${locale}: no such localization on version ${versionString}. Present: ${rows.map((r) => r.locale).join(', ')}. Create it with app_store_version_localizations__create first.`
+        `${locale}: no such localization on version ${versionString}. Present: ${rows.map((r) => r.locale).join(', ')}. Create it with asv_locs__create first.`
       );
       continue;
     }

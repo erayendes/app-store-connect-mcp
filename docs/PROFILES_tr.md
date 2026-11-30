@@ -37,12 +37,12 @@ Medya araçları (`media__*`) her ekran görüntüsünü, videoyu, görseli ve d
 
 - `actors__get` — Bir işlemi kimin ya da hangi servisin yaptığını gösterir
 - `actors__list` — Verilen kimliklerin hangi kişiye ya da servise ait olduğunu gösterir
-- `apps__app_store_versions__list` — Uygulamanın mağaza sürümlerini listeler
+- `apps__asvs__list` — Uygulamanın mağaza sürümlerini listeler
 - `apps__builds__list` — Uygulamanın yüklenmiş build'lerini listeler
 - `apps__get` — Bir uygulamanın bilgilerini getirir
-- `apps__in_app_purchases_v2__list` — Uygulama içinde satılan ürünleri listeler
+- `apps__iaps_v2__list` — Uygulama içinde satılan ürünleri listeler
 - `apps__list` — Hesaptaki uygulamaları listeler
-- `apps__subscription_groups__list` — Uygulamanın abonelik gruplarını listeler
+- `apps__sub_groups__list` — Uygulamanın abonelik gruplarını listeler
 - `asc__account_status` — Uygulamaların yayın durumunu ve sıradaki adımı gösterir
 - `asc__discover_domains` — Kullanılabilir araç alanlarını gösterir
 - `asc__search_tools` — Yüklü olmayanlar dahil araçları arar
@@ -102,7 +102,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Satın almaları denediğiniz sandbox Apple hesapları ve geçmişlerini temizlemek için. · **Anahtar rolü:** App Manager
 
-- `sandbox_testers_clear_purchase_history_request_v2__create` — Deneme hesaplarının satın alma geçmişini temizletir
+- `sandbox_clear_history_request_v2__create` — Deneme hesaplarının satın alma geçmişini temizletir
 - `sandbox_testers_v2__list` — Satın alma denemelerinde kullanılan hesapları listeler
 - `sandbox_testers_v2__update` — Deneme hesabının ülkesini, satın alma kesintilerini ve abonelik yenileme hızını değiştirir
 
@@ -168,39 +168,39 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Uygulamanızın anında açılan hafif sürümü için.
 
-- `app_clip_advanced_experiences__create` — Konum veya kodla tetiklenen gelişmiş bir App Clip deneyimi oluşturur
-- `app_clip_advanced_experiences__get` — Gelişmiş bir App Clip deneyiminin ayrıntılarını getirir
-- `app_clip_advanced_experiences__update` — Gelişmiş bir App Clip deneyiminin ayarlarını günceller
-- `app_clip_app_store_review_details__create` — İnceleme ekibinin App Clip'i açacağı bağlantıları kaydeder
-- `app_clip_app_store_review_details__get` — İnceleme ekibinin App Clip'i açacağı bağlantıları getirir
-- `app_clip_app_store_review_details__update` — İnceleme ekibinin App Clip'i açacağı bağlantıları günceller
-- `app_clip_default_experience_localizations__create` — Varsayılan App Clip deneyimi için yeni bir dil metni ekler
-- `app_clip_default_experience_localizations__delete` — Varsayılan App Clip deneyiminin bir dildeki metnini siler
-- `app_clip_default_experience_localizations__get` — Varsayılan App Clip deneyiminin bir dildeki metnini getirir
-- `app_clip_default_experience_localizations__update` — Varsayılan App Clip deneyiminin bir dildeki metnini günceller
-- `app_clip_default_experiences__app_clip_app_store_review_d_0tlnru` — Varsayılan App Clip deneyimi için inceleme ekibinin açacağı bağlantıları getirir
-- `app_clip_default_experiences__app_clip_default_experience_02x7wx` — Varsayılan App Clip deneyiminin tüm dillerdeki metinlerini listeler
-- `app_clip_default_experiences__create` — Uygulama için varsayılan bir App Clip deneyimi oluşturur
-- `app_clip_default_experiences__delete` — Varsayılan bir App Clip deneyimini siler
-- `app_clip_default_experiences__get` — Varsayılan App Clip deneyiminin ayrıntılarını getirir
-- `app_clip_default_experiences__release_with_app_store_vers_0zdb21` — Varsayılan App Clip deneyiminin bağlı olduğu mağaza sürümünü getirir
-- `app_clip_default_experiences__release_with_app_store_vers_0zdbim` — Varsayılan App Clip deneyimini belirli bir mağaza sürümüne bağlar
-- `app_clip_default_experiences__update` — Varsayılan App Clip deneyiminin eylem butonunu veya ayarlarını günceller
-- `app_clips__app_clip_advanced_experiences__list` — Bir App Clip'e ait tüm gelişmiş deneyimleri listeler
-- `app_clips__app_clip_default_experiences__list` — Bir App Clip'e ait tüm varsayılan deneyimleri listeler
-- `app_clips__get` — Bir App Clip'in temel bilgilerini getirir
-- `app_store_versions__app_clip_default_experience__get` — Bir mağaza sürümüne atanmış varsayılan App Clip deneyimini getirir
-- `apps__app_clips__list` — Uygulamanın sahip olduğu tüm App Clip bileşenlerini listeler
-- `beta_app_clip_invocation_localizations__create` — Beta App Clip başlatma bağlantısı için dil başlığı ekler
-- `beta_app_clip_invocation_localizations__delete` — Beta App Clip başlatma bağlantısının dil başlığını siler
-- `beta_app_clip_invocation_localizations__update` — Beta App Clip başlatma bağlantısının dil başlığını günceller
-- `beta_app_clip_invocations__create` — TestFlight testçileri için yeni bir App Clip başlatma bağlantısı oluşturur
-- `beta_app_clip_invocations__delete` — Bir beta App Clip başlatma bağlantısını siler
-- `beta_app_clip_invocations__get` — Bir beta App Clip başlatma bağlantısının ayrıntılarını getirir
-- `beta_app_clip_invocations__update` — Bir beta App Clip başlatma bağlantısını günceller
-- `build_bundles__app_clip_domain_cache_status__get` — Build paketinin App Clip alan adı önbellek doğrulama durumunu getirir
-- `build_bundles__app_clip_domain_debug_status__get` — Build paketinin App Clip alan adı yapılandırma hatalarını getirir
-- `build_bundles__beta_app_clip_invocations__list` — Derleme paketine tanımlanmış beta App Clip başlatma bağlantılarını listeler
+- `clip_advanced_experiences__create` — Konum veya kodla tetiklenen gelişmiş bir App Clip deneyimi oluşturur
+- `clip_advanced_experiences__get` — Gelişmiş bir App Clip deneyiminin ayrıntılarını getirir
+- `clip_advanced_experiences__update` — Gelişmiş bir App Clip deneyiminin ayarlarını günceller
+- `clip_review_details__create` — İnceleme ekibinin App Clip'i açacağı bağlantıları kaydeder
+- `clip_review_details__get` — İnceleme ekibinin App Clip'i açacağı bağlantıları getirir
+- `clip_review_details__update` — İnceleme ekibinin App Clip'i açacağı bağlantıları günceller
+- `clip_default_locs__create` — Varsayılan App Clip deneyimi için yeni bir dil metni ekler
+- `clip_default_locs__delete` — Varsayılan App Clip deneyiminin bir dildeki metnini siler
+- `clip_default_locs__get` — Varsayılan App Clip deneyiminin bir dildeki metnini getirir
+- `clip_default_locs__update` — Varsayılan App Clip deneyiminin bir dildeki metnini günceller
+- `clip_defaults__clip_review_detail__get` — Varsayılan App Clip deneyimi için inceleme ekibinin açacağı bağlantıları getirir
+- `clip_defaults__locs__list` — Varsayılan App Clip deneyiminin tüm dillerdeki metinlerini listeler
+- `clip_defaults__create` — Uygulama için varsayılan bir App Clip deneyimi oluşturur
+- `clip_defaults__delete` — Varsayılan bir App Clip deneyimini siler
+- `clip_defaults__get` — Varsayılan App Clip deneyiminin ayrıntılarını getirir
+- `clip_defaults__release_with_asv__get` — Varsayılan App Clip deneyiminin bağlı olduğu mağaza sürümünü getirir
+- `clip_defaults__release_with_asv__set` — Varsayılan App Clip deneyimini belirli bir mağaza sürümüne bağlar
+- `clip_defaults__update` — Varsayılan App Clip deneyiminin eylem butonunu veya ayarlarını günceller
+- `clips__advanced_experiences__list` — Bir App Clip'e ait tüm gelişmiş deneyimleri listeler
+- `clips__defaults__list` — Bir App Clip'e ait tüm varsayılan deneyimleri listeler
+- `clips__get` — Bir App Clip'in temel bilgilerini getirir
+- `asvs__clip_default__get` — Bir mağaza sürümüne atanmış varsayılan App Clip deneyimini getirir
+- `apps__clips__list` — Uygulamanın sahip olduğu tüm App Clip bileşenlerini listeler
+- `beta_clip_invocation_locs__create` — Beta App Clip başlatma bağlantısı için dil başlığı ekler
+- `beta_clip_invocation_locs__delete` — Beta App Clip başlatma bağlantısının dil başlığını siler
+- `beta_clip_invocation_locs__update` — Beta App Clip başlatma bağlantısının dil başlığını günceller
+- `beta_clip_invocations__create` — TestFlight testçileri için yeni bir App Clip başlatma bağlantısı oluşturur
+- `beta_clip_invocations__delete` — Bir beta App Clip başlatma bağlantısını siler
+- `beta_clip_invocations__get` — Bir beta App Clip başlatma bağlantısının ayrıntılarını getirir
+- `beta_clip_invocations__update` — Bir beta App Clip başlatma bağlantısını günceller
+- `build_bundles__clip_domain_cache_status__get` — Build paketinin App Clip alan adı önbellek doğrulama durumunu getirir
+- `build_bundles__clip_domain_debug_status__get` — Build paketinin App Clip alan adı yapılandırma hatalarını getirir
+- `build_bundles__beta_clip_invocations__list` — Derleme paketine tanımlanmış beta App Clip başlatma bağlantılarını listeler
 
 ### `background-assets` · 13 araç
 
@@ -210,17 +210,17 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Uygulamanızın kurulduktan sonra indirdiği içerik paketleri için.
 
-- `apps__background_assets__list` — Uygulamanın arka plan varlık paketlerini listeler
-- `background_asset_upload_files__update` — Gönderilen arka plan varlık dosyasını yüklendi olarak işaretler
-- `background_asset_version_app_store_releases__get` — Arka plan varlık sürümünün mağaza yayınlanma durumunu getirir
-- `background_asset_version_external_beta_releases__get` — Arka plan varlık sürümünün dış beta yayınlanma durumunu getirir
-- `background_asset_version_internal_beta_releases__get` — Arka plan varlık sürümünün iç beta yayınlanma durumunu getirir
-- `background_asset_versions__create` — Arka plan varlıkları için yeni bir sürüm kaydı oluşturur
-- `background_asset_versions__get` — Bir arka plan varlık sürümünün ayrıntılarını ve durumunu getirir
-- `background_assets__create` — Uygulama için yeni bir arka plan varlık paketi oluşturur
-- `background_assets__get` — Bir arka plan varlık paketinin ayrıntılarını getirir
-- `background_assets__update` — Arka plan varlık paketini arşivler ya da arşivden çıkarır
-- `background_assets__versions__list` — Bir arka plan varlığına ait tüm sürümleri listeler
+- `apps__bg_assets__list` — Uygulamanın arka plan varlık paketlerini listeler
+- `bg_asset_upload_files__update` — Gönderilen arka plan varlık dosyasını yüklendi olarak işaretler
+- `bg_asset_ver_app_store_releases__get` — Arka plan varlık sürümünün mağaza yayınlanma durumunu getirir
+- `bg_asset_ver_ext_beta_releases__get` — Arka plan varlık sürümünün dış beta yayınlanma durumunu getirir
+- `bg_asset_ver_int_beta_releases__get` — Arka plan varlık sürümünün iç beta yayınlanma durumunu getirir
+- `bg_asset_vers__create` — Arka plan varlıkları için yeni bir sürüm kaydı oluşturur
+- `bg_asset_vers__get` — Bir arka plan varlık sürümünün ayrıntılarını ve durumunu getirir
+- `bg_assets__create` — Uygulama için yeni bir arka plan varlık paketi oluşturur
+- `bg_assets__get` — Bir arka plan varlık paketinin ayrıntılarını getirir
+- `bg_assets__update` — Arka plan varlık paketini arşivler ya da arşivden çıkarır
+- `bg_assets__vers__list` — Bir arka plan varlığına ait tüm sürümleri listeler
 - `release__submit_items` — Background asset sürümünü incelemeye gönderir
 
 ### `distribution` · 81 araç
@@ -237,13 +237,13 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Bir build'in ihracat uyumluluğu sorularını cevaplamak için. · **Anahtar rolü:** App Manager
 
-- `app_encryption_declaration_documents__update` — Yüklenen şifreleme belgesinin doğrulama bilgilerini kaydeder
-- `app_encryption_declarations__create` — Uygulama için şifreleme beyanı oluşturur
-- `app_encryption_declarations__get` — Şifreleme beyanının bilgilerini getirir
-- `app_encryption_declarations__list` — Şifreleme beyanlarını listeler
-- `apps__app_encryption_declarations__list` — Uygulamanın şifreleme beyanlarını listeler
-- `builds__app_encryption_declaration__get` — Build'e bağlı şifreleme beyanını getirir
-- `builds__app_encryption_declaration__set` — Build'e şifreleme beyanı bağlar
+- `app_encr_decl_documents__update` — Yüklenen şifreleme belgesinin doğrulama bilgilerini kaydeder
+- `app_encr_decls__create` — Uygulama için şifreleme beyanı oluşturur
+- `app_encr_decls__get` — Şifreleme beyanının bilgilerini getirir
+- `app_encr_decls__list` — Şifreleme beyanlarını listeler
+- `apps__encr_decls__list` — Uygulamanın şifreleme beyanlarını listeler
+- `builds__app_encr_decl__get` — Build'e bağlı şifreleme beyanını getirir
+- `builds__app_encr_decl__set` — Build'e şifreleme beyanı bağlar
 
 #### `distribution:app-review-information` · 8 araç
 
@@ -251,11 +251,11 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** App Review'un okuduğu iletişim bilgisi, demo hesap ve notlar için. · **Anahtar rolü:** App Manager
 
-- `app_store_review_attachments__update` — Yüklenen inceleme ekinin doğrulama bilgilerini kaydeder
-- `app_store_review_details__create` — Sürüm için inceleme iletişim ve erişim bilgileri oluşturur
-- `app_store_review_details__get` — İnceleme iletişim ve erişim bilgilerini getirir
-- `app_store_review_details__update` — İnceleme iletişim ve erişim bilgilerini günceller
-- `app_store_versions__app_store_review_detail__get` — Sürümün inceleme iletişim ve erişim bilgilerini getirir
+- `review_attachments__update` — Yüklenen inceleme ekinin doğrulama bilgilerini kaydeder
+- `review_details__create` — Sürüm için inceleme iletişim ve erişim bilgileri oluşturur
+- `review_details__get` — İnceleme iletişim ve erişim bilgilerini getirir
+- `review_details__update` — İnceleme iletişim ve erişim bilgilerini günceller
+- `asvs__review_detail__get` — Sürümün inceleme iletişim ve erişim bilgilerini getirir
 
 #### `distribution:builds` · 14 araç
 
@@ -264,11 +264,11 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 **Ne zaman gerekir:** Yüklediğiniz build'ler, boyutları ve ayrıntıları için. · **Anahtar rolü:** Developer
 
 - `apps__build_uploads__list` — Uygulamanın build yükleme kayıtlarını listeler
-- `build_bundles__build_bundle_file_sizes__list` — Build paketinin cihaz ve işletim sistemi sürümüne göre indirme ve kurulum boyutlarını listeler
+- `build_bundles__file_sizes__list` — Build paketinin cihaz ve işletim sistemi sürümüne göre indirme ve kurulum boyutlarını listeler
 - `build_upload_files__update` — Yüklenen build dosyasının doğrulama bilgilerini kaydeder
 - `build_uploads__get` — Build yükleme kaydını getirir
 - `builds__app__get` — Build'in ait olduğu uygulamayı getirir
-- `builds__app_store_version__get` — Build'in seçildiği App Store sürümünü getirir
+- `builds__asv__get` — Build'in seçildiği App Store sürümünü getirir
 - `builds__get` — Build'in bilgilerini getirir
 - `builds__icons__list` — Build'in simgelerini listeler
 - `builds__list` — Yüklenmiş build'leri listeler
@@ -281,24 +281,24 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** AB'de App Store dışında satış için: web dağıtımı ve alternatif pazarlar. · **Anahtar rolü:** Admin
 
-- `alternative_distribution_domains__create` — Alternatif dağıtım için alan adı ekler
-- `alternative_distribution_domains__delete` — Alternatif dağıtım alan adını siler
-- `alternative_distribution_domains__get` — Alternatif dağıtım alan adının bilgilerini getirir
-- `alternative_distribution_domains__list` — Alternatif dağıtım alan adlarını listeler
-- `alternative_distribution_keys__create` — Alternatif dağıtım için verdiğiniz açık anahtarı kaydeder
-- `alternative_distribution_keys__delete` — Alternatif dağıtım anahtarını siler
-- `alternative_distribution_keys__get` — Alternatif dağıtım anahtarının bilgilerini getirir
-- `alternative_distribution_keys__list` — Alternatif dağıtım anahtarlarını listeler
-- `alternative_distribution_package_deltas__get` — Alternatif dağıtımın fark güncellemesi (delta) için indirme bağlantısını getirir
-- `alternative_distribution_package_variants__get` — Alternatif dağıtım paketi varyantının indirme bağlantısını getirir
-- `alternative_distribution_package_versions__deltas__list` — Paket sürümünün fark güncellemelerini (delta) listeler
-- `alternative_distribution_package_versions__get` — Alternatif dağıtım paketinin bir sürümünü getirir
-- `alternative_distribution_package_versions__variants__list` — Paket sürümünün varyantlarını listeler
-- `alternative_distribution_packages__create` — Bir mağaza sürümü için alternatif dağıtım paketi oluşturur
-- `alternative_distribution_packages__get` — Alternatif dağıtım paketinin bilgilerini getirir
-- `alternative_distribution_packages__versions__list` — Alternatif dağıtım paketinin sürümlerini listeler
-- `app_store_versions__alternative_distribution_package__get` — Mağaza sürümüne bağlı alternatif dağıtım paketini getirir
-- `apps__alternative_distribution_key__get` — Uygulamanın alternatif dağıtım anahtarını getirir
+- `alt_dist_domains__create` — Alternatif dağıtım için alan adı ekler
+- `alt_dist_domains__delete` — Alternatif dağıtım alan adını siler
+- `alt_dist_domains__get` — Alternatif dağıtım alan adının bilgilerini getirir
+- `alt_dist_domains__list` — Alternatif dağıtım alan adlarını listeler
+- `alt_dist_keys__create` — Alternatif dağıtım için verdiğiniz açık anahtarı kaydeder
+- `alt_dist_keys__delete` — Alternatif dağıtım anahtarını siler
+- `alt_dist_keys__get` — Alternatif dağıtım anahtarının bilgilerini getirir
+- `alt_dist_keys__list` — Alternatif dağıtım anahtarlarını listeler
+- `alt_dist_package_deltas__get` — Alternatif dağıtımın fark güncellemesi (delta) için indirme bağlantısını getirir
+- `alt_dist_package_variants__get` — Alternatif dağıtım paketi varyantının indirme bağlantısını getirir
+- `alt_dist_package_vers__deltas__list` — Paket sürümünün fark güncellemelerini (delta) listeler
+- `alt_dist_package_vers__get` — Alternatif dağıtım paketinin bir sürümünü getirir
+- `alt_dist_package_vers__variants__list` — Paket sürümünün varyantlarını listeler
+- `alt_dist_packages__create` — Bir mağaza sürümü için alternatif dağıtım paketi oluşturur
+- `alt_dist_packages__get` — Alternatif dağıtım paketinin bilgilerini getirir
+- `alt_dist_packages__vers__list` — Alternatif dağıtım paketinin sürümlerini listeler
+- `asvs__alt_dist_package__get` — Mağaza sürümüne bağlı alternatif dağıtım paketini getirir
+- `apps__alt_dist_key__get` — Uygulamanın alternatif dağıtım anahtarını getirir
 - `apps__marketplace_search_detail__get` — Uygulamanın pazar yeri katalog bağlantısını getirir
 - `marketplace_search_details__create` — Alternatif pazar uygulamasının arama kataloğu adresini tanımlar
 - `marketplace_search_details__delete` — Alternatif pazarın arama kataloğu adresini siler
@@ -310,11 +310,11 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Bir sürümü yavaş yavaş yayınlamak, duraklatmak ya da herkese açmak için. · **Anahtar rolü:** App Manager
 
-- `app_store_version_phased_releases__create` — Sürüm için 7 günlük kademeli yayını açar; sürüm yayımlanınca başlar
-- `app_store_version_phased_releases__delete` — Sürümün kademeli yayın kaydını siler
-- `app_store_version_phased_releases__update` — Kademeli yayını duraklatır, sürdürür veya tamamlar
-- `app_store_version_release_requests__create` — Onaylanmış sürümü hemen yayımlar; geri alınamaz
-- `app_store_versions__app_store_version_phased_release__get` — Sürümün kademeli yayın durumunu getirir
+- `asv_phased_releases__create` — Sürüm için 7 günlük kademeli yayını açar; sürüm yayımlanınca başlar
+- `asv_phased_releases__delete` — Sürümün kademeli yayın kaydını siler
+- `asv_phased_releases__update` — Kademeli yayını duraklatır, sürdürür veya tamamlar
+- `asv_release_requests__create` — Onaylanmış sürümü hemen yayımlar; geri alınamaz
+- `asvs__phased_release__get` — Sürümün kademeli yayın durumunu getirir
 
 #### `distribution:publish` · 14 araç
 
@@ -322,7 +322,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Bir sürümü App Review'a göndermek ve onaylanınca yayınlamak için. · **Anahtar rolü:** App Manager
 
-- `app_store_version_release_requests__create` — Onaylanmış sürümü hemen yayımlar; geri alınamaz
+- `asv_release_requests__create` — Onaylanmış sürümü hemen yayımlar; geri alınamaz
 - `apps__review_submissions__list` — Uygulamanın inceleme başvurularını listeler
 - `review_submission_items__create` — Bir ürünü veya sürümü inceleme başvurusuna ekler
 - `review_submission_items__delete` — Bir öğeyi henüz gönderilmemiş başvurudan çıkarır
@@ -340,21 +340,21 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Sürüm oluşturmak, yenilikleri ve anahtar kelimeleri yazıp çevirmek için. · **Anahtar rolü:** App Manager
 
-- `app_store_version_localizations__create` — Bir sürümün belirli dildeki mağaza metinlerini oluşturur
-- `app_store_version_localizations__delete` — Bir sürümün belirli dildeki mağaza metinlerini siler
-- `app_store_version_localizations__get` — Bir sürümün belirli dildeki mağaza metinlerini getirir
-- `app_store_version_localizations__search_keywords__add` — Sürümün bir diline arama kelimeleri ekler
-- `app_store_version_localizations__search_keywords__list` — Sürümün bir dilindeki arama kelimelerini listeler
-- `app_store_version_localizations__search_keywords__remove` — Sürümün bir dilinden arama kelimeleri çıkarır
-- `app_store_version_localizations__update` — Bir sürümün belirli dildeki mağaza metinlerini günceller
-- `app_store_versions__app_store_review_detail__get` — Sürümün inceleme iletişim ve erişim bilgilerini getirir
-- `app_store_versions__app_store_version_localizations__list` — Sürümün farklı dillerdeki mağaza metinlerini listeler
-- `app_store_versions__build__get` — Sürüme seçilmiş build'i getirir
-- `app_store_versions__build__set` — Sürüm için build seçer
-- `app_store_versions__create` — Yeni bir mağaza sürümü oluşturur
-- `app_store_versions__delete` — Mağaza sürümünü siler
-- `app_store_versions__get` — Mağaza sürümünün bilgilerini getirir
-- `app_store_versions__update` — Sürümün numarasını, telif metnini, yayın biçimini ve en erken yayın tarihini günceller
+- `asv_locs__create` — Bir sürümün belirli dildeki mağaza metinlerini oluşturur
+- `asv_locs__delete` — Bir sürümün belirli dildeki mağaza metinlerini siler
+- `asv_locs__get` — Bir sürümün belirli dildeki mağaza metinlerini getirir
+- `asv_locs__search_keywords__add` — Sürümün bir diline arama kelimeleri ekler
+- `asv_locs__search_keywords__list` — Sürümün bir dilindeki arama kelimelerini listeler
+- `asv_locs__search_keywords__remove` — Sürümün bir dilinden arama kelimeleri çıkarır
+- `asv_locs__update` — Bir sürümün belirli dildeki mağaza metinlerini günceller
+- `asvs__review_detail__get` — Sürümün inceleme iletişim ve erişim bilgilerini getirir
+- `asvs__locs__list` — Sürümün farklı dillerdeki mağaza metinlerini listeler
+- `asvs__build__get` — Sürüme seçilmiş build'i getirir
+- `asvs__build__set` — Sürüm için build seçer
+- `asvs__create` — Yeni bir mağaza sürümü oluşturur
+- `asvs__delete` — Mağaza sürümünü siler
+- `asvs__get` — Mağaza sürümünün bilgilerini getirir
+- `asvs__update` — Sürümün numarasını, telif metnini, yayın biçimini ve en erken yayın tarihini günceller
 - `apps__search_keywords__list` — Uygulamanın arama kelimelerini listeler
 - `listing__diff_metadata` — Yayındaki ve hazırlanan sürümlerin mağaza metinlerini karşılaştırır
 - `metadata_ai__apply_localizations` — Hazırlanmış dosyadaki mağaza metinlerini seçilen dillere aynen uygular
@@ -376,22 +376,22 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Başarım oluşturmak, metinlerini ve görsellerini hazırlamak için. · **Anahtar rolü:** App Manager
 
-- `apps__game_center_detail__get` — Uygulamanın Game Center kaydını gösterir
-- `game_center_achievement_localizations_v2__create` — Başarımın bir sürümüne bir dilde ad ve kazanma öncesi/sonrası açıklamalarını ekler
-- `game_center_achievement_localizations_v2__delete` — Bir başarımın bir dildeki metnini siler
-- `game_center_achievement_localizations_v2__get` — Bir başarımın bir dildeki metnini gösterir
-- `game_center_achievement_localizations_v2__update` — Bir başarımın bir dildeki metnini değiştirir
-- `game_center_achievement_versions_v2__create` — Bir başarımın yeni bir sürümünü başlatır
-- `game_center_achievement_versions_v2__get` — Bir başarım sürümünün ayrıntılarını gösterir
-- `game_center_achievement_versions_v2__localizations__list` — Bir başarım sürümünün tüm dil metinlerini listeler
-- `game_center_achievements_v2__create` — Oyuna yeni bir başarım ekler
-- `game_center_achievements_v2__delete` — Bir başarımı siler
-- `game_center_achievements_v2__get` — Bir başarımın ayrıntılarını gösterir
-- `game_center_achievements_v2__update` — Bir başarımın ayarlarını değiştirir
-- `game_center_achievements_v2__versions__list` — Bir başarımın tüm sürümlerini listeler
-- `game_center_details__game_center_achievements_v2__list` — Uygulamanın tüm başarımlarını listeler
-- `game_center_details__game_center_achievements_v2__replace` — Uygulamadaki başarımların sırasını ve listesini baştan belirler
-- `game_center_player_achievement_submissions__create` — Bir oyuncu adına başarım ilerlemesi gönderir
+- `apps__gc_detail__get` — Uygulamanın Game Center kaydını gösterir
+- `gc_achievement_locs_v2__create` — Başarımın bir sürümüne bir dilde ad ve kazanma öncesi/sonrası açıklamalarını ekler
+- `gc_achievement_locs_v2__delete` — Bir başarımın bir dildeki metnini siler
+- `gc_achievement_locs_v2__get` — Bir başarımın bir dildeki metnini gösterir
+- `gc_achievement_locs_v2__update` — Bir başarımın bir dildeki metnini değiştirir
+- `gc_achievement_vers_v2__create` — Bir başarımın yeni bir sürümünü başlatır
+- `gc_achievement_vers_v2__get` — Bir başarım sürümünün ayrıntılarını gösterir
+- `gc_achievement_vers_v2__locs__list` — Bir başarım sürümünün tüm dil metinlerini listeler
+- `gc_achievements_v2__create` — Oyuna yeni bir başarım ekler
+- `gc_achievements_v2__delete` — Bir başarımı siler
+- `gc_achievements_v2__get` — Bir başarımın ayrıntılarını gösterir
+- `gc_achievements_v2__update` — Bir başarımın ayarlarını değiştirir
+- `gc_achievements_v2__vers__list` — Bir başarımın tüm sürümlerini listeler
+- `gc_details__gc_achievements_v2__list` — Uygulamanın tüm başarımlarını listeler
+- `gc_details__gc_achievements_v2__replace` — Uygulamadaki başarımların sırasını ve listesini baştan belirler
+- `gc_player_achievement_submissions__create` — Bir oyuncu adına başarım ilerlemesi gönderir
 - `release__submit_items` — Başarım sürümünü incelemeye gönderir
 
 #### `game-center:activities` · 25 araç
@@ -400,27 +400,27 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Oyuncuların katılabildiği etkinlikler ve bağlı oldukları şeyler için. · **Anahtar rolü:** App Manager
 
-- `apps__game_center_detail__get` — Uygulamanın Game Center kaydını gösterir
-- `game_center_activities__achievements_v2__add` — Bir oyun etkinliğine başarımlar bağlar
-- `game_center_activities__achievements_v2__remove` — Bir oyun etkinliğinden başarımları ayırır
-- `game_center_activities__create` — Oyuna yeni bir etkinlik ekler
-- `game_center_activities__delete` — Bir oyun etkinliğini siler
-- `game_center_activities__get` — Bir oyun etkinliğinin ayrıntılarını gösterir
-- `game_center_activities__leaderboards_v2__add` — Bir oyun etkinliğine sıralama tabloları bağlar
-- `game_center_activities__leaderboards_v2__remove` — Bir oyun etkinliğinden sıralama tablolarını ayırır
-- `game_center_activities__update` — Bir oyun etkinliğinin ayarlarını değiştirir
-- `game_center_activities__versions__list` — Bir oyun etkinliğinin tüm sürümlerini listeler
-- `game_center_activity_localizations__create` — Bir etkinliğin bir dildeki metnini ekler
-- `game_center_activity_localizations__delete` — Bir etkinliğin bir dildeki metnini siler
-- `game_center_activity_localizations__get` — Bir etkinliğin bir dildeki metnini gösterir
-- `game_center_activity_localizations__update` — Bir etkinliğin bir dildeki metnini değiştirir
-- `game_center_activity_versions__create` — Bir etkinliğin yeni bir sürümünü başlatır
-- `game_center_activity_versions__get` — Bir etkinlik sürümünün ayrıntılarını gösterir
-- `game_center_activity_versions__localizations__list` — Bir etkinlik sürümünün tüm dil metinlerini listeler
-- `game_center_activity_versions__update` — Etkinlik sürümünün yedek bağlantısını (fallback URL) değiştirir
-- `game_center_details__game_center_achievements_v2__list` — Uygulamanın tüm başarımlarını listeler
-- `game_center_details__game_center_activities__list` — Uygulamanın tüm oyun etkinliklerini listeler
-- `game_center_details__game_center_leaderboards_v2__list` — Uygulamanın tüm sıralama tablolarını listeler
+- `apps__gc_detail__get` — Uygulamanın Game Center kaydını gösterir
+- `gc_activities__achievements_v2__add` — Bir oyun etkinliğine başarımlar bağlar
+- `gc_activities__achievements_v2__remove` — Bir oyun etkinliğinden başarımları ayırır
+- `gc_activities__create` — Oyuna yeni bir etkinlik ekler
+- `gc_activities__delete` — Bir oyun etkinliğini siler
+- `gc_activities__get` — Bir oyun etkinliğinin ayrıntılarını gösterir
+- `gc_activities__lbs_v2__add` — Bir oyun etkinliğine sıralama tabloları bağlar
+- `gc_activities__lbs_v2__remove` — Bir oyun etkinliğinden sıralama tablolarını ayırır
+- `gc_activities__update` — Bir oyun etkinliğinin ayarlarını değiştirir
+- `gc_activities__vers__list` — Bir oyun etkinliğinin tüm sürümlerini listeler
+- `gc_activity_locs__create` — Bir etkinliğin bir dildeki metnini ekler
+- `gc_activity_locs__delete` — Bir etkinliğin bir dildeki metnini siler
+- `gc_activity_locs__get` — Bir etkinliğin bir dildeki metnini gösterir
+- `gc_activity_locs__update` — Bir etkinliğin bir dildeki metnini değiştirir
+- `gc_activity_vers__create` — Bir etkinliğin yeni bir sürümünü başlatır
+- `gc_activity_vers__get` — Bir etkinlik sürümünün ayrıntılarını gösterir
+- `gc_activity_vers__locs__list` — Bir etkinlik sürümünün tüm dil metinlerini listeler
+- `gc_activity_vers__update` — Etkinlik sürümünün yedek bağlantısını (fallback URL) değiştirir
+- `gc_details__gc_achievements_v2__list` — Uygulamanın tüm başarımlarını listeler
+- `gc_details__gc_activities__list` — Uygulamanın tüm oyun etkinliklerini listeler
+- `gc_details__gc_lbs_v2__list` — Uygulamanın tüm sıralama tablolarını listeler
 - `release__submit_items` — Game Center etkinlik sürümünü incelemeye gönderir
 
 #### `game-center:challenges` · 21 araç
@@ -429,23 +429,23 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Oyuncuların birbirine gönderdiği meydan okumalar için. · **Anahtar rolü:** App Manager
 
-- `apps__game_center_detail__get` — Uygulamanın Game Center kaydını gösterir
-- `game_center_challenge_localizations__create` — Bir meydan okumanın bir dildeki metnini ekler
-- `game_center_challenge_localizations__delete` — Bir meydan okumanın bir dildeki metnini siler
-- `game_center_challenge_localizations__get` — Bir meydan okumanın bir dildeki metnini gösterir
-- `game_center_challenge_localizations__update` — Bir meydan okumanın bir dildeki metnini değiştirir
-- `game_center_challenge_versions__create` — Bir meydan okumanın yeni bir sürümünü başlatır
-- `game_center_challenge_versions__get` — Bir meydan okuma sürümünün ayrıntılarını gösterir
-- `game_center_challenge_versions__localizations__list` — Bir meydan okuma sürümünün tüm dil metinlerini listeler
-- `game_center_challenges__create` — Oyuna yeni bir meydan okuma ekler
-- `game_center_challenges__delete` — Bir meydan okumayı siler
-- `game_center_challenges__get` — Bir meydan okumanın ayrıntılarını gösterir
-- `game_center_challenges__leaderboard_v2__set` — Bir meydan okumayı bir sıralama tablosuna bağlar
-- `game_center_challenges__update` — Bir meydan okumanın ayarlarını değiştirir
-- `game_center_challenges__versions__list` — Bir meydan okumanın tüm sürümlerini listeler
-- `game_center_details__challenges_minimum_platform_versions_0qiwrq` — Meydan okumaların açılacağı en düşük uygulama sürümlerini belirler
-- `game_center_details__game_center_challenges__list` — Uygulamanın tüm meydan okumalarını listeler
-- `game_center_details__game_center_leaderboards_v2__list` — Uygulamanın tüm sıralama tablolarını listeler
+- `apps__gc_detail__get` — Uygulamanın Game Center kaydını gösterir
+- `gc_challenge_locs__create` — Bir meydan okumanın bir dildeki metnini ekler
+- `gc_challenge_locs__delete` — Bir meydan okumanın bir dildeki metnini siler
+- `gc_challenge_locs__get` — Bir meydan okumanın bir dildeki metnini gösterir
+- `gc_challenge_locs__update` — Bir meydan okumanın bir dildeki metnini değiştirir
+- `gc_challenge_vers__create` — Bir meydan okumanın yeni bir sürümünü başlatır
+- `gc_challenge_vers__get` — Bir meydan okuma sürümünün ayrıntılarını gösterir
+- `gc_challenge_vers__locs__list` — Bir meydan okuma sürümünün tüm dil metinlerini listeler
+- `gc_challenges__create` — Oyuna yeni bir meydan okuma ekler
+- `gc_challenges__delete` — Bir meydan okumayı siler
+- `gc_challenges__get` — Bir meydan okumanın ayrıntılarını gösterir
+- `gc_challenges__lb_v2__set` — Bir meydan okumayı bir sıralama tablosuna bağlar
+- `gc_challenges__update` — Bir meydan okumanın ayarlarını değiştirir
+- `gc_challenges__vers__list` — Bir meydan okumanın tüm sürümlerini listeler
+- `gc_details__min_platforms__replace` — Meydan okumaların açılacağı en düşük uygulama sürümlerini belirler
+- `gc_details__gc_challenges__list` — Uygulamanın tüm meydan okumalarını listeler
+- `gc_details__gc_lbs_v2__list` — Uygulamanın tüm sıralama tablolarını listeler
 - `release__submit_items` — Meydan okuma sürümünü incelemeye gönderir
 
 #### `game-center:groups` · 18 araç
@@ -454,21 +454,21 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Başarım ve sıralama tablolarını birkaç oyununuz arasında paylaşmak için. · **Anahtar rolü:** App Manager
 
-- `game_center_details__game_center_group__get` — Uygulamanın dahil olduğu ortak oyun grubunu gösterir
-- `game_center_groups__create` — Birkaç uygulamanın paylaşacağı bir oyun grubu oluşturur
-- `game_center_groups__delete` — Bir oyun grubunu siler
-- `game_center_groups__game_center_achievements_v2__list` — Bir oyun grubundaki başarımları listeler
-- `game_center_groups__game_center_achievements_v2__replace` — Bir oyun grubundaki başarım listesini baştan belirler
-- `game_center_groups__game_center_activities__list` — Bir oyun grubundaki etkinlikleri listeler
-- `game_center_groups__game_center_challenges__list` — Bir oyun grubundaki meydan okumaları listeler
-- `game_center_groups__game_center_details__list` — Bir oyun grubuna katılan uygulamaları listeler
-- `game_center_groups__game_center_leaderboard_sets_v2__list` — Bir oyun grubundaki sıralama tablosu setlerini listeler
-- `game_center_groups__game_center_leaderboard_sets_v2__replace` — Bir oyun grubundaki sıralama tablosu setlerini baştan belirler
-- `game_center_groups__game_center_leaderboards_v2__list` — Bir oyun grubundaki sıralama tablolarını listeler
-- `game_center_groups__game_center_leaderboards_v2__replace` — Bir oyun grubundaki sıralama tablolarını baştan belirler
-- `game_center_groups__get` — Bir oyun grubunun ayrıntılarını gösterir
-- `game_center_groups__list` — Hesaptaki tüm oyun gruplarını listeler
-- `game_center_groups__update` — Bir oyun grubunun adını değiştirir
+- `gc_details__gc_group__get` — Uygulamanın dahil olduğu ortak oyun grubunu gösterir
+- `gc_groups__create` — Birkaç uygulamanın paylaşacağı bir oyun grubu oluşturur
+- `gc_groups__delete` — Bir oyun grubunu siler
+- `gc_groups__gc_achievements_v2__list` — Bir oyun grubundaki başarımları listeler
+- `gc_groups__gc_achievements_v2__replace` — Bir oyun grubundaki başarım listesini baştan belirler
+- `gc_groups__gc_activities__list` — Bir oyun grubundaki etkinlikleri listeler
+- `gc_groups__gc_challenges__list` — Bir oyun grubundaki meydan okumaları listeler
+- `gc_groups__gc_details__list` — Bir oyun grubuna katılan uygulamaları listeler
+- `gc_groups__gc_lb_sets_v2__list` — Bir oyun grubundaki sıralama tablosu setlerini listeler
+- `gc_groups__gc_lb_sets_v2__replace` — Bir oyun grubundaki sıralama tablosu setlerini baştan belirler
+- `gc_groups__gc_lbs_v2__list` — Bir oyun grubundaki sıralama tablolarını listeler
+- `gc_groups__gc_lbs_v2__replace` — Bir oyun grubundaki sıralama tablolarını baştan belirler
+- `gc_groups__get` — Bir oyun grubunun ayrıntılarını gösterir
+- `gc_groups__list` — Hesaptaki tüm oyun gruplarını listeler
+- `gc_groups__update` — Bir oyun grubunun adını değiştirir
 
 #### `game-center:leaderboards` · 44 araç
 
@@ -476,46 +476,46 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Sıralama tabloları, setleri ve skorların denetimi için. · **Anahtar rolü:** App Manager
 
-- `apps__game_center_detail__get` — Uygulamanın Game Center kaydını gösterir
-- `game_center_details__game_center_leaderboard_sets_v2__list` — Uygulamanın tüm sıralama tablosu setlerini listeler
-- `game_center_details__game_center_leaderboard_sets_v2__replace` — Uygulamadaki tablo setlerinin sırasını ve listesini baştan belirler
-- `game_center_details__game_center_leaderboards_v2__list` — Uygulamanın tüm sıralama tablolarını listeler
-- `game_center_details__game_center_leaderboards_v2__replace` — Uygulamadaki sıralama tablolarının sırasını ve listesini baştan belirler
-- `game_center_leaderboard_entry_submissions__create` — Bir oyuncu adına sıralama tablosuna skor gönderir
-- `game_center_leaderboard_localizations_v2__create` — Bir sıralama tablosunun bir dildeki metnini ekler
-- `game_center_leaderboard_localizations_v2__delete` — Bir sıralama tablosunun bir dildeki metnini siler
-- `game_center_leaderboard_localizations_v2__get` — Bir sıralama tablosunun bir dildeki metnini gösterir
-- `game_center_leaderboard_localizations_v2__update` — Bir sıralama tablosunun bir dildeki metnini değiştirir
-- `game_center_leaderboard_set_localizations_v2__create` — Bir tablo setinin bir dildeki adını ekler
-- `game_center_leaderboard_set_localizations_v2__delete` — Bir tablo setinin bir dildeki adını siler
-- `game_center_leaderboard_set_localizations_v2__get` — Bir tablo setinin bir dildeki adını gösterir
-- `game_center_leaderboard_set_localizations_v2__update` — Bir tablo setinin bir dildeki adını değiştirir
-- `game_center_leaderboard_set_member_localizations__create` — Set içindeki bir tablonun o sete özel adını ekler
-- `game_center_leaderboard_set_member_localizations__delete` — Set içindeki bir tablonun sete özel adını siler
-- `game_center_leaderboard_set_member_localizations__list` — Set içindeki tabloların sete özel adlarını listeler
-- `game_center_leaderboard_set_member_localizations__update` — Set içindeki bir tablonun sete özel adını değiştirir
-- `game_center_leaderboard_set_versions_v2__create` — Bir tablo setinin yeni bir sürümünü başlatır
-- `game_center_leaderboard_set_versions_v2__get` — Bir tablo seti sürümünün ayrıntılarını gösterir
-- `game_center_leaderboard_set_versions_v2__localizations__list` — Bir tablo seti sürümünün tüm dil metinlerini listeler
-- `game_center_leaderboard_sets_v2__create` — Sıralama tablolarını bir araya toplayan yeni set oluşturur
-- `game_center_leaderboard_sets_v2__delete` — Bir sıralama tablosu setini siler
-- `game_center_leaderboard_sets_v2__game_center_leaderboards__add` — Bir sete sıralama tabloları ekler
-- `game_center_leaderboard_sets_v2__game_center_leaderboards__list` — Bir setteki sıralama tablolarını listeler
-- `game_center_leaderboard_sets_v2__game_center_leaderboards_1p2z7u` — Bir setten sıralama tablolarını çıkarır
-- `game_center_leaderboard_sets_v2__game_center_leaderboards_0qhppm` — Bir setteki tabloları ve sıralarını baştan belirler
-- `game_center_leaderboard_sets_v2__get` — Bir sıralama tablosu setinin ayrıntılarını gösterir
-- `game_center_leaderboard_sets_v2__update` — Bir sıralama tablosu setinin adını değiştirir
-- `game_center_leaderboard_sets_v2__versions__list` — Bir sıralama tablosu setinin tüm sürümlerini listeler
-- `game_center_leaderboard_versions_v2__create` — Bir sıralama tablosunun yeni bir sürümünü başlatır
-- `game_center_leaderboard_versions_v2__get` — Bir sıralama tablosu sürümünün ayrıntılarını gösterir
-- `game_center_leaderboard_versions_v2__localizations__list` — Bir sıralama tablosu sürümünün tüm dil metinlerini listeler
-- `game_center_leaderboards_v2__create` — Oyuna yeni bir sıralama tablosu ekler
-- `game_center_leaderboards_v2__delete` — Bir sıralama tablosunu siler
-- `game_center_leaderboards_v2__game_center_score_moderations__list` — Bir sıralama tablosundaki skorları denetim için listeler
-- `game_center_leaderboards_v2__get` — Bir sıralama tablosunun ayrıntılarını gösterir
-- `game_center_leaderboards_v2__update` — Bir sıralama tablosunun ayarlarını değiştirir
-- `game_center_leaderboards_v2__versions__list` — Bir sıralama tablosunun tüm sürümlerini listeler
-- `game_center_score_moderations__update` — Şüpheli bir skoru gizler ya da yeniden gösterir
+- `apps__gc_detail__get` — Uygulamanın Game Center kaydını gösterir
+- `gc_details__gc_lb_sets_v2__list` — Uygulamanın tüm sıralama tablosu setlerini listeler
+- `gc_details__gc_lb_sets_v2__replace` — Uygulamadaki tablo setlerinin sırasını ve listesini baştan belirler
+- `gc_details__gc_lbs_v2__list` — Uygulamanın tüm sıralama tablolarını listeler
+- `gc_details__gc_lbs_v2__replace` — Uygulamadaki sıralama tablolarının sırasını ve listesini baştan belirler
+- `gc_lb_entry_submissions__create` — Bir oyuncu adına sıralama tablosuna skor gönderir
+- `gc_lb_locs_v2__create` — Bir sıralama tablosunun bir dildeki metnini ekler
+- `gc_lb_locs_v2__delete` — Bir sıralama tablosunun bir dildeki metnini siler
+- `gc_lb_locs_v2__get` — Bir sıralama tablosunun bir dildeki metnini gösterir
+- `gc_lb_locs_v2__update` — Bir sıralama tablosunun bir dildeki metnini değiştirir
+- `gc_lb_set_locs_v2__create` — Bir tablo setinin bir dildeki adını ekler
+- `gc_lb_set_locs_v2__delete` — Bir tablo setinin bir dildeki adını siler
+- `gc_lb_set_locs_v2__get` — Bir tablo setinin bir dildeki adını gösterir
+- `gc_lb_set_locs_v2__update` — Bir tablo setinin bir dildeki adını değiştirir
+- `gc_lb_set_member_locs__create` — Set içindeki bir tablonun o sete özel adını ekler
+- `gc_lb_set_member_locs__delete` — Set içindeki bir tablonun sete özel adını siler
+- `gc_lb_set_member_locs__list` — Set içindeki tabloların sete özel adlarını listeler
+- `gc_lb_set_member_locs__update` — Set içindeki bir tablonun sete özel adını değiştirir
+- `gc_lb_set_vers_v2__create` — Bir tablo setinin yeni bir sürümünü başlatır
+- `gc_lb_set_vers_v2__get` — Bir tablo seti sürümünün ayrıntılarını gösterir
+- `gc_lb_set_vers_v2__locs__list` — Bir tablo seti sürümünün tüm dil metinlerini listeler
+- `gc_lb_sets_v2__create` — Sıralama tablolarını bir araya toplayan yeni set oluşturur
+- `gc_lb_sets_v2__delete` — Bir sıralama tablosu setini siler
+- `gc_lb_sets_v2__gc_lbs__add` — Bir sete sıralama tabloları ekler
+- `gc_lb_sets_v2__gc_lbs__list` — Bir setteki sıralama tablolarını listeler
+- `gc_lb_sets_v2__gc_lbs__remove` — Bir setten sıralama tablolarını çıkarır
+- `gc_lb_sets_v2__gc_lbs__replace` — Bir setteki tabloları ve sıralarını baştan belirler
+- `gc_lb_sets_v2__get` — Bir sıralama tablosu setinin ayrıntılarını gösterir
+- `gc_lb_sets_v2__update` — Bir sıralama tablosu setinin adını değiştirir
+- `gc_lb_sets_v2__vers__list` — Bir sıralama tablosu setinin tüm sürümlerini listeler
+- `gc_lb_vers_v2__create` — Bir sıralama tablosunun yeni bir sürümünü başlatır
+- `gc_lb_vers_v2__get` — Bir sıralama tablosu sürümünün ayrıntılarını gösterir
+- `gc_lb_vers_v2__locs__list` — Bir sıralama tablosu sürümünün tüm dil metinlerini listeler
+- `gc_lbs_v2__create` — Oyuna yeni bir sıralama tablosu ekler
+- `gc_lbs_v2__delete` — Bir sıralama tablosunu siler
+- `gc_lbs_v2__gc_score_moderations__list` — Bir sıralama tablosundaki skorları denetim için listeler
+- `gc_lbs_v2__get` — Bir sıralama tablosunun ayrıntılarını gösterir
+- `gc_lbs_v2__update` — Bir sıralama tablosunun ayarlarını değiştirir
+- `gc_lbs_v2__vers__list` — Bir sıralama tablosunun tüm sürümlerini listeler
+- `gc_score_moderations__update` — Şüpheli bir skoru gizler ya da yeniden gösterir
 - `release__submit_items` — Sıralama tablosu veya set sürümünü incelemeye gönderir
 
 #### `game-center:matchmaking` · 34 araç
@@ -524,37 +524,37 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Eşleştirme sıraları ve oyuncuları eşleştiren kurallar için. · **Anahtar rolü:** App Manager
 
-- `apps__game_center_detail__get` — Uygulamanın Game Center kaydını gösterir
-- `game_center_details__classic_matchmaking_requests__metrics` — Klasik eşleştirme isteklerinin sonuç ve bekleme süresi istatistiklerini gösterir
-- `game_center_details__rule_based_matchmaking_requests__metrics` — Kurallı eşleştirme isteklerinin sonuç ve bekleme süresi istatistiklerini gösterir
-- `game_center_matchmaking_queues__create` — Oyuncu eşleştirme için yeni bir bekleme sırası oluşturur
-- `game_center_matchmaking_queues__delete` — Bir eşleştirme sırasını siler
-- `game_center_matchmaking_queues__experiment_matchmaking_qu_01763h` — Deneme kuralında sırada bekleyen istek sayısının istatistiklerini gösterir
-- `game_center_matchmaking_queues__experiment_matchmaking_re_10te51` — Deneme kuralına gelen eşleşme isteklerinin istatistiklerini gösterir
-- `game_center_matchmaking_queues__get` — Bir eşleştirme sırasının ayrıntılarını gösterir
-- `game_center_matchmaking_queues__list` — Tüm eşleştirme sıralarını listeler
-- `game_center_matchmaking_queues__matchmaking_queue_sizes__metrics` — Sırada bekleyen istek sayısının istatistiklerini gösterir
-- `game_center_matchmaking_queues__matchmaking_requests__metrics` — Sıraya gelen eşleşme isteklerinin istatistiklerini gösterir
-- `game_center_matchmaking_queues__matchmaking_sessions__metrics` — Eşleştirme oturumlarının sayı ve oyuncu istatistiklerini gösterir
-- `game_center_matchmaking_queues__update` — Bir eşleştirme sırasının ayarlarını değiştirir
-- `game_center_matchmaking_rule_set_tests__create` — Eşleştirme kurallarını örnek oyuncu istekleriyle dener
-- `game_center_matchmaking_rule_sets__create` — Yeni bir eşleştirme kuralları seti oluşturur
-- `game_center_matchmaking_rule_sets__delete` — Bir eşleştirme kuralları setini siler
-- `game_center_matchmaking_rule_sets__get` — Bir eşleştirme kuralları setinin ayrıntılarını gösterir
-- `game_center_matchmaking_rule_sets__list` — Tüm eşleştirme kuralları setlerini listeler
-- `game_center_matchmaking_rule_sets__matchmaking_queues__list` — Bir kural setini kullanan eşleştirme sıralarını listeler
-- `game_center_matchmaking_rule_sets__rules__list` — Bir kural setindeki kuralları listeler
-- `game_center_matchmaking_rule_sets__teams__list` — Bir kural setindeki takımları listeler
-- `game_center_matchmaking_rule_sets__update` — Bir eşleştirme kuralları setini değiştirir
-- `game_center_matchmaking_rules__create` — Kural setine yeni bir eşleştirme kuralı ekler
-- `game_center_matchmaking_rules__delete` — Bir eşleştirme kuralını siler
-- `game_center_matchmaking_rules__matchmaking_boolean_rule_r_1yg7b0` — Evet/hayır türü kuralın sonuç istatistiklerini gösterir
-- `game_center_matchmaking_rules__matchmaking_number_rule_re_1u0ixh` — Sayı üreten kuralın sonuç istatistiklerini gösterir
-- `game_center_matchmaking_rules__matchmaking_rule_errors__metrics` — Bir kuralın hata sayısı istatistiklerini gösterir
-- `game_center_matchmaking_rules__update` — Bir eşleştirme kuralını değiştirir
-- `game_center_matchmaking_teams__create` — Kural setine yeni bir takım ekler
-- `game_center_matchmaking_teams__delete` — Bir eşleştirme takımını siler
-- `game_center_matchmaking_teams__update` — Bir eşleştirme takımının ayarlarını değiştirir
+- `apps__gc_detail__get` — Uygulamanın Game Center kaydını gösterir
+- `gc_details__classic_mm_requests__metrics` — Klasik eşleştirme isteklerinin sonuç ve bekleme süresi istatistiklerini gösterir
+- `gc_details__rule_based_mm_requests__metrics` — Kurallı eşleştirme isteklerinin sonuç ve bekleme süresi istatistiklerini gösterir
+- `gc_mm_queues__create` — Oyuncu eşleştirme için yeni bir bekleme sırası oluşturur
+- `gc_mm_queues__delete` — Bir eşleştirme sırasını siler
+- `gc_mm_queues__exp_mm_queue_sizes__metrics` — Deneme kuralında sırada bekleyen istek sayısının istatistiklerini gösterir
+- `gc_mm_queues__exp_mm_requests__metrics` — Deneme kuralına gelen eşleşme isteklerinin istatistiklerini gösterir
+- `gc_mm_queues__get` — Bir eşleştirme sırasının ayrıntılarını gösterir
+- `gc_mm_queues__list` — Tüm eşleştirme sıralarını listeler
+- `gc_mm_queues__mm_queue_sizes__metrics` — Sırada bekleyen istek sayısının istatistiklerini gösterir
+- `gc_mm_queues__mm_requests__metrics` — Sıraya gelen eşleşme isteklerinin istatistiklerini gösterir
+- `gc_mm_queues__mm_sessions__metrics` — Eşleştirme oturumlarının sayı ve oyuncu istatistiklerini gösterir
+- `gc_mm_queues__update` — Bir eşleştirme sırasının ayarlarını değiştirir
+- `gc_mm_rule_set_tests__create` — Eşleştirme kurallarını örnek oyuncu istekleriyle dener
+- `gc_mm_rule_sets__create` — Yeni bir eşleştirme kuralları seti oluşturur
+- `gc_mm_rule_sets__delete` — Bir eşleştirme kuralları setini siler
+- `gc_mm_rule_sets__get` — Bir eşleştirme kuralları setinin ayrıntılarını gösterir
+- `gc_mm_rule_sets__list` — Tüm eşleştirme kuralları setlerini listeler
+- `gc_mm_rule_sets__mm_queues__list` — Bir kural setini kullanan eşleştirme sıralarını listeler
+- `gc_mm_rule_sets__rules__list` — Bir kural setindeki kuralları listeler
+- `gc_mm_rule_sets__teams__list` — Bir kural setindeki takımları listeler
+- `gc_mm_rule_sets__update` — Bir eşleştirme kuralları setini değiştirir
+- `gc_mm_rules__create` — Kural setine yeni bir eşleştirme kuralı ekler
+- `gc_mm_rules__delete` — Bir eşleştirme kuralını siler
+- `gc_mm_rules__mm_bool_results__metrics` — Evet/hayır türü kuralın sonuç istatistiklerini gösterir
+- `gc_mm_rules__mm_num_results__metrics` — Sayı üreten kuralın sonuç istatistiklerini gösterir
+- `gc_mm_rules__mm_rule_errors__metrics` — Bir kuralın hata sayısı istatistiklerini gösterir
+- `gc_mm_rules__update` — Bir eşleştirme kuralını değiştirir
+- `gc_mm_teams__create` — Kural setine yeni bir takım ekler
+- `gc_mm_teams__delete` — Bir eşleştirme takımını siler
+- `gc_mm_teams__update` — Bir eşleştirme takımının ayarlarını değiştirir
 
 #### `game-center:setup` · 18 araç
 
@@ -562,21 +562,21 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Bir uygulamada ve sürümlerinde Game Center'ı açmak için. · **Anahtar rolü:** App Manager
 
-- `app_store_versions__game_center_app_version__get` — Bir uygulama sürümüne bağlı oyun ayarlarını gösterir
-- `apps__game_center_detail__get` — Uygulamanın Game Center kaydını gösterir
-- `game_center_app_versions__app_store_version__get` — Oyun ayarı sürümünün hangi uygulama sürümüne bağlı olduğunu gösterir
-- `game_center_app_versions__compatibility_versions__add` — Birlikte oynanabilecek eski uygulama sürümlerini ekler
-- `game_center_app_versions__compatibility_versions__list` — Birlikte oynanabilen uygulama sürümlerini listeler
-- `game_center_app_versions__compatibility_versions__remove` — Birlikte oynanabilen sürümlerden birini çıkarır
-- `game_center_app_versions__create` — Bir uygulama sürümü için oyun ayarı sürümü oluşturur
-- `game_center_app_versions__get` — Oyun ayarı sürümünün ayrıntılarını gösterir
-- `game_center_app_versions__update` — Oyun ayarı sürümünü açar ya da kapatır
-- `game_center_detail_players__update` — Bir oyuncuyu engeller ya da engelini kaldırır
-- `game_center_details__blocked_players__list` — Engellenmiş oyuncuları listeler
-- `game_center_details__create` — Uygulama için Game Center'ı etkinleştirir
-- `game_center_details__game_center_app_versions__list` — Uygulamanın oyun ayarı sürümlerini listeler
-- `game_center_details__get` — Uygulamanın oyun ayarlarının ayrıntılarını gösterir
-- `game_center_details__update` — Meydan okumaları açıp kapatır, varsayılan sıralama tablosunu ve oyun grubunu seçer
+- `asvs__gc_app_ver__get` — Bir uygulama sürümüne bağlı oyun ayarlarını gösterir
+- `apps__gc_detail__get` — Uygulamanın Game Center kaydını gösterir
+- `gc_app_vers__asv__get` — Oyun ayarı sürümünün hangi uygulama sürümüne bağlı olduğunu gösterir
+- `gc_app_vers__compatibility_vers__add` — Birlikte oynanabilecek eski uygulama sürümlerini ekler
+- `gc_app_vers__compatibility_vers__list` — Birlikte oynanabilen uygulama sürümlerini listeler
+- `gc_app_vers__compatibility_vers__remove` — Birlikte oynanabilen sürümlerden birini çıkarır
+- `gc_app_vers__create` — Bir uygulama sürümü için oyun ayarı sürümü oluşturur
+- `gc_app_vers__get` — Oyun ayarı sürümünün ayrıntılarını gösterir
+- `gc_app_vers__update` — Oyun ayarı sürümünü açar ya da kapatır
+- `gc_detail_players__update` — Bir oyuncuyu engeller ya da engelini kaldırır
+- `gc_details__blocked_players__list` — Engellenmiş oyuncuları listeler
+- `gc_details__create` — Uygulama için Game Center'ı etkinleştirir
+- `gc_details__gc_app_vers__list` — Uygulamanın oyun ayarı sürümlerini listeler
+- `gc_details__get` — Uygulamanın oyun ayarlarının ayrıntılarını gösterir
+- `gc_details__update` — Meydan okumaları açıp kapatır, varsayılan sıralama tablosunu ve oyun grubunu seçer
 
 ### `general` · 49 araç
 
@@ -616,13 +616,13 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Uygulamanızın satıldığı ülkeler ve ön siparişler için. · **Anahtar rolü:** App Manager
 
-- `app_availabilities_v2__create` — Uygulamanın sunulacağı ülkeleri belirleyen kullanılabilirlik planı oluşturur
-- `app_availabilities_v2__get` — Uygulamanın ülke kullanılabilirlik planının ayrıntılarını getirir
-- `app_availabilities_v2__territory_availabilities__list` — Uygulamanın ülke bazlı satış ve dağıtım durumlarını listeler
-- `apps__app_availability_v2__get` — Uygulamanın güncel ülke kullanılabilirlik yapılandırmasını getirir
-- `end_app_availability_pre_orders__create` — Ön siparişi bitirir ve uygulamayı o ülkelerde hemen satışa çıkarır
-- `territories__list` — App Store'un desteklediği tüm ülke ve bölgeleri listeler
-- `territory_availabilities__update` — Uygulamanın belirli bir ülkedeki satış ve ön sipariş ayarlarını günceller
+- `app_avails_v2__create` — Uygulamanın sunulacağı ülkeleri belirleyen kullanılabilirlik planı oluşturur
+- `app_avails_v2__get` — Uygulamanın ülke kullanılabilirlik planının ayrıntılarını getirir
+- `app_avails_v2__terr_avails__list` — Uygulamanın ülke bazlı satış ve dağıtım durumlarını listeler
+- `apps__avail_v2__get` — Uygulamanın güncel ülke kullanılabilirlik yapılandırmasını getirir
+- `end_app_avail_pre_orders__create` — Ön siparişi bitirir ve uygulamayı o ülkelerde hemen satışa çıkarır
+- `terrs__list` — App Store'un desteklediği tüm ülke ve bölgeleri listeler
+- `terr_avails__update` — Uygulamanın belirli bir ülkedeki satış ve ön sipariş ayarlarını günceller
 
 #### `general:app-categories` · 15 araç
 
@@ -641,7 +641,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `app_infos__secondary_subcategory_one__get` — Uygulamanın ikincil kategorisine ait ilk alt kategoriyi getirir
 - `app_infos__secondary_subcategory_two__get` — Uygulamanın ikincil kategorisine ait ikinci alt kategoriyi getirir
 - `app_infos__update` — Uygulamanın birincil ve ikincil kategori seçimlerini günceller
-- `apps__app_infos__list` — Uygulamanın yayındaki ve hazırlanan uygulama bilgisi kayıtlarını listeler
+- `apps__infos__list` — Uygulamanın yayındaki ve hazırlanan uygulama bilgisi kayıtlarını listeler
 
 #### `general:app-information` · 11 araç
 
@@ -649,13 +649,13 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Her dilde uygulama adı, alt başlığı ve gizlilik politikası bağlantısı için. · **Anahtar rolü:** App Manager
 
-- `app_info_localizations__create` — Bir dil için uygulama adı, alt başlık ve gizlilik metinlerini ekler
-- `app_info_localizations__delete` — Uygulamanın bir dildeki ad, alt başlık ve gizlilik metinlerini siler
-- `app_info_localizations__get` — Uygulamanın bir dildeki ad, alt başlık ve gizlilik metinlerini getirir
-- `app_info_localizations__update` — Uygulamanın bir dildeki ad, alt başlık ve gizlilik metinlerini günceller
-- `app_infos__app_info_localizations__list` — Uygulama adı ve alt başlığının tüm dillerdeki kayıtlarını listeler
+- `app_info_locs__create` — Bir dil için uygulama adı, alt başlık ve gizlilik metinlerini ekler
+- `app_info_locs__delete` — Uygulamanın bir dildeki ad, alt başlık ve gizlilik metinlerini siler
+- `app_info_locs__get` — Uygulamanın bir dildeki ad, alt başlık ve gizlilik metinlerini getirir
+- `app_info_locs__update` — Uygulamanın bir dildeki ad, alt başlık ve gizlilik metinlerini günceller
+- `app_infos__locs__list` — Uygulama adı ve alt başlığının tüm dillerdeki kayıtlarını listeler
 - `app_infos__get` — Uygulama bilgileri kaydını (durum, kategori, yaş sınırı bağlantıları) getirir
-- `apps__app_infos__list` — Uygulamanın yayındaki ve hazırlanan uygulama bilgisi kayıtlarını listeler
+- `apps__infos__list` — Uygulamanın yayındaki ve hazırlanan uygulama bilgisi kayıtlarını listeler
 - `apps__update` — Uygulamanın ana dilini, içerik hakları beyanını, abonelik bildirim adreslerini ve erişilebilirlik bağlantısını günceller
 
 #### `general:app-tags` · 6 araç
@@ -664,9 +664,9 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** App Store'un uygulamanıza verdiği etiketleri görmek ve uymayanları gizlemek için. · **Anahtar rolü:** App Manager
 
-- `app_tags__territories__list` — Uygulama etiketinin geçerli olduğu ülkeleri listeler
+- `app_tags__terrs__list` — Uygulama etiketinin geçerli olduğu ülkeleri listeler
 - `app_tags__update` — Uygulama etiketinin mağazada görünürlük durumunu günceller
-- `apps__app_tags__list` — Uygulamaya atanmış etiketleri listeler
+- `apps__tags__list` — Uygulamaya atanmış etiketleri listeler
 
 #### `general:legal` · 13 araç
 
@@ -676,13 +676,13 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 - `age_rating_declarations__update` — Uygulamanın yaş sınırı ve içerik anketi beyanını günceller
 - `app_infos__age_rating_declaration__get` — Uygulamanın yaş sınırı anketi cevaplarını getirir
-- `app_infos__territory_age_ratings__list` — Uygulamanın ülkelere göre belirlenmiş resmi yaş sınırlarını listeler
-- `apps__app_infos__list` — Uygulamanın yayındaki ve hazırlanan uygulama bilgisi kayıtlarını listeler
+- `app_infos__terr_age_ratings__list` — Uygulamanın ülkelere göre belirlenmiş resmi yaş sınırlarını listeler
+- `apps__infos__list` — Uygulamanın yayındaki ve hazırlanan uygulama bilgisi kayıtlarını listeler
 - `apps__end_user_license_agreement__get` — Uygulamaya atanmış özel son kullanıcı lisans sözleşmesini getirir
 - `end_user_license_agreements__create` — Uygulama için özel bir son kullanıcı lisans sözleşmesi oluşturur
 - `end_user_license_agreements__delete` — Uygulamanın özel son kullanıcı lisans sözleşmesini siler
 - `end_user_license_agreements__get` — Özel son kullanıcı lisans sözleşmesinin metnini ve ayrıntılarını getirir
-- `end_user_license_agreements__territories__list` — Özel lisans sözleşmesinin geçerli olduğu ülkeleri listeler
+- `end_user_license_agreements__terrs__list` — Özel lisans sözleşmesinin geçerli olduğu ülkeleri listeler
 - `end_user_license_agreements__update` — Özel lisans sözleşmesi metnini veya geçerli ülkelerini günceller
 
 ### `marketing` · 61 araç
@@ -699,16 +699,16 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Uygulama içi etkinlikler ve her dildeki metinleri için. · **Anahtar rolü:** Marketing
 
-- `app_event_localizations__create` — Etkinliğe seçilen dilde ad ve açıklama ekler
-- `app_event_localizations__delete` — Etkinliğin seçilen dildeki metinlerini siler
-- `app_event_localizations__get` — Etkinliğin seçilen dildeki metinlerini gösterir
-- `app_event_localizations__update` — Etkinliğin seçilen dildeki adını ve açıklamalarını değiştirir
+- `app_event_locs__create` — Etkinliğe seçilen dilde ad ve açıklama ekler
+- `app_event_locs__delete` — Etkinliğin seçilen dildeki metinlerini siler
+- `app_event_locs__get` — Etkinliğin seçilen dildeki metinlerini gösterir
+- `app_event_locs__update` — Etkinliğin seçilen dildeki adını ve açıklamalarını değiştirir
 - `app_events__create` — App Store'da gösterilecek uygulama içi etkinlik oluşturur
 - `app_events__delete` — Uygulama içi etkinliği siler
 - `app_events__get` — Uygulama içi etkinliğin bilgilerini gösterir
-- `app_events__localizations__list` — Etkinliğin farklı dillerdeki metinlerini listeler
+- `app_events__locs__list` — Etkinliğin farklı dillerdeki metinlerini listeler
 - `app_events__update` — Etkinliğin tarihlerini, ülkelerini ve tanıtım bilgilerini değiştirir
-- `apps__app_events__list` — Uygulamanın etkinliklerini listeler
+- `apps__events__list` — Uygulamanın etkinliklerini listeler
 - `release__submit_items` — Uygulama içi etkinliği incelemeye gönderir
 
 #### `marketing:custom-pp` · 21 araç
@@ -717,23 +717,23 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Reklamlar ve bağlantılar için ürün sayfanızın ek sürümleri. · **Anahtar rolü:** Marketing
 
-- `app_custom_product_page_localizations__create` — Özel ürün sayfasına seçilen dilde tanıtım metni ekler
-- `app_custom_product_page_localizations__delete` — Özel ürün sayfasının seçilen dildeki kaydını siler
-- `app_custom_product_page_localizations__get` — Özel ürün sayfasının seçilen dildeki bilgilerini gösterir
-- `app_custom_product_page_localizations__search_keywords__add` — Özel ürün sayfasının seçilen diline arama kelimeleri bağlar
-- `app_custom_product_page_localizations__search_keywords__list` — Özel ürün sayfasının seçilen diline bağlı arama kelimelerini listeler
-- `app_custom_product_page_localizations__search_keywords__remove` — Arama kelimelerinin özel ürün sayfasının seçilen diliyle bağlantısını kaldırır
-- `app_custom_product_page_localizations__update` — Özel ürün sayfasının seçilen dildeki tanıtım metnini değiştirir
-- `app_custom_product_page_versions__app_custom_product_page_065izt` — Özel ürün sayfası sürümünün farklı dillerdeki kayıtlarını listeler
-- `app_custom_product_page_versions__create` — Özel ürün sayfasının yeni sürümünü oluşturur
-- `app_custom_product_page_versions__get` — Özel ürün sayfası sürümünün bilgilerini gösterir
-- `app_custom_product_page_versions__update` — Özel ürün sayfasından açılacak uygulama bağlantısını değiştirir
-- `app_custom_product_pages__app_custom_product_page_versions__list` — Özel ürün sayfasının sürümlerini listeler
-- `app_custom_product_pages__create` — Uygulama için özel ürün sayfası oluşturur
-- `app_custom_product_pages__delete` — Özel ürün sayfasını siler
-- `app_custom_product_pages__get` — Özel ürün sayfasının bilgilerini gösterir
-- `app_custom_product_pages__update` — Özel ürün sayfasının adını ve görünürlüğünü değiştirir
-- `apps__app_custom_product_pages__list` — Uygulamanın özel ürün sayfalarını listeler
+- `app_cpp_locs__create` — Özel ürün sayfasına seçilen dilde tanıtım metni ekler
+- `app_cpp_locs__delete` — Özel ürün sayfasının seçilen dildeki kaydını siler
+- `app_cpp_locs__get` — Özel ürün sayfasının seçilen dildeki bilgilerini gösterir
+- `app_cpp_locs__search_keywords__add` — Özel ürün sayfasının seçilen diline arama kelimeleri bağlar
+- `app_cpp_locs__search_keywords__list` — Özel ürün sayfasının seçilen diline bağlı arama kelimelerini listeler
+- `app_cpp_locs__search_keywords__remove` — Arama kelimelerinin özel ürün sayfasının seçilen diliyle bağlantısını kaldırır
+- `app_cpp_locs__update` — Özel ürün sayfasının seçilen dildeki tanıtım metnini değiştirir
+- `app_cpp_vers__app_cpp_locs__list` — Özel ürün sayfası sürümünün farklı dillerdeki kayıtlarını listeler
+- `app_cpp_vers__create` — Özel ürün sayfasının yeni sürümünü oluşturur
+- `app_cpp_vers__get` — Özel ürün sayfası sürümünün bilgilerini gösterir
+- `app_cpp_vers__update` — Özel ürün sayfasından açılacak uygulama bağlantısını değiştirir
+- `app_cpps__vers__list` — Özel ürün sayfasının sürümlerini listeler
+- `app_cpps__create` — Uygulama için özel ürün sayfası oluşturur
+- `app_cpps__delete` — Özel ürün sayfasını siler
+- `app_cpps__get` — Özel ürün sayfasının bilgilerini gösterir
+- `app_cpps__update` — Özel ürün sayfasının adını ve görünürlüğünü değiştirir
+- `apps__cpps__list` — Uygulamanın özel ürün sayfalarını listeler
 - `release__submit_items` — Özel ürün sayfası sürümünü incelemeye gönderir
 
 #### `marketing:customer-reviews` · 14 araç
@@ -742,7 +742,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Yorumları okumak, yanıt taslağı hazırlamak ve yanıt göndermek için. · **Anahtar rolü:** Customer Support
 
-- `app_store_versions__customer_reviews__list` — Uygulamanın belirli sürümüne yazılan kullanıcı yorumlarını listeler
+- `asvs__customer_reviews__list` — Uygulamanın belirli sürümüne yazılan kullanıcı yorumlarını listeler
 - `apps__customer_review_summarizations__list` — Apple'ın hazırladığı kullanıcı yorumu özetlerini listeler
 - `apps__customer_reviews__list` — Uygulamaya yazılan kullanıcı yorumlarını listeler
 - `customer_review_responses__create` — Kullanıcı yorumuna yanıt gönderir
@@ -772,22 +772,22 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Ürün sayfanızın simgesini, ekran görüntülerini ve önizlemelerini A/B testiyle denemek için. · **Anahtar rolü:** Marketing
 
-- `app_store_version_experiment_treatment_localizations__create` — Ürün sayfası testindeki seçeneğe dil ekler
-- `app_store_version_experiment_treatment_localizations__delete` — Ürün sayfası testindeki seçeneğin dil kaydını siler
-- `app_store_version_experiment_treatment_localizations__get` — Ürün sayfası testindeki seçeneğin dil kaydını gösterir
-- `app_store_version_experiment_treatments__app_store_versio_0qaej7` — Ürün sayfası testindeki seçeneğin dil kayıtlarını listeler
-- `app_store_version_experiment_treatments__create` — Ürün sayfası testi için yeni seçenek oluşturur
-- `app_store_version_experiment_treatments__delete` — Ürün sayfası testindeki seçeneği siler
-- `app_store_version_experiment_treatments__get` — Ürün sayfası testindeki seçeneğin bilgilerini gösterir
-- `app_store_version_experiment_treatments__update` — Ürün sayfası testindeki seçeneğin adını ve simgesini değiştirir
-- `app_store_version_experiments_v2__app_store_version_exper_0b7r4g` — Ürün sayfası testinin seçeneklerini listeler
-- `app_store_version_experiments_v2__create` — Mağaza sayfasının farklı seçeneklerini karşılaştıran deneme oluşturur
-- `app_store_version_experiments_v2__delete` — Ürün sayfası testini siler
-- `app_store_version_experiments_v2__get` — Ürün sayfası testinin bilgilerini gösterir
-- `app_store_version_experiments_v2__update` — Ürün sayfası testinin ayarlarını ve çalışıp çalışmadığını değiştirir
-- `app_store_version_promotions__create` — Ürün sayfası testinde seçilen seçeneği sürümün asıl sayfası yapar
-- `app_store_versions__app_store_version_experiments_v2__list` — Uygulama sürümüne bağlı ürün sayfası testlerini listeler
-- `apps__app_store_version_experiments_v2__list` — Uygulamanın ürün sayfası testlerini listeler
+- `asv_exp_treatment_locs__create` — Ürün sayfası testindeki seçeneğe dil ekler
+- `asv_exp_treatment_locs__delete` — Ürün sayfası testindeki seçeneğin dil kaydını siler
+- `asv_exp_treatment_locs__get` — Ürün sayfası testindeki seçeneğin dil kaydını gösterir
+- `asv_exp_treatments__locs__list` — Ürün sayfası testindeki seçeneğin dil kayıtlarını listeler
+- `asv_exp_treatments__create` — Ürün sayfası testi için yeni seçenek oluşturur
+- `asv_exp_treatments__delete` — Ürün sayfası testindeki seçeneği siler
+- `asv_exp_treatments__get` — Ürün sayfası testindeki seçeneğin bilgilerini gösterir
+- `asv_exp_treatments__update` — Ürün sayfası testindeki seçeneğin adını ve simgesini değiştirir
+- `asv_exps_v2__asv_exp_treatments__list` — Ürün sayfası testinin seçeneklerini listeler
+- `asv_exps_v2__create` — Mağaza sayfasının farklı seçeneklerini karşılaştıran deneme oluşturur
+- `asv_exps_v2__delete` — Ürün sayfası testini siler
+- `asv_exps_v2__get` — Ürün sayfası testinin bilgilerini gösterir
+- `asv_exps_v2__update` — Ürün sayfası testinin ayarlarını ve çalışıp çalışmadığını değiştirir
+- `asv_promotions__create` — Ürün sayfası testinde seçilen seçeneği sürümün asıl sayfası yapar
+- `asvs__exps_v2__list` — Uygulama sürümüne bağlı ürün sayfası testlerini listeler
+- `apps__asv_exps_v2__list` — Uygulamanın ürün sayfası testlerini listeler
 - `release__submit_items` — Ürün sayfası testini incelemeye gönderir
 
 ### `monetization` · 190 araç
@@ -804,15 +804,15 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Uygulamanın kendisinin ülke ülke fiyatı için. · **Anahtar rolü:** App Manager
 
-- `app_price_points_v3__equalizations__list` — Uygulama fiyatının diğer ülkelerdeki karşılıklarını listeler
+- `app_price_points_v3__equals__list` — Uygulama fiyatının diğer ülkelerdeki karşılıklarını listeler
 - `app_price_points_v3__get` — Uygulama için seçilebilir bir fiyatın ayrıntılarını gösterir
-- `app_price_schedules__automatic_prices__list` — Apple'ın ülkelere göre belirlediği uygulama fiyatlarını listeler
-- `app_price_schedules__base_territory__get` — Uygulama fiyatlarına temel alınan ülkeyi gösterir
+- `app_price_schedules__auto_prices__list` — Apple'ın ülkelere göre belirlediği uygulama fiyatlarını listeler
+- `app_price_schedules__base_terr__get` — Uygulama fiyatlarına temel alınan ülkeyi gösterir
 - `app_price_schedules__create` — Uygulamanın ülkelere ve tarihlere göre fiyatlarını belirler
 - `app_price_schedules__get` — Uygulamanın fiyat takvimi bilgilerini gösterir
 - `app_price_schedules__manual_prices__list` — Elle belirlenen uygulama fiyatlarını listeler
-- `apps__app_price_points__list` — Uygulama için seçilebilecek fiyatları listeler
-- `apps__app_price_schedule__get` — Uygulamanın fiyat takvimini gösterir
+- `apps__price_points__list` — Uygulama için seçilebilecek fiyatları listeler
+- `apps__price_schedule__get` — Uygulamanın fiyat takvimini gösterir
 - `pricing__equalize_price` — Bir ülkenin fiyatını temel alıp uygulama, ürün ya da aboneliğin diğer ülke fiyatlarını Apple'a hesaplatır
 - `pricing__get_app_price` — Uygulamanın ülkelere göre güncel ve planlanmış fiyatlarını gösterir
 
@@ -822,21 +822,21 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Uygulama içi satın almalar için teklif kodları. · **Anahtar rolü:** App Manager
 
-- `in_app_purchase_offer_code_custom_codes__create` — Ürün teklifi için seçtiğiniz metinden kullanım kodu oluşturur
-- `in_app_purchase_offer_code_custom_codes__get` — Ürün teklifinin özel kullanım koduna ait bilgileri gösterir
-- `in_app_purchase_offer_code_custom_codes__update` — Ürün teklifinin özel kullanım kodunun durumunu değiştirir
-- `in_app_purchase_offer_code_one_time_use_codes__create` — Ürün teklifi için tek kullanımlık kod grubu oluşturur
-- `in_app_purchase_offer_code_one_time_use_codes__get` — Ürün teklifinin tek kullanımlık kod grubuna ait bilgileri gösterir
-- `in_app_purchase_offer_code_one_time_use_codes__update` — Ürün teklifinin tek kullanımlık kod grubunun kullanım durumunu değiştirir
-- `in_app_purchase_offer_code_one_time_use_codes__values__get` — Ürün teklifinin tek kullanımlık kodlarını dosya olarak getirir
-- `in_app_purchase_offer_codes__create` — Ürün için kodla kullanılabilen teklif oluşturur
-- `in_app_purchase_offer_codes__custom_codes__list` — Ürün teklifinin özel kullanım kodlarını listeler
-- `in_app_purchase_offer_codes__get` — Ürünün kodla kullanılabilen teklifinin ayrıntılarını gösterir
-- `in_app_purchase_offer_codes__one_time_use_codes__list` — Ürün teklifinin tek kullanımlık kod gruplarını listeler
-- `in_app_purchase_offer_codes__prices__list` — Kodla kullanılabilen ürün teklifinin ülkelere göre fiyatlarını listeler
-- `in_app_purchase_offer_codes__update` — Ürünün kodlu teklifini etkinleştirir ya da durdurur
-- `in_app_purchases_v2__offer_codes__list` — Ürünün kodla kullanılabilen tekliflerini listeler
-- `in_app_purchases_v2__price_points__list` — Ürün için seçilebilecek fiyatları listeler
+- `iap_offer_code_custom_codes__create` — Ürün teklifi için seçtiğiniz metinden kullanım kodu oluşturur
+- `iap_offer_code_custom_codes__get` — Ürün teklifinin özel kullanım koduna ait bilgileri gösterir
+- `iap_offer_code_custom_codes__update` — Ürün teklifinin özel kullanım kodunun durumunu değiştirir
+- `iap_offer_code_otu_codes__create` — Ürün teklifi için tek kullanımlık kod grubu oluşturur
+- `iap_offer_code_otu_codes__get` — Ürün teklifinin tek kullanımlık kod grubuna ait bilgileri gösterir
+- `iap_offer_code_otu_codes__update` — Ürün teklifinin tek kullanımlık kod grubunun kullanım durumunu değiştirir
+- `iap_offer_code_otu_codes__values__get` — Ürün teklifinin tek kullanımlık kodlarını dosya olarak getirir
+- `iap_offer_codes__create` — Ürün için kodla kullanılabilen teklif oluşturur
+- `iap_offer_codes__custom_codes__list` — Ürün teklifinin özel kullanım kodlarını listeler
+- `iap_offer_codes__get` — Ürünün kodla kullanılabilen teklifinin ayrıntılarını gösterir
+- `iap_offer_codes__otu_codes__list` — Ürün teklifinin tek kullanımlık kod gruplarını listeler
+- `iap_offer_codes__prices__list` — Kodla kullanılabilen ürün teklifinin ülkelere göre fiyatlarını listeler
+- `iap_offer_codes__update` — Ürünün kodlu teklifini etkinleştirir ya da durdurur
+- `iaps_v2__offer_codes__list` — Ürünün kodla kullanılabilen tekliflerini listeler
+- `iaps_v2__price_points__list` — Ürün için seçilebilecek fiyatları listeler
 
 #### `monetization:in-app-purchases` · 34 araç
 
@@ -844,33 +844,33 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Uygulama içi satın almalar, metinleri, görselleri, fiyatları ve incelemesi için. · **Anahtar rolü:** App Manager
 
-- `in_app_purchase_app_store_review_screenshots__update` — Yüklenen inceleme ekran görüntüsünü tamamlandı olarak işaretler
-- `in_app_purchase_availabilities__available_territories__list` — Ürünün satışa açık olduğu ülkeleri listeler
-- `in_app_purchase_availabilities__create` — Ürünün satışa açılacağı ülkeleri belirler
-- `in_app_purchase_availabilities__get` — Ürünün satışa açıklık ayarlarını gösterir
-- `in_app_purchase_localizations_v2__create` — Ürün sürümüne seçilen dilde ad ve açıklama ekler
-- `in_app_purchase_localizations_v2__delete` — Ürün sürümünün seçilen dildeki metinlerini siler
-- `in_app_purchase_localizations_v2__get` — Ürün sürümünün seçilen dildeki metinlerini gösterir
-- `in_app_purchase_localizations_v2__update` — Ürün sürümünün seçilen dildeki adını ve açıklamasını değiştirir
-- `in_app_purchase_price_points__equalizations__list` — Ürün fiyatının diğer ülkelerdeki karşılıklarını listeler
-- `in_app_purchase_price_schedules__automatic_prices__list` — Apple'ın ülkelere göre belirlediği ürün fiyatlarını listeler
-- `in_app_purchase_price_schedules__base_territory__get` — Ürün fiyatlarına temel alınan ülkeyi gösterir
-- `in_app_purchase_price_schedules__create` — Ürünün ülkelere ve tarihlere göre fiyatlarını belirler
-- `in_app_purchase_price_schedules__get` — Ürünün fiyat takvimi bilgilerini gösterir
-- `in_app_purchase_price_schedules__manual_prices__list` — Elle belirlenen ürün fiyatlarını listeler
-- `in_app_purchase_versions__create` — Uygulama içi ürün için yeni sürüm oluşturur
-- `in_app_purchase_versions__get` — Ürün sürümünün numarasını ve inceleme durumunu gösterir
-- `in_app_purchase_versions__image__get` — Ürün sürümünün görselini gösterir
-- `in_app_purchase_versions__localizations__list` — Ürün sürümünün farklı dillerdeki metinlerini listeler
-- `in_app_purchases_v2__content__get` — Ürüne ait indirilebilir dosyanın bilgilerini ve bağlantısını gösterir
-- `in_app_purchases_v2__create` — Uygulama içinde satılacak ürün oluşturur
-- `in_app_purchases_v2__delete` — Uygulama içi ürünü siler
-- `in_app_purchases_v2__get` — Uygulama içinde satılan ürünün bilgilerini gösterir
-- `in_app_purchases_v2__iap_price_schedule__get` — Ürünün fiyat takvimini gösterir
-- `in_app_purchases_v2__in_app_purchase_availability__get` — Ürünün satışa açıklık ayarlarını gösterir
-- `in_app_purchases_v2__price_points__list` — Ürün için seçilebilecek fiyatları listeler
-- `in_app_purchases_v2__update` — Ürünün adını, inceleme notunu ve aileyle paylaşımını değiştirir
-- `in_app_purchases_v2__versions__list` — Ürünün sürümlerini listeler
+- `iap_review_screenshots__update` — Yüklenen inceleme ekran görüntüsünü tamamlandı olarak işaretler
+- `iap_avails__available_terrs__list` — Ürünün satışa açık olduğu ülkeleri listeler
+- `iap_avails__create` — Ürünün satışa açılacağı ülkeleri belirler
+- `iap_avails__get` — Ürünün satışa açıklık ayarlarını gösterir
+- `iap_locs_v2__create` — Ürün sürümüne seçilen dilde ad ve açıklama ekler
+- `iap_locs_v2__delete` — Ürün sürümünün seçilen dildeki metinlerini siler
+- `iap_locs_v2__get` — Ürün sürümünün seçilen dildeki metinlerini gösterir
+- `iap_locs_v2__update` — Ürün sürümünün seçilen dildeki adını ve açıklamasını değiştirir
+- `iap_price_points__equals__list` — Ürün fiyatının diğer ülkelerdeki karşılıklarını listeler
+- `iap_price_schedules__auto_prices__list` — Apple'ın ülkelere göre belirlediği ürün fiyatlarını listeler
+- `iap_price_schedules__base_terr__get` — Ürün fiyatlarına temel alınan ülkeyi gösterir
+- `iap_price_schedules__create` — Ürünün ülkelere ve tarihlere göre fiyatlarını belirler
+- `iap_price_schedules__get` — Ürünün fiyat takvimi bilgilerini gösterir
+- `iap_price_schedules__manual_prices__list` — Elle belirlenen ürün fiyatlarını listeler
+- `iap_vers__create` — Uygulama içi ürün için yeni sürüm oluşturur
+- `iap_vers__get` — Ürün sürümünün numarasını ve inceleme durumunu gösterir
+- `iap_vers__image__get` — Ürün sürümünün görselini gösterir
+- `iap_vers__locs__list` — Ürün sürümünün farklı dillerdeki metinlerini listeler
+- `iaps_v2__content__get` — Ürüne ait indirilebilir dosyanın bilgilerini ve bağlantısını gösterir
+- `iaps_v2__create` — Uygulama içinde satılacak ürün oluşturur
+- `iaps_v2__delete` — Uygulama içi ürünü siler
+- `iaps_v2__get` — Uygulama içinde satılan ürünün bilgilerini gösterir
+- `iaps_v2__iap_price_schedule__get` — Ürünün fiyat takvimini gösterir
+- `iaps_v2__iap_avail__get` — Ürünün satışa açıklık ayarlarını gösterir
+- `iaps_v2__price_points__list` — Ürün için seçilebilecek fiyatları listeler
+- `iaps_v2__update` — Ürünün adını, inceleme notunu ve aileyle paylaşımını değiştirir
+- `iaps_v2__vers__list` — Ürünün sürümlerini listeler
 - `pricing__equalize_price` — Bir ülkenin fiyatını temel alıp uygulama, ürün ya da aboneliğin diğer ülke fiyatlarını Apple'a hesaplatır
 - `pricing__get_iap_price` — Ürünün ülkelere göre güncel ve planlanmış fiyatlarını gösterir
 - `pricing__set_iap_price` — Ürünün seçilen ülkedeki fiyatını değiştirir; temel ülke değişirse diğer ülkelerin otomatik fiyatları da değişir
@@ -884,13 +884,13 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 - `apps__promoted_purchases__list` — App Store'da tanıtılan uygulama içi ürünleri ve abonelikleri listeler
 - `apps__promoted_purchases__replace` — App Store'da tanıtılan ürünlerin listesini ve sırasını değiştirir
-- `in_app_purchases_v2__promoted_purchase__get` — Ürünün App Store'daki tanıtım ayarlarını gösterir
+- `iaps_v2__promoted_purchase__get` — Ürünün App Store'daki tanıtım ayarlarını gösterir
 - `promoted_purchases__create` — Ürün veya abonelik için App Store tanıtımı oluşturur
 - `promoted_purchases__delete` — Ürünün veya aboneliğin App Store tanıtımını siler
 - `promoted_purchases__get` — Ürünün veya aboneliğin App Store tanıtım bilgilerini gösterir
 - `promoted_purchases__update` — Ürünün veya aboneliğin App Store'daki tanıtım görünürlüğünü değiştirir
-- `subscription_groups__subscriptions__list` — Bir gruptaki abonelikleri listeler
-- `subscriptions__promoted_purchase__get` — Aboneliğin App Store'daki tanıtım ayarlarını gösterir
+- `sub_groups__subs__list` — Bir gruptaki abonelikleri listeler
+- `subs__promoted_purchase__get` — Aboneliğin App Store'daki tanıtım ayarlarını gösterir
 
 #### `monetization:subscription` · 57 araç
 
@@ -898,60 +898,60 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Abonelikler ve grupları, metinleri, fiyatları ve incelemesi için. · **Anahtar rolü:** App Manager
 
-- `apps__subscription_grace_period__get` — Uygulamanın ödeme aksadığında aboneliği sürdürme ayarlarını gösterir
+- `apps__sub_grace_period__get` — Uygulamanın ödeme aksadığında aboneliği sürdürme ayarlarını gösterir
 - `preflight__check_subscription` — Abonelik veya grubundaki inceleme öncesi eksikleri kontrol eder
 - `pricing__setup_subscription` — Aboneliği grubu, dilleri, ülkeleri ve fiyatıyla tek adımda oluşturur
 - `pricing__equalize_price` — Bir ülkenin fiyatını temel alıp uygulama, ürün ya da aboneliğin diğer ülke fiyatlarını Apple'a hesaplatır
 - `pricing__get_subscription_price` — Bir aboneliğin ülkelere göre güncel fiyatlarını ve planlanmış değişikliklerini gösterir
 - `pricing__set_subscription_price` — Aboneliğin seçilen ülkedeki fiyatını belirler veya değiştirir
 - `release__submit_items` — Abonelik veya abonelik grubu sürümünü incelemeye gönderir
-- `subscription_app_store_review_screenshots__update` — Yüklenen abonelik inceleme ekran görüntüsünü tamamlandı olarak işaretler
-- `subscription_grace_periods__get` — Ödeme aksadığında aboneliğin ne kadar sürdürüleceğini gösterir
-- `subscription_grace_periods__update` — Ödeme aksadığında aboneliğin sürdürülmesini ve süresini ayarlar
-- `subscription_group_localizations_v2__create` — Abonelik grubu sürümüne seçilen dilde ad ekler
-- `subscription_group_localizations_v2__delete` — Abonelik grubu sürümünün seçilen dildeki kaydını siler
-- `subscription_group_localizations_v2__get` — Abonelik grubu sürümünün seçilen dildeki adlarını gösterir
-- `subscription_group_localizations_v2__update` — Abonelik grubu sürümünün seçilen dildeki adlarını değiştirir
-- `subscription_group_versions__create` — Abonelik grubu için yeni sürüm oluşturur
-- `subscription_group_versions__get` — Abonelik grubu sürümünün numarasını ve inceleme durumunu gösterir
-- `subscription_group_versions__localizations__list` — Abonelik grubu sürümünün farklı dillerdeki adlarını listeler
-- `subscription_groups__create` — Uygulamada yeni abonelik grubu oluşturur
-- `subscription_groups__delete` — Abonelik grubunu siler
-- `subscription_groups__get` — Abonelik grubunun bilgilerini gösterir
-- `subscription_groups__subscriptions__list` — Bir gruptaki abonelikleri listeler
-- `subscription_groups__update` — Abonelik grubunun yönetimde kullanılan adını değiştirir
-- `subscription_groups__versions__list` — Abonelik grubunun sürümlerini listeler
-- `subscription_localizations_v2__create` — Abonelik sürümüne seçilen dilde ad ve açıklama ekler
-- `subscription_localizations_v2__delete` — Abonelik sürümünün seçilen dildeki metinlerini siler
-- `subscription_localizations_v2__get` — Abonelik sürümünün seçilen dildeki metinlerini gösterir
-- `subscription_localizations_v2__update` — Abonelik sürümünün seçilen dildeki adını ve açıklamasını değiştirir
-- `subscription_plan_availabilities__available_territories__list` — Aboneliğin seçilen ödeme biçimiyle satıldığı ülkeleri listeler
-- `subscription_plan_availabilities__available_territories__replace` — Aboneliğin seçilen ödeme biçimiyle satıldığı ülkelerin listesini değiştirir
-- `subscription_plan_availabilities__create` — Aboneliğin belirli ödeme biçimiyle satılacağı ülkeleri belirler
-- `subscription_plan_availabilities__get` — Aboneliğin belirli ödeme biçimine ait satışa açıklık ayarlarını gösterir
-- `subscription_plan_availabilities__update` — Aboneliğin ödeme planı için satış ülkelerini ve yeni ülkelere otomatik açılmasını değiştirir
-- `subscription_price_points__adjusted_equalizations__list` — Abonelik fiyatının ödeme biçimine uyarlanmış ülke karşılıklarını listeler
-- `subscription_price_points__equalizations__list` — Abonelik fiyatının diğer ülkelerdeki karşılıklarını listeler
-- `subscription_price_points__get` — Abonelik için seçilebilir bir fiyatın ayrıntılarını gösterir
-- `subscription_price_change_previews__create` — Planlanan fiyat değişikliğinin her ülkede ne yapacağını kaydetmeden gösterir
-- `subscription_price_tier_equalizations__create` — Adede göre fiyat kademelerini her ülke için kaydetmeden hesaplar
-- `subscription_price_tiers__list` — Aboneliğin adede göre fiyat kademelerini listeler
-- `subscription_prices__create` — Abonelik için ülkeye ve başlangıç tarihine göre fiyat belirler
-- `subscription_prices__additional_price_tiers__list` — Bir abonelik fiyatının adede göre kademelerini listeler
-- `subscription_prices__delete` — Aboneliğin planlanmış fiyat değişikliğini siler
-- `subscription_versions__create` — Abonelik için yeni sürüm oluşturur
-- `subscription_versions__get` — Abonelik sürümünün numarasını ve inceleme durumunu gösterir
-- `subscription_versions__image__get` — Abonelik sürümünün görselini gösterir
-- `subscription_versions__localizations__list` — Abonelik sürümünün farklı dillerdeki metinlerini listeler
-- `subscriptions__create` — Bir grupta yeni abonelik oluşturur
-- `subscriptions__delete` — Aboneliği siler
-- `subscriptions__get` — Aboneliğin bilgilerini gösterir
-- `subscriptions__plan_availabilities__list` — Aboneliğin ödeme biçimlerine göre satışa açıklık ayarlarını listeler
-- `subscriptions__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
-- `subscriptions__prices__list` — Aboneliğin ülkelere göre fiyat kayıtlarını listeler
-- `subscriptions__prices__remove` — Aboneliğin seçilen planlanmış fiyat değişikliklerini kaldırır
-- `subscriptions__update` — Aboneliğin bilgilerini, fiyatlarını ve tekliflerini değiştirir
-- `subscriptions__versions__list` — Aboneliğin sürümlerini listeler
+- `sub_review_screenshots__update` — Yüklenen abonelik inceleme ekran görüntüsünü tamamlandı olarak işaretler
+- `sub_grace_periods__get` — Ödeme aksadığında aboneliğin ne kadar sürdürüleceğini gösterir
+- `sub_grace_periods__update` — Ödeme aksadığında aboneliğin sürdürülmesini ve süresini ayarlar
+- `sub_group_locs_v2__create` — Abonelik grubu sürümüne seçilen dilde ad ekler
+- `sub_group_locs_v2__delete` — Abonelik grubu sürümünün seçilen dildeki kaydını siler
+- `sub_group_locs_v2__get` — Abonelik grubu sürümünün seçilen dildeki adlarını gösterir
+- `sub_group_locs_v2__update` — Abonelik grubu sürümünün seçilen dildeki adlarını değiştirir
+- `sub_group_vers__create` — Abonelik grubu için yeni sürüm oluşturur
+- `sub_group_vers__get` — Abonelik grubu sürümünün numarasını ve inceleme durumunu gösterir
+- `sub_group_vers__locs__list` — Abonelik grubu sürümünün farklı dillerdeki adlarını listeler
+- `sub_groups__create` — Uygulamada yeni abonelik grubu oluşturur
+- `sub_groups__delete` — Abonelik grubunu siler
+- `sub_groups__get` — Abonelik grubunun bilgilerini gösterir
+- `sub_groups__subs__list` — Bir gruptaki abonelikleri listeler
+- `sub_groups__update` — Abonelik grubunun yönetimde kullanılan adını değiştirir
+- `sub_groups__vers__list` — Abonelik grubunun sürümlerini listeler
+- `sub_locs_v2__create` — Abonelik sürümüne seçilen dilde ad ve açıklama ekler
+- `sub_locs_v2__delete` — Abonelik sürümünün seçilen dildeki metinlerini siler
+- `sub_locs_v2__get` — Abonelik sürümünün seçilen dildeki metinlerini gösterir
+- `sub_locs_v2__update` — Abonelik sürümünün seçilen dildeki adını ve açıklamasını değiştirir
+- `sub_plan_avails__available_terrs__list` — Aboneliğin seçilen ödeme biçimiyle satıldığı ülkeleri listeler
+- `sub_plan_avails__available_terrs__replace` — Aboneliğin seçilen ödeme biçimiyle satıldığı ülkelerin listesini değiştirir
+- `sub_plan_avails__create` — Aboneliğin belirli ödeme biçimiyle satılacağı ülkeleri belirler
+- `sub_plan_avails__get` — Aboneliğin belirli ödeme biçimine ait satışa açıklık ayarlarını gösterir
+- `sub_plan_avails__update` — Aboneliğin ödeme planı için satış ülkelerini ve yeni ülkelere otomatik açılmasını değiştirir
+- `sub_price_points__adjusted_equals__list` — Abonelik fiyatının ödeme biçimine uyarlanmış ülke karşılıklarını listeler
+- `sub_price_points__equals__list` — Abonelik fiyatının diğer ülkelerdeki karşılıklarını listeler
+- `sub_price_points__get` — Abonelik için seçilebilir bir fiyatın ayrıntılarını gösterir
+- `sub_price_change_previews__create` — Planlanan fiyat değişikliğinin her ülkede ne yapacağını kaydetmeden gösterir
+- `sub_price_tier_equals__create` — Adede göre fiyat kademelerini her ülke için kaydetmeden hesaplar
+- `sub_price_tiers__list` — Aboneliğin adede göre fiyat kademelerini listeler
+- `sub_prices__create` — Abonelik için ülkeye ve başlangıç tarihine göre fiyat belirler
+- `sub_prices__additional_price_tiers__list` — Bir abonelik fiyatının adede göre kademelerini listeler
+- `sub_prices__delete` — Aboneliğin planlanmış fiyat değişikliğini siler
+- `sub_vers__create` — Abonelik için yeni sürüm oluşturur
+- `sub_vers__get` — Abonelik sürümünün numarasını ve inceleme durumunu gösterir
+- `sub_vers__image__get` — Abonelik sürümünün görselini gösterir
+- `sub_vers__locs__list` — Abonelik sürümünün farklı dillerdeki metinlerini listeler
+- `subs__create` — Bir grupta yeni abonelik oluşturur
+- `subs__delete` — Aboneliği siler
+- `subs__get` — Aboneliğin bilgilerini gösterir
+- `subs__plan_avails__list` — Aboneliğin ödeme biçimlerine göre satışa açıklık ayarlarını listeler
+- `subs__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
+- `subs__prices__list` — Aboneliğin ülkelere göre fiyat kayıtlarını listeler
+- `subs__prices__remove` — Aboneliğin seçilen planlanmış fiyat değişikliklerini kaldırır
+- `subs__update` — Aboneliğin bilgilerini, fiyatlarını ve tekliflerini değiştirir
+- `subs__vers__list` — Aboneliğin sürümlerini listeler
 
 #### `monetization:subscription-codes` · 19 araç
 
@@ -959,22 +959,22 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Abonelikler için teklif kodları. · **Anahtar rolü:** App Manager
 
-- `subscription_groups__subscriptions__list` — Bir gruptaki abonelikleri listeler
-- `subscription_offer_code_custom_codes__create` — Abonelik teklifi için seçtiğiniz metinden kullanım kodu oluşturur
-- `subscription_offer_code_custom_codes__get` — Abonelik teklifinin özel kullanım koduna ait bilgileri gösterir
-- `subscription_offer_code_custom_codes__update` — Abonelik teklifinin özel kullanım kodunun durumunu değiştirir
-- `subscription_offer_code_one_time_use_codes__create` — Abonelik teklifi için tek kullanımlık kod grubu oluşturur
-- `subscription_offer_code_one_time_use_codes__get` — Abonelik teklifinin tek kullanımlık kod grubuna ait bilgileri gösterir
-- `subscription_offer_code_one_time_use_codes__update` — Abonelik teklifinin tek kullanımlık kod grubunun kullanım durumunu değiştirir
-- `subscription_offer_code_one_time_use_codes__values__get` — Abonelik teklifinin tek kullanımlık kodlarını dosya olarak getirir
-- `subscription_offer_codes__create` — Abonelik için kodla kullanılabilen teklif oluşturur
-- `subscription_offer_codes__custom_codes__list` — Abonelik teklifinin özel kullanım kodlarını listeler
-- `subscription_offer_codes__get` — Aboneliğin kodla kullanılabilen teklifinin ayrıntılarını gösterir
-- `subscription_offer_codes__one_time_use_codes__list` — Abonelik teklifinin tek kullanımlık kod gruplarını listeler
-- `subscription_offer_codes__prices__list` — Kodla kullanılabilen abonelik teklifinin ülkelere göre fiyatlarını listeler
-- `subscription_offer_codes__update` — Aboneliğin kodlu teklifini etkinleştirir ya da durdurur
-- `subscriptions__offer_codes__list` — Aboneliğin kodla kullanılabilen tekliflerini listeler
-- `subscriptions__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
+- `sub_groups__subs__list` — Bir gruptaki abonelikleri listeler
+- `sub_offer_code_custom_codes__create` — Abonelik teklifi için seçtiğiniz metinden kullanım kodu oluşturur
+- `sub_offer_code_custom_codes__get` — Abonelik teklifinin özel kullanım koduna ait bilgileri gösterir
+- `sub_offer_code_custom_codes__update` — Abonelik teklifinin özel kullanım kodunun durumunu değiştirir
+- `sub_offer_code_otu_codes__create` — Abonelik teklifi için tek kullanımlık kod grubu oluşturur
+- `sub_offer_code_otu_codes__get` — Abonelik teklifinin tek kullanımlık kod grubuna ait bilgileri gösterir
+- `sub_offer_code_otu_codes__update` — Abonelik teklifinin tek kullanımlık kod grubunun kullanım durumunu değiştirir
+- `sub_offer_code_otu_codes__values__get` — Abonelik teklifinin tek kullanımlık kodlarını dosya olarak getirir
+- `sub_offer_codes__create` — Abonelik için kodla kullanılabilen teklif oluşturur
+- `sub_offer_codes__custom_codes__list` — Abonelik teklifinin özel kullanım kodlarını listeler
+- `sub_offer_codes__get` — Aboneliğin kodla kullanılabilen teklifinin ayrıntılarını gösterir
+- `sub_offer_codes__otu_codes__list` — Abonelik teklifinin tek kullanımlık kod gruplarını listeler
+- `sub_offer_codes__prices__list` — Kodla kullanılabilen abonelik teklifinin ülkelere göre fiyatlarını listeler
+- `sub_offer_codes__update` — Aboneliğin kodlu teklifini etkinleştirir ya da durdurur
+- `subs__offer_codes__list` — Aboneliğin kodla kullanılabilen tekliflerini listeler
+- `subs__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
 
 #### `monetization:subscription-offers` · 17 araç
 
@@ -982,19 +982,19 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Abonelikler için tanıtım ve promosyon teklifleri. · **Anahtar rolü:** App Manager
 
-- `subscription_groups__subscriptions__list` — Bir gruptaki abonelikleri listeler
-- `subscription_introductory_offers__create` — Bir ülkede introductory offer oluşturur
-- `subscription_introductory_offers__delete` — Introductory offer'ı siler
-- `subscription_introductory_offers__update` — Introductory offer'ın bitiş tarihini değiştirir
-- `subscription_promotional_offers__create` — Mevcut veya eski abonelere özel teklif oluşturur
-- `subscription_promotional_offers__delete` — Mevcut veya eski abonelere özel teklifi siler
-- `subscription_promotional_offers__get` — Mevcut veya eski abonelere özel teklifin bilgilerini gösterir
-- `subscription_promotional_offers__prices__list` — Abonelik promosyonunun ülkelere göre fiyatlarını listeler
-- `subscription_promotional_offers__update` — Mevcut veya eski abonelere özel teklifin fiyatlarını değiştirir
-- `subscriptions__introductory_offers__list` — Introductory offer'ları listeler
-- `subscriptions__introductory_offers__remove` — Aboneliğin seçilen introductory offer'larını kaldırır
-- `subscriptions__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
-- `subscriptions__promotional_offers__list` — Mevcut veya eski abonelere sunulan teklifleri listeler
+- `sub_groups__subs__list` — Bir gruptaki abonelikleri listeler
+- `sub_introductory_offers__create` — Bir ülkede introductory offer oluşturur
+- `sub_introductory_offers__delete` — Introductory offer'ı siler
+- `sub_introductory_offers__update` — Introductory offer'ın bitiş tarihini değiştirir
+- `sub_promotional_offers__create` — Mevcut veya eski abonelere özel teklif oluşturur
+- `sub_promotional_offers__delete` — Mevcut veya eski abonelere özel teklifi siler
+- `sub_promotional_offers__get` — Mevcut veya eski abonelere özel teklifin bilgilerini gösterir
+- `sub_promotional_offers__prices__list` — Abonelik promosyonunun ülkelere göre fiyatlarını listeler
+- `sub_promotional_offers__update` — Mevcut veya eski abonelere özel teklifin fiyatlarını değiştirir
+- `subs__introductory_offers__list` — Introductory offer'ları listeler
+- `subs__introductory_offers__remove` — Aboneliğin seçilen introductory offer'larını kaldırır
+- `subs__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
+- `subs__promotional_offers__list` — Mevcut veya eski abonelere sunulan teklifleri listeler
 - `pricing__make_offer` — Abonelik için tüm ülkelerde fiyatlı introductory, promosyon, geri kazanma veya elde tutma teklifi oluşturur
 
 #### `monetization:subscription-retention` · 31 araç
@@ -1004,31 +1004,31 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 **Ne zaman gerekir:** İptal etmeye başlayan aboneler için mesaj ve teklifler. · **Anahtar rolü:** Marketing
 
 - `apps__retention_messages__list` — Uygulamanın elde tutma mesajlarını listeler
-- `retention_message_localizations__create` — Elde tutma mesajı sürümüne başlık ve gövdesiyle bir dil ekler
-- `retention_message_localizations__delete` — Elde tutma mesajı sürümünden bir dili siler
-- `retention_message_localizations__get` — Elde tutma mesajının bir dilini gösterir
-- `retention_message_localizations__update` — Elde tutma mesajının bir dildeki başlığını ve gövdesini değiştirir
-- `retention_message_versions__create` — Düzenleyip göndermek için elde tutma mesajının yeni bir sürümünü oluşturur
-- `retention_message_versions__get` — Elde tutma mesajı sürümünün ayrıntılarını gösterir
-- `retention_message_versions__localizations__list` — Elde tutma mesajı sürümünün dillerini listeler
+- `retention_message_locs__create` — Elde tutma mesajı sürümüne başlık ve gövdesiyle bir dil ekler
+- `retention_message_locs__delete` — Elde tutma mesajı sürümünden bir dili siler
+- `retention_message_locs__get` — Elde tutma mesajının bir dilini gösterir
+- `retention_message_locs__update` — Elde tutma mesajının bir dildeki başlığını ve gövdesini değiştirir
+- `retention_message_vers__create` — Düzenleyip göndermek için elde tutma mesajının yeni bir sürümünü oluşturur
+- `retention_message_vers__get` — Elde tutma mesajı sürümünün ayrıntılarını gösterir
+- `retention_message_vers__locs__list` — Elde tutma mesajı sürümünün dillerini listeler
 - `retention_messages__create` — İptal etmeye başlayan aboneler için elde tutma mesajı oluşturur
 - `retention_messages__delete` — Elde tutma mesajını siler
 - `retention_messages__get` — Elde tutma mesajının ayrıntılarını gösterir
-- `retention_messages__subscriptions__list` — Elde tutma mesajının gösterildiği abonelikleri listeler
-- `retention_messages__versions__list` — Elde tutma mesajının sürümlerini listeler
+- `retention_messages__subs__list` — Elde tutma mesajının gösterildiği abonelikleri listeler
+- `retention_messages__vers__list` — Elde tutma mesajının sürümlerini listeler
 - `retention_offers__create` — Elde tutma mesajıyla gösterilen bir teklif oluşturur
 - `retention_offers__delete` — Elde tutma teklifini siler
 - `retention_offers__get` — Elde tutma teklifinin ayrıntılarını gösterir
 - `retention_offers__prices__list` — Elde tutma teklifinin ülkelere göre fiyatlarını listeler
 - `retention_offers__update` — Elde tutma teklifinin koşullarını değiştirir
-- `subscription_groups__subscriptions__list` — Bir gruptaki abonelikleri listeler
-- `subscriptions__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
-- `subscriptions__retention_message__get` — Aboneliğe atanmış elde tutma mesajını gösterir
-- `subscriptions__retention_message__set` — Aboneliğe bir elde tutma mesajı atar
-- `subscriptions__retention_message_offers__add` — Aboneliğin elde tutma mesajına teklif ekler
-- `subscriptions__retention_message_offers__list` — Aboneliğin elde tutma mesajındaki teklifleri listeler
-- `subscriptions__retention_message_offers__remove` — Aboneliğin elde tutma mesajından teklif çıkarır
-- `subscriptions__retention_offers__list` — Aboneliğin elde tutma tekliflerini listeler
+- `sub_groups__subs__list` — Bir gruptaki abonelikleri listeler
+- `subs__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
+- `subs__retention_message__get` — Aboneliğe atanmış elde tutma mesajını gösterir
+- `subs__retention_message__set` — Aboneliğe bir elde tutma mesajı atar
+- `subs__retention_message_offers__add` — Aboneliğin elde tutma mesajına teklif ekler
+- `subs__retention_message_offers__list` — Aboneliğin elde tutma mesajındaki teklifleri listeler
+- `subs__retention_message_offers__remove` — Aboneliğin elde tutma mesajından teklif çıkarır
+- `subs__retention_offers__list` — Aboneliğin elde tutma tekliflerini listeler
 - `release__submit_items` — Elde tutma mesajı sürümünü incelemeye gönderir
 - `pricing__make_offer` — Abonelik için tüm ülkelerde fiyatlı introductory, promosyon, geri kazanma veya elde tutma teklifi oluşturur
 
@@ -1038,9 +1038,9 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Ayrılan aboneleri geri getiren teklifler için. · **Anahtar rolü:** App Manager
 
-- `subscription_groups__subscriptions__list` — Bir gruptaki abonelikleri listeler
-- `subscriptions__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
-- `subscriptions__win_back_offers__list` — Eski aboneleri geri kazanma tekliflerini listeler
+- `sub_groups__subs__list` — Bir gruptaki abonelikleri listeler
+- `subs__price_points__list` — Abonelik için seçilebilecek fiyatları listeler
+- `subs__win_back_offers__list` — Eski aboneleri geri kazanma tekliflerini listeler
 - `win_back_offers__create` — Eski aboneleri geri kazanmak için özel teklif oluşturur
 - `win_back_offers__delete` — Eski aboneleri geri kazanma teklifini siler
 - `win_back_offers__get` — Eski aboneleri geri kazanma teklifinin ayrıntılarını gösterir
@@ -1091,7 +1091,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `bundle_id_capabilities__delete` — Uygulama paket kimliğinden bir yeteneği kaldırır
 - `bundle_id_capabilities__update` — Uygulama paket kimliğine tanımlı bir yeteneğin ayarlarını günceller
 - `bundle_ids__app__get` — Uygulama paket kimliğinin bağlı olduğu uygulamayı getirir
-- `bundle_ids__bundle_id_capabilities__list` — Paket kimliğine tanımlanmış tüm yetenekleri listeler
+- `bundle_ids__capabilities__list` — Paket kimliğine tanımlanmış tüm yetenekleri listeler
 - `bundle_ids__create` — Uygulama için yeni bir paket kimliği kaydeder
 - `bundle_ids__delete` — Bir uygulama paket kimliğini siler
 - `bundle_ids__get` — Bir uygulama paket kimliğinin ayrıntılarını getirir
@@ -1184,7 +1184,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `beta_app_review_submissions__get` — Dış test inceleme başvurusunu getirir
 - `beta_app_review_submissions__list` — Dış test inceleme başvurularını listeler
 - `beta_groups__beta_recruitment_criteria__get` — Grubun testçi kabul ölçütlerini getirir
-- `beta_groups__beta_recruitment_criterion_compatible_build__1sdmx5` — Grubun ölçütlerine uyan bir build olup olmadığını gösterir
+- `beta_groups__recruitment_build_check__get` — Grubun ölçütlerine uyan bir build olup olmadığını gösterir
 - `beta_groups__public_link_usages__metrics` — Grubun açık davet bağlantısının kullanımını gösterir
 - `beta_license_agreements__get` — Testçi sözleşmesini getirir
 - `beta_license_agreements__list` — Testçi sözleşmelerini listeler
@@ -1201,18 +1201,18 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Testçilerin gönderdiği çökmeler ve ekran görüntüleri, özetlenmiş hâlde. · **Anahtar rolü:** Developer
 
-- `apps__beta_feedback_crash_submissions__list` — Uygulamanın testçi çökme bildirimlerini listeler
-- `apps__beta_feedback_screenshot_submissions__list` — Uygulamanın ekran görüntülü testçi bildirimlerini listeler
+- `apps__feedback_crash_submissions__list` — Uygulamanın testçi çökme bildirimlerini listeler
+- `apps__feedback_screenshot_submissions__list` — Uygulamanın ekran görüntülü testçi bildirimlerini listeler
 - `apps__beta_groups__list` — Uygulamanın test gruplarını listeler
 - `apps__beta_tester_usages__metrics` — Testçi bazında oturum, çökme ve geri bildirim sayılarını gösterir
 - `beta_crash_logs__get` — Bir çökme kaydının ayrıntılarını getirir
-- `beta_feedback_crash_submissions__crash_log__get` — Testçinin çökme bildirimine bağlı kaydı getirir
-- `beta_feedback_crash_submissions__delete` — Testçinin çökme bildirimini siler
-- `beta_feedback_crash_submissions__get` — Testçinin çökme bildirimini getirir
-- `beta_feedback_screenshot_submissions__delete` — Ekran görüntülü testçi bildirimini siler
-- `beta_feedback_screenshot_submissions__get` — Ekran görüntülü testçi bildirimini getirir
+- `feedback_crash_submissions__crash_log__get` — Testçinin çökme bildirimine bağlı kaydı getirir
+- `feedback_crash_submissions__delete` — Testçinin çökme bildirimini siler
+- `feedback_crash_submissions__get` — Testçinin çökme bildirimini getirir
+- `feedback_screenshot_submissions__delete` — Ekran görüntülü testçi bildirimini siler
+- `feedback_screenshot_submissions__get` — Ekran görüntülü testçi bildirimini getirir
 - `beta_groups__beta_tester_usages__metrics` — Gruptaki testçilerin oturum, çökme ve geri bildirim sayılarını gösterir
-- `beta_testers__beta_tester_usages__metrics` — Testçinin oturum, çökme ve geri bildirim sayılarını gösterir
+- `beta_testers__usages__metrics` — Testçinin oturum, çökme ve geri bildirim sayılarını gösterir
 - `beta_testers__list` — Testçileri listeler
 - `builds__beta_build_usages__metrics` — Build'in kurulum, oturum, çökme, geri bildirim ve davet sayılarını gösterir
 - `testflight__feedback_digest` — Testçi bildirimlerini build'lere göre özetler
@@ -1241,29 +1241,29 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 
 **Ne zaman gerekir:** Neyi test edin notları ve testçilere giden build'ler için. · **Anahtar rolü:** Developer
 
-- `apps__beta_app_localizations__list` — Uygulamanın test bilgilerini (açıklama, geri bildirim e-postası) dillere göre listeler
+- `apps__beta_app_locs__list` — Uygulamanın test bilgilerini (açıklama, geri bildirim e-postası) dillere göre listeler
 - `apps__beta_groups__list` — Uygulamanın test gruplarını listeler
-- `apps__pre_release_versions__list` — Uygulamanın pre-release sürümlerini (ör. 1.2) listeler
-- `beta_app_localizations__create` — Bir dil için test bilgilerini (açıklama, geri bildirim e-postası) ekler
-- `beta_app_localizations__delete` — Bir dilin test bilgilerini siler
-- `beta_app_localizations__get` — Bir dilin test bilgilerini getirir
-- `beta_app_localizations__list` — Test bilgilerini dillere göre listeler
-- `beta_app_localizations__update` — Bir dilin test bilgilerini günceller
-- `beta_build_localizations__create` — Build için bir dilde “What to Test” notu yazar
-- `beta_build_localizations__delete` — Build'in bir dildeki “What to Test” notunu siler
-- `beta_build_localizations__get` — Build'in bir dildeki “What to Test” notunu getirir
-- `beta_build_localizations__list` — Build'lerin “What to Test” notlarını listeler
-- `beta_build_localizations__update` — Build'in “What to Test” notunu günceller
+- `apps__pre_release_vers__list` — Uygulamanın pre-release sürümlerini (ör. 1.2) listeler
+- `beta_app_locs__create` — Bir dil için test bilgilerini (açıklama, geri bildirim e-postası) ekler
+- `beta_app_locs__delete` — Bir dilin test bilgilerini siler
+- `beta_app_locs__get` — Bir dilin test bilgilerini getirir
+- `beta_app_locs__list` — Test bilgilerini dillere göre listeler
+- `beta_app_locs__update` — Bir dilin test bilgilerini günceller
+- `beta_build_locs__create` — Build için bir dilde “What to Test” notu yazar
+- `beta_build_locs__delete` — Build'in bir dildeki “What to Test” notunu siler
+- `beta_build_locs__get` — Build'in bir dildeki “What to Test” notunu getirir
+- `beta_build_locs__list` — Build'lerin “What to Test” notlarını listeler
+- `beta_build_locs__update` — Build'in “What to Test” notunu günceller
 - `build_beta_details__get` — Build'in iç ve dış test durumunu ve otomatik bildirim ayarını gösterir
 - `build_beta_details__list` — Build'lerin iç ve dış test durumlarını ve otomatik bildirim ayarlarını listeler
 - `build_beta_details__update` — Build için testçilere otomatik bildirim gönderimini açar ya da kapatır
 - `build_beta_notifications__create` — Build'e erişen testçilere bildirim gönderir
-- `builds__beta_build_localizations__list` — Build'in “What to Test” notlarını dillere göre listeler
-- `builds__build_beta_detail__get` — Build'in iç ve dış test durumunu ve otomatik bildirim ayarını getirir
-- `builds__pre_release_version__get` — Build'in ait olduğu pre-release sürümü getirir
-- `pre_release_versions__builds__list` — Pre-release sürümdeki build'leri listeler
-- `pre_release_versions__get` — Pre-release sürümü getirir
-- `pre_release_versions__list` — Pre-release sürümleri listeler
+- `builds__beta_build_locs__list` — Build'in “What to Test” notlarını dillere göre listeler
+- `builds__beta_detail__get` — Build'in iç ve dış test durumunu ve otomatik bildirim ayarını getirir
+- `builds__pre_release_ver__get` — Build'in ait olduğu pre-release sürümü getirir
+- `pre_release_vers__builds__list` — Pre-release sürümdeki build'leri listeler
+- `pre_release_vers__get` — Pre-release sürümü getirir
+- `pre_release_vers__list` — Pre-release sürümleri listeler
 - `testflight__assign_build_to_groups` — İşlenmiş bir build'i seçilen gruplara verir
 - `build__wait_for_processing` — Yüklenen build'in işlenmesini bekler ve geçerli olup olmadığını söyler
 
@@ -1353,9 +1353,9 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `ci_build_runs__create` — Bir derleme akışını elle başlatır ya da önceki derlemeyi yeniden çalıştırır
 - `ci_build_runs__get` — Bir bulut derlemesinin durumunu ve sonucunu gösterir
 - `ci_issues__get` — Derlemedeki bir hata ya da uyarının ayrıntısını gösterir
-- `ci_mac_os_versions__get` — Derlemede kullanılabilen bir macOS sürümünü gösterir
-- `ci_mac_os_versions__list` — Derlemede kullanılabilen macOS sürümlerini listeler
-- `ci_mac_os_versions__xcode_versions__list` — Bir macOS sürümüyle uyumlu Xcode sürümlerini listeler
+- `ci_mac_os_vers__get` — Derlemede kullanılabilen bir macOS sürümünü gösterir
+- `ci_mac_os_vers__list` — Derlemede kullanılabilen macOS sürümlerini listeler
+- `ci_mac_os_vers__xcode_vers__list` — Bir macOS sürümüyle uyumlu Xcode sürümlerini listeler
 - `ci_products__app__get` — Bir bulut derleme kaydının hangi uygulamaya ait olduğunu gösterir
 - `ci_products__build_runs__list` — Bir Xcode Cloud ürününün tüm bulut derlemelerini listeler
 - `ci_products__delete` — Uygulamanın bulut derleme kaydını tüm akışlarıyla siler
@@ -1368,8 +1368,8 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `ci_workflows__delete` — Bir derleme akışını siler
 - `ci_workflows__get` — Bir derleme akışının ayarlarını gösterir
 - `ci_workflows__update` — Bir derleme akışının ayarlarını değiştirir
-- `ci_xcode_versions__get` — Derlemede kullanılabilen bir Xcode sürümünü gösterir
-- `ci_xcode_versions__list` — Derlemede kullanılabilen Xcode sürümlerini listeler
-- `ci_xcode_versions__mac_os_versions__list` — Bir Xcode sürümüyle uyumlu macOS sürümlerini listeler
+- `ci_xcode_vers__get` — Derlemede kullanılabilen bir Xcode sürümünü gösterir
+- `ci_xcode_vers__list` — Derlemede kullanılabilen Xcode sürümlerini listeler
+- `ci_xcode_vers__mac_os_vers__list` — Bir Xcode sürümüyle uyumlu macOS sürümlerini listeler
 - `scm_repositories__list` — Bağlı tüm kod depolarını listeler
 - `ci__diagnose_run` — Başarısız bulut derlemesindeki hataları, uyarıları ve başarısız testleri tek adımda toplar

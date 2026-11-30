@@ -10,6 +10,7 @@ import { OPERATIONS } from '../src/generated/operations.js';
 import { MACRO_TOOLS } from '../src/tools/catalog.js';
 import { PROFILES } from '../src/profiles.js';
 import { serverName } from '../src/clients.js';
+import { encodeToolName, toolNameFor } from '../src/core/registry.js';
 
 /**
  * Every mutating tool, as the tail of its MCP name.
@@ -20,7 +21,8 @@ import { serverName } from '../src/clients.js';
  * Apple invents.
  */
 export const MUTATING_TAILS = new Set<string>([
-  ...OPERATIONS.filter((op) => !op.readOnly).map((op) => op.name.replace(/\./g, '__')),
+  // Transcripts recorded before 3.5 carry the long name.
+  ...OPERATIONS.filter((op) => !op.readOnly).flatMap((op) => [toolNameFor(op), encodeToolName(op.name)]),
   ...MACRO_TOOLS.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name),
 ]);
 

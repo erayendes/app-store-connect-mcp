@@ -27,6 +27,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { OPERATIONS } from '../src/generated/operations.js';
+import { encodeToolName } from '../src/core/registry.js';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { STOREKIT_TOOLS } from '../src/storekit/index.js';
 import { MACRO_TOOLS } from '../src/tools/catalog.js';
@@ -157,7 +158,7 @@ describe('write-gate annotations (offline)', () => {
   it('names only real tools in the default-mode release list', () => {
     // A typo here does not fail loudly: the step would just stop asking.
     const real = new Set([
-      ...OPERATIONS.map((op) => op.name.replace(/\./g, '__')),
+      ...OPERATIONS.map((op) => encodeToolName(op.name)),
       ...RELEASE_TOOLS.map((t) => t.name),
       ...TESTFLIGHT_TOOLS.map((t) => t.name),
       ...STOREKIT_TOOLS.map((t) => t.name),

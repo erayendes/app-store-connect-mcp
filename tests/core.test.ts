@@ -3,8 +3,9 @@ import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { TokenProvider } from '../src/core/jwt.js';
 import { RateLimiter } from '../src/core/rate-limit.js';
 import { AscHttpClient, backoffMs } from '../src/core/http.js';
-import { ToolRegistry, encodeToolName, decodeToolName, toMcpTool, toolNameFor } from '../src/core/registry.js';
+import { ToolRegistry, encodeToolName, decodeToolName, toMcpTool, toolNameFor, compressToolName, isToolNameOf, toolNameBudget, readableToolName } from '../src/core/registry.js';
 import { OPERATIONS } from '../src/generated/operations.js';
+import { PROFILE_DATA } from '../src/generated/profiles-data.js';
 import { MACRO_COVERED } from '../src/profiles.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', {
@@ -272,10 +273,31 @@ describe('tool name encoding', () => {
     }
   });
 
-  it('keeps public tool names within the Anthropic API 64-char limit', () => {
+  it('keeps every served tool name within 64 behind its longest `mcp__<server>__` prefix, without a hash', () => {
+    const served = new Set(PROFILE_DATA.flatMap((p) => p.subProfiles.flatMap((s) => s.operations)));
     for (const op of OPERATIONS) {
-      expect(toolNameFor(op)).toMatch(/^[a-zA-Z0-9_.-]{1,64}$/);
+      const name = toolNameFor(op);
+      expect(name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+      expect(name.length).toBeLessThanOrEqual(toolNameBudget(op.name));
+      if (served.has(op.name)) expect(name, `${op.name} needs an ABBREVIATIONS entry`).toBe(readableToolName(op.name));
     }
+    // ASC-BackgroundAssets is the longest server: `mcp__ASC-BackgroundAssets__` leaves 37.
+    expect(toolNameBudget('background_asset_versions.create')).toBe(37);
+  });
+
+  it('abbreviates one word one way and drops the parent a nested segment repeats', () => {
+    expect(toolNameFor({ name: 'app_store_versions.app_store_version_localizations.list' })).toBe('asvs__locs__list');
+    expect(toolNameFor({ name: 'app_store_version_localizations.update' })).toBe('asv_locs__update');
+    expect(toolNameFor({ name: 'subscription_groups.subscriptions.list' })).toBe('sub_groups__subs__list');
+    expect(compressToolName('app_categories.app_category_subcategories.list')).toBe('app_categories__subcategories__list');
+    expect(compressToolName('apps.builds.list')).toBe('apps__builds__list');
+  });
+
+  it('still recognises the long name used before 3.5', () => {
+    const op = { name: 'app_store_versions.app_store_version_localizations.list' };
+    expect(isToolNameOf(op, 'app_store_versions__app_store_version_localizations__list')).toBe(true);
+    expect(isToolNameOf(op, toolNameFor(op))).toBe(true);
+    expect(isToolNameOf(op, op.name)).toBe(true);
   });
 
   it('produces unique public tool names across all operations', () => {
@@ -508,7 +530,7 @@ describe('unloaded-domain guidance', () => {
     const live = OPERATIONS.find((o) => o.name === 'game_center_achievements_v2.update')!;
     await expect(
       registry.execute(toolNameFor(live), { id: 'x' }, {} as never)
-    ).rejects.toThrow(/^Tool "game_center_achievements_v2__update" is not loaded on this server\.$/);
+    ).rejects.toThrow(/^Tool "gc_achievements_v2__update" is not loaded on this server\.$/);
   });
 
   it('still reports a genuinely unknown tool as unknown', async () => {

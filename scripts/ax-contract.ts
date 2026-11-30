@@ -31,7 +31,7 @@ import { dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { OPERATIONS } from '../src/generated/operations.js';
 import { BODY_SCHEMAS } from '../src/generated/body-schemas.js';
-import { encodeParamName } from '../src/core/registry.js';
+import { encodeParamName, toolNameFor } from '../src/core/registry.js';
 import { profilesForOperation } from '../src/profiles.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -58,7 +58,7 @@ type Op = (typeof OPERATIONS)[number];
 const OPS = (OPERATIONS as Op[]).filter((op) => profilesForOperation(op.name).length && (!onlyDomain || op.domain === onlyDomain));
 
 /** `subscription_prices.create` is exposed as `subscription_prices__create`. */
-const toolName = (op: Op) => op.name.replace(/\./g, '__');
+const toolName = (op: Op) => toolNameFor(op);
 
 /**
  * A body that satisfies the schema's required fields and nothing more.

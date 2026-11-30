@@ -351,11 +351,11 @@ export const CURATED: Record<string, string> = {
     'change, set, raise or lower a subscription price. ALWAYS filter by territory ' +
     '(filter_territory, e.g. TUR, USA) — unfiltered, this returns thousands of rows. ' +
     'Find the price point whose customerPrice matches the price you want, then pass its ' +
-    'ID to subscription_prices__create.',
+    'ID to sub_prices__create.',
   'subscription_prices.create':
     'Change or set a subscription price in a specific territory (country). This is the ' +
     'write step for raising or lowering a subscription price: first find the price point ' +
-    'ID with subscriptions__price_points__list (filtered by territory), then create the ' +
+    'ID with subs__price_points__list (filtered by territory), then create the ' +
     'price with it. preserveCurrentPrice decides whether existing subscribers keep their ' +
     'old price or move to the new one.',
   'subscription_prices.delete':
@@ -387,13 +387,13 @@ export const CURATED: Record<string, string> = {
     'points in every other territory — for per-country pricing aligned to one anchor price.',
   'app_price_schedules.create':
     "Change or set an app's price: create a price schedule with base territory and " +
-    'manual prices. Find price point IDs with apps__app_price_points__list first.',
+    'manual prices. Find price point IDs with apps__price_points__list first.',
   'apps.app_price_points.list':
     "List the allowed price points for an app's purchase price. Filter by territory " +
     '(country) to find the price point ID matching the price you want to set.',
   'in_app_purchase_price_schedules.create':
     'Change or set an in-app purchase (IAP) price: create a price schedule from price ' +
-    'point IDs. Find them with in_app_purchases_v2__price_points__list, filtered by territory.',
+    'point IDs. Find them with iaps_v2__price_points__list, filtered by territory.',
   'in_app_purchases_v2.price_points.list':
     'List the allowed price points for an in-app purchase. Filter by territory (country) ' +
     'to find the price point ID for a specific price before scheduling a price change.',

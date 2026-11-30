@@ -201,7 +201,7 @@ export function verdictFor(state: string | undefined, version?: string): Verdict
     case 'PENDING_DEVELOPER_RELEASE':
       return {
         waitingOn: 'you',
-        action: `${v}is approved and waiting for you to release it — app_store_version_release_requests__create.`,
+        action: `${v}is approved and waiting for you to release it — asv_release_requests__create.`,
       };
     case 'WAITING_FOR_REVIEW':
     case 'IN_REVIEW':

@@ -3,7 +3,7 @@
  * explicit connection check.
  */
 import type { McpToolDefinition } from '../core/registry.js';
-import { ToolRegistry } from '../core/registry.js';
+import { ToolRegistry, toolNameFor } from '../core/registry.js';
 import { OPERATIONS, SPEC_VERSION } from '../generated/operations.js';
 import { STOREKIT_TOOLS } from '../storekit/index.js';
 import { MACRO_TOOLS } from './catalog.js';
@@ -177,7 +177,7 @@ export function searchOperations(query: string): Array<(typeof OPERATIONS)[numbe
   const tests = tokens.map(tokenTest);
   const scored = OPERATIONS
     .map((op) => {
-      const haystack = `${op.name} ${op.description} ${op.path}`.toLowerCase();
+      const haystack = `${op.name} ${toolNameFor(op)} ${op.description} ${op.path}`.toLowerCase();
       const score = tests.reduce((n, hit) => n + (hit(haystack) ? 1 : 0), 0);
       return { op, score, extra: unaskedNameParts(op.name, tokens) };
     })
@@ -490,7 +490,7 @@ export async function executeMetaTool(
         (op) => !ctx.readOnly || op.readOnly
       );
       const apiMatches = apiHits.map((op) => ({
-        tool: op.name,
+        tool: toolNameFor(op),
         domain: op.domain,
         endpoint: `${op.method} ${op.path}`,
         description: op.description,
@@ -568,7 +568,7 @@ export async function executeMetaTool(
       }
       if (unloadedApiDomains.length) {
         const unloadedOps = apiHits.filter(
-          (op) => matches.some((m) => m.tool === op.name && !m.loaded)
+          (op) => matches.some((m) => m.tool === toolNameFor(op) && !m.loaded)
         );
         const hint = ctx.missingToolsHint?.(unloadedOps);
         if (hint) hints.push(hint);
