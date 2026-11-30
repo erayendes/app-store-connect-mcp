@@ -196,8 +196,13 @@ export function toolNameBudget(opName: string): number {
 }
 
 /** The public tool name the client sees: MCP-safe and short enough for a client's server prefix. */
+const publicNames = new Map<string, string>();
+
 export function toolNameFor(op: { name: string }): string {
-  return shortenToolName(readableToolName(op.name), toolNameBudget(op.name));
+  // Search calls this for every operation on every query.
+  let name = publicNames.get(op.name);
+  if (name === undefined) publicNames.set(op.name, (name = shortenToolName(readableToolName(op.name), toolNameBudget(op.name))));
+  return name;
 }
 
 /** The abbreviated, compressed name before any hash truncation. */
