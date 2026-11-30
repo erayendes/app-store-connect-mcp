@@ -93,7 +93,7 @@ No two AI apps share a settings file. Setup registers your profiles, with ASC-Co
 
 ### Only in one project
 
-To have Heimdall in one project and not everywhere, run this in that project (or ask your AI app to):
+To have Heimdall in some projects and not everywhere, pick **In chosen projects** at the start of setup in the browser. It lists the projects your AI apps have opened, with a column per app: tick a project and the apps you use it in, or add another folder with **Add project**. From the terminal, or from your AI app, the same is one command run in that project:
 
 ```bash
 npx -y @erayendes/asc-mcp register analytics --scope=project

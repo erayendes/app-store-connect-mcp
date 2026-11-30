@@ -25,6 +25,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   renameSync,
   statSync,
@@ -329,6 +330,94 @@ export function projectClients(root: string): McpClient[] {
     cursor: { kind: 'json', path: at('.cursor', 'mcp.json'), where: '.cursor/mcp.json', key: 'mcpServers', inProject: true },
   };
   return CLIENTS.filter((c) => targets[c.id]).map((c) => ({ ...c, label: c.id === 'claude' ? 'Claude Code' : c.label, targets: [targets[c.id]] }));
+}
+
+/**
+ * Project folders the AI apps on this machine already know, for setup to offer.
+ * Claude Code lists the folders it opened, Codex the ones you trusted, VS Code
+ * and Cursor the workspaces they kept. Antigravity keeps no readable list, so
+ * its projects are added by browsing. Only repository roots are offered: the
+ * home folder, agent worktrees, folders that are gone and Codex's per-chat
+ * folders are left out; any other folder can still be added by browsing.
+ */
+export function knownProjects(): { path: string; clients: string[] }[] {
+  const seen = new Map<string, Set<string>>();
+  const add = (path: string, client: string) => {
+    const dir = path.replace(/\/+$/, '');
+    if (!dir.startsWith('/') || dir === homedir() || /\/\.(claude|codex)\/worktrees\//.test(`${dir}/`)) return;
+    // A repository root only: Codex also trusts the folder it makes for every chat outside a project.
+    if (!existsSync(join(dir, '.git'))) return;
+    seen.set(dir, (seen.get(dir) ?? new Set()).add(client));
+  };
+  const read = (path: string): string => {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  try {
+    for (const dir of Object.keys(JSON.parse(read(home('.claude.json')) || '{}').projects ?? {})) add(dir, 'claude');
+  } catch {
+    // An unreadable ~/.claude.json only means no suggestions from it.
+  }
+  for (const m of read(home('.codex', 'config.toml')).matchAll(/^\[projects\."([^"]+)"\]/gm)) add(m[1], 'codex');
+  const appData = (name: string): string => process.platform === 'darwin' ? home('Library', 'Application Support', name)
+    : process.platform === 'win32' ? join(process.env.APPDATA ?? home('AppData', 'Roaming'), name)
+      : join(process.env.XDG_CONFIG_HOME ?? home('.config'), name);
+  for (const [app, client] of [['Code', 'vscode'], ['Cursor', 'cursor']] as const) {
+    const storage = join(appData(app), 'User', 'workspaceStorage');
+    let ids: string[] = [];
+    try {
+      ids = readdirSync(storage);
+    } catch {
+      continue;
+    }
+    for (const id of ids) {
+      const folder = /"folder"\s*:\s*"file:\/\/([^"]+)"/.exec(read(join(storage, id, 'workspace.json')))?.[1];
+      if (folder) add(decodeURIComponent(folder), client);
+    }
+  }
+  return [...seen].map(([path, clients]) => ({ path, clients: [...clients] })).sort((a, b) => a.path.localeCompare(b.path));
+}
+
+const SDKS: Record<string, string> = { iphoneos: 'iOS', macosx: 'macOS', appletvos: 'tvOS', watchos: 'watchOS', xros: 'visionOS' };
+const PLATFORMS = ['iOS', 'macOS', 'tvOS', 'watchOS', 'visionOS', 'Android'];
+
+/**
+ * The store platforms a project builds for, read from its files in its root and
+ * one folder down: an Xcode project's SDKs, a Swift package's platforms, and the
+ * `ios/` and `android/` folders cross-platform apps keep. Empty for anything else.
+ */
+export function appPlatforms(root: string): string[] {
+  const found = new Set<string>();
+  const list = (dir: string): string[] => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  const look = (dir: string, name: string) => {
+    if (name === 'ios') found.add('iOS');
+    else if (name === 'android') found.add('Android');
+    else if (name.endsWith('.xcodeproj') || name === 'Package.swift') {
+      let text = '';
+      try {
+        text = readFileSync(join(dir, name, ...(name === 'Package.swift' ? [] : ['project.pbxproj'])), 'utf8');
+      } catch {
+        return;
+      }
+      for (const m of text.matchAll(/SDKROOT = (\w+);/g)) if (SDKS[m[1]]) found.add(SDKS[m[1]]);
+      for (const m of text.matchAll(/\.(iOS|macOS|tvOS|watchOS|visionOS)\(/g)) found.add(m[1]);
+    }
+  };
+  for (const name of list(root)) {
+    look(root, name);
+    if (name.startsWith('.') || ['node_modules', 'worktrees', 'build', 'dist', 'Pods'].includes(name)) continue;
+    for (const inner of list(join(root, name))) look(join(root, name), inner);
+  }
+  return PLATFORMS.filter((p) => found.has(p));
 }
 
 /** The catch-all row. Has no targets, so it always prints and never writes. */
