@@ -62,7 +62,7 @@ describe('verdictFor', () => {
   it('puts an approved-and-held version on the developer, not on Apple', () => {
     const v = verdictFor('PENDING_DEVELOPER_RELEASE', '2.0');
     expect(v.waitingOn).toBe('you');
-    expect(v.action).toMatch(/app_store_version_release_requests__create/);
+    expect(v.action).toMatch(/asv_release_requests__create/);
   });
 
   it('reads export compliance as stuck-before-review, and names the fix', () => {

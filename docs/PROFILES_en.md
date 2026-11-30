@@ -37,12 +37,12 @@ Its media tools (`media__*`) handle every screenshot, video, image and file. Sto
 
 - `actors__get` — Shows who, or which service, performed an action
 - `actors__list` — Shows which person or service the given IDs belong to
-- `apps__app_store_versions__list` — Lists the app's store versions
+- `apps__asvs__list` — Lists the app's store versions
 - `apps__builds__list` — Lists the app's uploaded builds
 - `apps__get` — Fetches an app's details
-- `apps__in_app_purchases_v2__list` — Lists the products sold inside the app
+- `apps__iaps_v2__list` — Lists the products sold inside the app
 - `apps__list` — Lists the apps on the account
-- `apps__subscription_groups__list` — Lists the app's subscription groups
+- `apps__sub_groups__list` — Lists the app's subscription groups
 - `asc__account_status` — Shows the apps' release status and the next step
 - `asc__discover_domains` — Shows the tool areas available
 - `asc__search_tools` — Searches tools, including the ones not loaded
@@ -102,7 +102,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Sandbox Apple Accounts for testing purchases, and clearing their history. · **Key role:** App Manager
 
-- `sandbox_testers_clear_purchase_history_request_v2__create` — Clears the purchase history of sandbox test accounts
+- `sandbox_clear_history_request_v2__create` — Clears the purchase history of sandbox test accounts
 - `sandbox_testers_v2__list` — Lists the accounts used for testing purchases
 - `sandbox_testers_v2__update` — Changes a sandbox account's country, purchase interruptions and subscription renewal rate
 
@@ -168,39 +168,39 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** The instant, lightweight version of your app.
 
-- `app_clip_advanced_experiences__create` — Creates an advanced App Clip experience triggered by a location or a code
-- `app_clip_advanced_experiences__get` — Fetches the details of an advanced App Clip experience
-- `app_clip_advanced_experiences__update` — Updates the settings of an advanced App Clip experience
-- `app_clip_app_store_review_details__create` — Saves the links App Review will open the App Clip with
-- `app_clip_app_store_review_details__get` — Fetches the links App Review will open the App Clip with
-- `app_clip_app_store_review_details__update` — Updates the links App Review will open the App Clip with
-- `app_clip_default_experience_localizations__create` — Adds text in a new language to the default App Clip experience
-- `app_clip_default_experience_localizations__delete` — Deletes the default App Clip experience's text in one language
-- `app_clip_default_experience_localizations__get` — Fetches the default App Clip experience's text in one language
-- `app_clip_default_experience_localizations__update` — Updates the default App Clip experience's text in one language
-- `app_clip_default_experiences__app_clip_app_store_review_d_0tlnru` — Fetches the links App Review will open for the default App Clip experience
-- `app_clip_default_experiences__app_clip_default_experience_02x7wx` — Lists the default App Clip experience's text in every language
-- `app_clip_default_experiences__create` — Creates a default App Clip experience for the app
-- `app_clip_default_experiences__delete` — Deletes a default App Clip experience
-- `app_clip_default_experiences__get` — Fetches the details of the default App Clip experience
-- `app_clip_default_experiences__release_with_app_store_vers_0zdb21` — Fetches the store version the default App Clip experience is tied to
-- `app_clip_default_experiences__release_with_app_store_vers_0zdbim` — Ties the default App Clip experience to a store version
-- `app_clip_default_experiences__update` — Updates the default App Clip experience's action button or settings
-- `app_clips__app_clip_advanced_experiences__list` — Lists every advanced experience of an App Clip
-- `app_clips__app_clip_default_experiences__list` — Lists every default experience of an App Clip
-- `app_clips__get` — Fetches an App Clip's basic details
-- `app_store_versions__app_clip_default_experience__get` — Fetches the default App Clip experience assigned to a store version
-- `apps__app_clips__list` — Lists every App Clip the app has
-- `beta_app_clip_invocation_localizations__create` — Adds a title in one language to a beta App Clip invocation link
-- `beta_app_clip_invocation_localizations__delete` — Deletes the title in one language of a beta App Clip invocation link
-- `beta_app_clip_invocation_localizations__update` — Updates the title in one language of a beta App Clip invocation link
-- `beta_app_clip_invocations__create` — Creates a new App Clip invocation link for TestFlight testers
-- `beta_app_clip_invocations__delete` — Deletes a beta App Clip invocation link
-- `beta_app_clip_invocations__get` — Fetches the details of a beta App Clip invocation link
-- `beta_app_clip_invocations__update` — Updates a beta App Clip invocation link
-- `build_bundles__app_clip_domain_cache_status__get` — Fetches the build bundle's App Clip domain cache verification status
-- `build_bundles__app_clip_domain_debug_status__get` — Fetches the build bundle's App Clip domain configuration errors
-- `build_bundles__beta_app_clip_invocations__list` — Lists the beta App Clip invocation links set on a build bundle
+- `clip_advanced_experiences__create` — Creates an advanced App Clip experience triggered by a location or a code
+- `clip_advanced_experiences__get` — Fetches the details of an advanced App Clip experience
+- `clip_advanced_experiences__update` — Updates the settings of an advanced App Clip experience
+- `clip_review_details__create` — Saves the links App Review will open the App Clip with
+- `clip_review_details__get` — Fetches the links App Review will open the App Clip with
+- `clip_review_details__update` — Updates the links App Review will open the App Clip with
+- `clip_default_locs__create` — Adds text in a new language to the default App Clip experience
+- `clip_default_locs__delete` — Deletes the default App Clip experience's text in one language
+- `clip_default_locs__get` — Fetches the default App Clip experience's text in one language
+- `clip_default_locs__update` — Updates the default App Clip experience's text in one language
+- `clip_defaults__clip_review_detail__get` — Fetches the links App Review will open for the default App Clip experience
+- `clip_defaults__locs__list` — Lists the default App Clip experience's text in every language
+- `clip_defaults__create` — Creates a default App Clip experience for the app
+- `clip_defaults__delete` — Deletes a default App Clip experience
+- `clip_defaults__get` — Fetches the details of the default App Clip experience
+- `clip_defaults__release_with_asv__get` — Fetches the store version the default App Clip experience is tied to
+- `clip_defaults__release_with_asv__set` — Ties the default App Clip experience to a store version
+- `clip_defaults__update` — Updates the default App Clip experience's action button or settings
+- `clips__advanced_experiences__list` — Lists every advanced experience of an App Clip
+- `clips__defaults__list` — Lists every default experience of an App Clip
+- `clips__get` — Fetches an App Clip's basic details
+- `asvs__clip_default__get` — Fetches the default App Clip experience assigned to a store version
+- `apps__clips__list` — Lists every App Clip the app has
+- `beta_clip_invocation_locs__create` — Adds a title in one language to a beta App Clip invocation link
+- `beta_clip_invocation_locs__delete` — Deletes the title in one language of a beta App Clip invocation link
+- `beta_clip_invocation_locs__update` — Updates the title in one language of a beta App Clip invocation link
+- `beta_clip_invocations__create` — Creates a new App Clip invocation link for TestFlight testers
+- `beta_clip_invocations__delete` — Deletes a beta App Clip invocation link
+- `beta_clip_invocations__get` — Fetches the details of a beta App Clip invocation link
+- `beta_clip_invocations__update` — Updates a beta App Clip invocation link
+- `build_bundles__clip_domain_cache_status__get` — Fetches the build bundle's App Clip domain cache verification status
+- `build_bundles__clip_domain_debug_status__get` — Fetches the build bundle's App Clip domain configuration errors
+- `build_bundles__beta_clip_invocations__list` — Lists the beta App Clip invocation links set on a build bundle
 
 ### `background-assets` · 13 tools
 
@@ -210,17 +210,17 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Content packs your app downloads after it is installed.
 
-- `apps__background_assets__list` — Lists the app's background asset packs
-- `background_asset_upload_files__update` — Marks a sent background asset file as uploaded
-- `background_asset_version_app_store_releases__get` — Fetches the App Store release status of a background asset version
-- `background_asset_version_external_beta_releases__get` — Fetches the external beta release status of a background asset version
-- `background_asset_version_internal_beta_releases__get` — Fetches the internal beta release status of a background asset version
-- `background_asset_versions__create` — Creates a new version record for background assets
-- `background_asset_versions__get` — Fetches the details and status of a background asset version
-- `background_assets__create` — Creates a new background asset pack for the app
-- `background_assets__get` — Fetches the details of a background asset pack
-- `background_assets__update` — Archives a background asset pack or takes it out of the archive
-- `background_assets__versions__list` — Lists every version of a background asset
+- `apps__bg_assets__list` — Lists the app's background asset packs
+- `bg_asset_upload_files__update` — Marks a sent background asset file as uploaded
+- `bg_asset_ver_app_store_releases__get` — Fetches the App Store release status of a background asset version
+- `bg_asset_ver_ext_beta_releases__get` — Fetches the external beta release status of a background asset version
+- `bg_asset_ver_int_beta_releases__get` — Fetches the internal beta release status of a background asset version
+- `bg_asset_vers__create` — Creates a new version record for background assets
+- `bg_asset_vers__get` — Fetches the details and status of a background asset version
+- `bg_assets__create` — Creates a new background asset pack for the app
+- `bg_assets__get` — Fetches the details of a background asset pack
+- `bg_assets__update` — Archives a background asset pack or takes it out of the archive
+- `bg_assets__vers__list` — Lists every version of a background asset
 - `release__submit_items` — Sends a background asset version to review
 
 ### `distribution` · 81 tools
@@ -237,13 +237,13 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Answer the export compliance questions for a build. · **Key role:** App Manager
 
-- `app_encryption_declaration_documents__update` — Saves the checksum details of an uploaded encryption document
-- `app_encryption_declarations__create` — Creates an encryption declaration for the app
-- `app_encryption_declarations__get` — Fetches an encryption declaration's details
-- `app_encryption_declarations__list` — Lists encryption declarations
-- `apps__app_encryption_declarations__list` — Lists the app's encryption declarations
-- `builds__app_encryption_declaration__get` — Fetches the encryption declaration tied to a build
-- `builds__app_encryption_declaration__set` — Ties an encryption declaration to a build
+- `app_encr_decl_documents__update` — Saves the checksum details of an uploaded encryption document
+- `app_encr_decls__create` — Creates an encryption declaration for the app
+- `app_encr_decls__get` — Fetches an encryption declaration's details
+- `app_encr_decls__list` — Lists encryption declarations
+- `apps__encr_decls__list` — Lists the app's encryption declarations
+- `builds__app_encr_decl__get` — Fetches the encryption declaration tied to a build
+- `builds__app_encr_decl__set` — Ties an encryption declaration to a build
 
 #### `distribution:app-review-information` · 8 tools
 
@@ -251,11 +251,11 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** The contact, demo account and notes App Review reads. · **Key role:** App Manager
 
-- `app_store_review_attachments__update` — Saves the checksum details of an uploaded review attachment
-- `app_store_review_details__create` — Creates the review contact and access details for a version
-- `app_store_review_details__get` — Fetches the review contact and access details
-- `app_store_review_details__update` — Updates the review contact and access details
-- `app_store_versions__app_store_review_detail__get` — Fetches a version's review contact and access details
+- `review_attachments__update` — Saves the checksum details of an uploaded review attachment
+- `review_details__create` — Creates the review contact and access details for a version
+- `review_details__get` — Fetches the review contact and access details
+- `review_details__update` — Updates the review contact and access details
+- `asvs__review_detail__get` — Fetches a version's review contact and access details
 
 #### `distribution:builds` · 14 tools
 
@@ -264,11 +264,11 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 **When you need it:** The builds you uploaded, their sizes and details. · **Key role:** Developer
 
 - `apps__build_uploads__list` — Lists the app's build upload records
-- `build_bundles__build_bundle_file_sizes__list` — Lists a build bundle's download and install sizes by device and OS version
+- `build_bundles__file_sizes__list` — Lists a build bundle's download and install sizes by device and OS version
 - `build_upload_files__update` — Saves the checksum details of an uploaded build file
 - `build_uploads__get` — Fetches a build upload record
 - `builds__app__get` — Fetches the app a build belongs to
-- `builds__app_store_version__get` — Fetches the App Store version a build is selected for
+- `builds__asv__get` — Fetches the App Store version a build is selected for
 - `builds__get` — Fetches a build's details
 - `builds__icons__list` — Lists a build's icons
 - `builds__list` — Lists uploaded builds
@@ -281,24 +281,24 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Selling outside the App Store in the EU: web distribution and marketplaces. · **Key role:** Admin
 
-- `alternative_distribution_domains__create` — Adds a domain for alternative distribution
-- `alternative_distribution_domains__delete` — Deletes an alternative distribution domain
-- `alternative_distribution_domains__get` — Fetches an alternative distribution domain's details
-- `alternative_distribution_domains__list` — Lists alternative distribution domains
-- `alternative_distribution_keys__create` — Saves the public key you provide for alternative distribution
-- `alternative_distribution_keys__delete` — Deletes an alternative distribution key
-- `alternative_distribution_keys__get` — Fetches an alternative distribution key's details
-- `alternative_distribution_keys__list` — Lists alternative distribution keys
-- `alternative_distribution_package_deltas__get` — Fetches the download link for an alternative distribution delta update
-- `alternative_distribution_package_variants__get` — Fetches the download link for an alternative distribution package variant
-- `alternative_distribution_package_versions__deltas__list` — Lists a package version's delta updates
-- `alternative_distribution_package_versions__get` — Fetches one version of an alternative distribution package
-- `alternative_distribution_package_versions__variants__list` — Lists a package version's variants
-- `alternative_distribution_packages__create` — Creates an alternative distribution package for a store version
-- `alternative_distribution_packages__get` — Fetches an alternative distribution package's details
-- `alternative_distribution_packages__versions__list` — Lists an alternative distribution package's versions
-- `app_store_versions__alternative_distribution_package__get` — Fetches the alternative distribution package tied to a store version
-- `apps__alternative_distribution_key__get` — Fetches the app's alternative distribution key
+- `alt_dist_domains__create` — Adds a domain for alternative distribution
+- `alt_dist_domains__delete` — Deletes an alternative distribution domain
+- `alt_dist_domains__get` — Fetches an alternative distribution domain's details
+- `alt_dist_domains__list` — Lists alternative distribution domains
+- `alt_dist_keys__create` — Saves the public key you provide for alternative distribution
+- `alt_dist_keys__delete` — Deletes an alternative distribution key
+- `alt_dist_keys__get` — Fetches an alternative distribution key's details
+- `alt_dist_keys__list` — Lists alternative distribution keys
+- `alt_dist_package_deltas__get` — Fetches the download link for an alternative distribution delta update
+- `alt_dist_package_variants__get` — Fetches the download link for an alternative distribution package variant
+- `alt_dist_package_vers__deltas__list` — Lists a package version's delta updates
+- `alt_dist_package_vers__get` — Fetches one version of an alternative distribution package
+- `alt_dist_package_vers__variants__list` — Lists a package version's variants
+- `alt_dist_packages__create` — Creates an alternative distribution package for a store version
+- `alt_dist_packages__get` — Fetches an alternative distribution package's details
+- `alt_dist_packages__vers__list` — Lists an alternative distribution package's versions
+- `asvs__alt_dist_package__get` — Fetches the alternative distribution package tied to a store version
+- `apps__alt_dist_key__get` — Fetches the app's alternative distribution key
 - `apps__marketplace_search_detail__get` — Fetches the app's marketplace catalog link
 - `marketplace_search_details__create` — Sets the search catalog address of an alternative marketplace app
 - `marketplace_search_details__delete` — Deletes an alternative marketplace's search catalog address
@@ -310,11 +310,11 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Release a version gradually, pause it, or release it to everyone. · **Key role:** App Manager
 
-- `app_store_version_phased_releases__create` — Turns on the 7-day phased release for a version; it starts when the version is released
-- `app_store_version_phased_releases__delete` — Deletes a version's phased release record
-- `app_store_version_phased_releases__update` — Pauses, resumes or completes a phased release
-- `app_store_version_release_requests__create` — Releases an approved version right away; cannot be undone
-- `app_store_versions__app_store_version_phased_release__get` — Fetches a version's phased release status
+- `asv_phased_releases__create` — Turns on the 7-day phased release for a version; it starts when the version is released
+- `asv_phased_releases__delete` — Deletes a version's phased release record
+- `asv_phased_releases__update` — Pauses, resumes or completes a phased release
+- `asv_release_requests__create` — Releases an approved version right away; cannot be undone
+- `asvs__phased_release__get` — Fetches a version's phased release status
 
 #### `distribution:publish` · 14 tools
 
@@ -322,7 +322,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Send a version to App Review and release it once approved. · **Key role:** App Manager
 
-- `app_store_version_release_requests__create` — Releases an approved version right away; cannot be undone
+- `asv_release_requests__create` — Releases an approved version right away; cannot be undone
 - `apps__review_submissions__list` — Lists the app's review submissions
 - `review_submission_items__create` — Adds a product or version to a review submission
 - `review_submission_items__delete` — Takes an item out of a submission not yet sent
@@ -340,21 +340,21 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Create a version, write What’s New and keywords, translate them. · **Key role:** App Manager
 
-- `app_store_version_localizations__create` — Creates a version's store text in one language
-- `app_store_version_localizations__delete` — Deletes a version's store text in one language
-- `app_store_version_localizations__get` — Fetches a version's store text in one language
-- `app_store_version_localizations__search_keywords__add` — Adds search keywords to one language of a version
-- `app_store_version_localizations__search_keywords__list` — Lists the search keywords in one language of a version
-- `app_store_version_localizations__search_keywords__remove` — Removes search keywords from one language of a version
-- `app_store_version_localizations__update` — Updates a version's store text in one language
-- `app_store_versions__app_store_review_detail__get` — Fetches a version's review contact and access details
-- `app_store_versions__app_store_version_localizations__list` — Lists a version's store text in every language
-- `app_store_versions__build__get` — Fetches the build selected for a version
-- `app_store_versions__build__set` — Selects the build for a version
-- `app_store_versions__create` — Creates a new store version
-- `app_store_versions__delete` — Deletes a store version
-- `app_store_versions__get` — Fetches a store version's details
-- `app_store_versions__update` — Updates a version's number, copyright, release type and earliest release date
+- `asv_locs__create` — Creates a version's store text in one language
+- `asv_locs__delete` — Deletes a version's store text in one language
+- `asv_locs__get` — Fetches a version's store text in one language
+- `asv_locs__search_keywords__add` — Adds search keywords to one language of a version
+- `asv_locs__search_keywords__list` — Lists the search keywords in one language of a version
+- `asv_locs__search_keywords__remove` — Removes search keywords from one language of a version
+- `asv_locs__update` — Updates a version's store text in one language
+- `asvs__review_detail__get` — Fetches a version's review contact and access details
+- `asvs__locs__list` — Lists a version's store text in every language
+- `asvs__build__get` — Fetches the build selected for a version
+- `asvs__build__set` — Selects the build for a version
+- `asvs__create` — Creates a new store version
+- `asvs__delete` — Deletes a store version
+- `asvs__get` — Fetches a store version's details
+- `asvs__update` — Updates a version's number, copyright, release type and earliest release date
 - `apps__search_keywords__list` — Lists the app's search keywords
 - `listing__diff_metadata` — Compares the store text of the live version and the one being prepared
 - `metadata_ai__apply_localizations` — Applies the store text from a prepared file to the chosen languages as is
@@ -376,22 +376,22 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Create achievements, their text and images. · **Key role:** App Manager
 
-- `apps__game_center_detail__get` — Shows the app's Game Center record
-- `game_center_achievement_localizations_v2__create` — Adds an achievement version's name and before/after descriptions in one language
-- `game_center_achievement_localizations_v2__delete` — Deletes an achievement's text in one language
-- `game_center_achievement_localizations_v2__get` — Shows an achievement's text in one language
-- `game_center_achievement_localizations_v2__update` — Changes an achievement's text in one language
-- `game_center_achievement_versions_v2__create` — Starts a new version of an achievement
-- `game_center_achievement_versions_v2__get` — Shows the details of an achievement version
-- `game_center_achievement_versions_v2__localizations__list` — Lists the text in every language of an achievement version
-- `game_center_achievements_v2__create` — Adds a new achievement to the game
-- `game_center_achievements_v2__delete` — Deletes an achievement
-- `game_center_achievements_v2__get` — Shows an achievement's details
-- `game_center_achievements_v2__update` — Changes an achievement's settings
-- `game_center_achievements_v2__versions__list` — Lists every version of an achievement
-- `game_center_details__game_center_achievements_v2__list` — Lists every achievement of the app
-- `game_center_details__game_center_achievements_v2__replace` — Sets the app's list of achievements and their order from scratch
-- `game_center_player_achievement_submissions__create` — Sends achievement progress on behalf of a player
+- `apps__gc_detail__get` — Shows the app's Game Center record
+- `gc_achievement_locs_v2__create` — Adds an achievement version's name and before/after descriptions in one language
+- `gc_achievement_locs_v2__delete` — Deletes an achievement's text in one language
+- `gc_achievement_locs_v2__get` — Shows an achievement's text in one language
+- `gc_achievement_locs_v2__update` — Changes an achievement's text in one language
+- `gc_achievement_vers_v2__create` — Starts a new version of an achievement
+- `gc_achievement_vers_v2__get` — Shows the details of an achievement version
+- `gc_achievement_vers_v2__locs__list` — Lists the text in every language of an achievement version
+- `gc_achievements_v2__create` — Adds a new achievement to the game
+- `gc_achievements_v2__delete` — Deletes an achievement
+- `gc_achievements_v2__get` — Shows an achievement's details
+- `gc_achievements_v2__update` — Changes an achievement's settings
+- `gc_achievements_v2__vers__list` — Lists every version of an achievement
+- `gc_details__gc_achievements_v2__list` — Lists every achievement of the app
+- `gc_details__gc_achievements_v2__replace` — Sets the app's list of achievements and their order from scratch
+- `gc_player_achievement_submissions__create` — Sends achievement progress on behalf of a player
 - `release__submit_items` — Sends an achievement version to review
 
 #### `game-center:activities` · 25 tools
@@ -400,27 +400,27 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Activities players can jump into, and what they link to. · **Key role:** App Manager
 
-- `apps__game_center_detail__get` — Shows the app's Game Center record
-- `game_center_activities__achievements_v2__add` — Links achievements to a game activity
-- `game_center_activities__achievements_v2__remove` — Unlinks achievements from a game activity
-- `game_center_activities__create` — Adds a new activity to the game
-- `game_center_activities__delete` — Deletes a game activity
-- `game_center_activities__get` — Shows a game activity's details
-- `game_center_activities__leaderboards_v2__add` — Links leaderboards to a game activity
-- `game_center_activities__leaderboards_v2__remove` — Unlinks leaderboards from a game activity
-- `game_center_activities__update` — Changes a game activity's settings
-- `game_center_activities__versions__list` — Lists every version of a game activity
-- `game_center_activity_localizations__create` — Adds an activity's text in one language
-- `game_center_activity_localizations__delete` — Deletes an activity's text in one language
-- `game_center_activity_localizations__get` — Shows an activity's text in one language
-- `game_center_activity_localizations__update` — Changes an activity's text in one language
-- `game_center_activity_versions__create` — Starts a new version of an activity
-- `game_center_activity_versions__get` — Shows the details of an activity version
-- `game_center_activity_versions__localizations__list` — Lists the text in every language of an activity version
-- `game_center_activity_versions__update` — Changes an activity version's fallback URL
-- `game_center_details__game_center_achievements_v2__list` — Lists every achievement of the app
-- `game_center_details__game_center_activities__list` — Lists every game activity of the app
-- `game_center_details__game_center_leaderboards_v2__list` — Lists every leaderboard of the app
+- `apps__gc_detail__get` — Shows the app's Game Center record
+- `gc_activities__achievements_v2__add` — Links achievements to a game activity
+- `gc_activities__achievements_v2__remove` — Unlinks achievements from a game activity
+- `gc_activities__create` — Adds a new activity to the game
+- `gc_activities__delete` — Deletes a game activity
+- `gc_activities__get` — Shows a game activity's details
+- `gc_activities__lbs_v2__add` — Links leaderboards to a game activity
+- `gc_activities__lbs_v2__remove` — Unlinks leaderboards from a game activity
+- `gc_activities__update` — Changes a game activity's settings
+- `gc_activities__vers__list` — Lists every version of a game activity
+- `gc_activity_locs__create` — Adds an activity's text in one language
+- `gc_activity_locs__delete` — Deletes an activity's text in one language
+- `gc_activity_locs__get` — Shows an activity's text in one language
+- `gc_activity_locs__update` — Changes an activity's text in one language
+- `gc_activity_vers__create` — Starts a new version of an activity
+- `gc_activity_vers__get` — Shows the details of an activity version
+- `gc_activity_vers__locs__list` — Lists the text in every language of an activity version
+- `gc_activity_vers__update` — Changes an activity version's fallback URL
+- `gc_details__gc_achievements_v2__list` — Lists every achievement of the app
+- `gc_details__gc_activities__list` — Lists every game activity of the app
+- `gc_details__gc_lbs_v2__list` — Lists every leaderboard of the app
 - `release__submit_items` — Sends a Game Center activity version to review
 
 #### `game-center:challenges` · 21 tools
@@ -429,23 +429,23 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Challenges players send each other. · **Key role:** App Manager
 
-- `apps__game_center_detail__get` — Shows the app's Game Center record
-- `game_center_challenge_localizations__create` — Adds a challenge's text in one language
-- `game_center_challenge_localizations__delete` — Deletes a challenge's text in one language
-- `game_center_challenge_localizations__get` — Shows a challenge's text in one language
-- `game_center_challenge_localizations__update` — Changes a challenge's text in one language
-- `game_center_challenge_versions__create` — Starts a new version of a challenge
-- `game_center_challenge_versions__get` — Shows the details of a challenge version
-- `game_center_challenge_versions__localizations__list` — Lists the text in every language of a challenge version
-- `game_center_challenges__create` — Adds a new challenge to the game
-- `game_center_challenges__delete` — Deletes a challenge
-- `game_center_challenges__get` — Shows a challenge's details
-- `game_center_challenges__leaderboard_v2__set` — Ties a challenge to a leaderboard
-- `game_center_challenges__update` — Changes a challenge's settings
-- `game_center_challenges__versions__list` — Lists every version of a challenge
-- `game_center_details__challenges_minimum_platform_versions_0qiwrq` — Sets the lowest app versions that challenges open on
-- `game_center_details__game_center_challenges__list` — Lists every challenge of the app
-- `game_center_details__game_center_leaderboards_v2__list` — Lists every leaderboard of the app
+- `apps__gc_detail__get` — Shows the app's Game Center record
+- `gc_challenge_locs__create` — Adds a challenge's text in one language
+- `gc_challenge_locs__delete` — Deletes a challenge's text in one language
+- `gc_challenge_locs__get` — Shows a challenge's text in one language
+- `gc_challenge_locs__update` — Changes a challenge's text in one language
+- `gc_challenge_vers__create` — Starts a new version of a challenge
+- `gc_challenge_vers__get` — Shows the details of a challenge version
+- `gc_challenge_vers__locs__list` — Lists the text in every language of a challenge version
+- `gc_challenges__create` — Adds a new challenge to the game
+- `gc_challenges__delete` — Deletes a challenge
+- `gc_challenges__get` — Shows a challenge's details
+- `gc_challenges__lb_v2__set` — Ties a challenge to a leaderboard
+- `gc_challenges__update` — Changes a challenge's settings
+- `gc_challenges__vers__list` — Lists every version of a challenge
+- `gc_details__min_platforms__replace` — Sets the lowest app versions that challenges open on
+- `gc_details__gc_challenges__list` — Lists every challenge of the app
+- `gc_details__gc_lbs_v2__list` — Lists every leaderboard of the app
 - `release__submit_items` — Sends a challenge version to review
 
 #### `game-center:groups` · 18 tools
@@ -454,21 +454,21 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Share achievements and leaderboards across several of your games. · **Key role:** App Manager
 
-- `game_center_details__game_center_group__get` — Shows the shared game group the app belongs to
-- `game_center_groups__create` — Creates a game group several apps will share
-- `game_center_groups__delete` — Deletes a game group
-- `game_center_groups__game_center_achievements_v2__list` — Lists the achievements in a game group
-- `game_center_groups__game_center_achievements_v2__replace` — Sets a game group's list of achievements from scratch
-- `game_center_groups__game_center_activities__list` — Lists the activities in a game group
-- `game_center_groups__game_center_challenges__list` — Lists the challenges in a game group
-- `game_center_groups__game_center_details__list` — Lists the apps that belong to a game group
-- `game_center_groups__game_center_leaderboard_sets_v2__list` — Lists the leaderboard sets in a game group
-- `game_center_groups__game_center_leaderboard_sets_v2__replace` — Sets a game group's leaderboard sets from scratch
-- `game_center_groups__game_center_leaderboards_v2__list` — Lists the leaderboards in a game group
-- `game_center_groups__game_center_leaderboards_v2__replace` — Sets a game group's leaderboards from scratch
-- `game_center_groups__get` — Shows a game group's details
-- `game_center_groups__list` — Lists every game group on the account
-- `game_center_groups__update` — Changes a game group's name
+- `gc_details__gc_group__get` — Shows the shared game group the app belongs to
+- `gc_groups__create` — Creates a game group several apps will share
+- `gc_groups__delete` — Deletes a game group
+- `gc_groups__gc_achievements_v2__list` — Lists the achievements in a game group
+- `gc_groups__gc_achievements_v2__replace` — Sets a game group's list of achievements from scratch
+- `gc_groups__gc_activities__list` — Lists the activities in a game group
+- `gc_groups__gc_challenges__list` — Lists the challenges in a game group
+- `gc_groups__gc_details__list` — Lists the apps that belong to a game group
+- `gc_groups__gc_lb_sets_v2__list` — Lists the leaderboard sets in a game group
+- `gc_groups__gc_lb_sets_v2__replace` — Sets a game group's leaderboard sets from scratch
+- `gc_groups__gc_lbs_v2__list` — Lists the leaderboards in a game group
+- `gc_groups__gc_lbs_v2__replace` — Sets a game group's leaderboards from scratch
+- `gc_groups__get` — Shows a game group's details
+- `gc_groups__list` — Lists every game group on the account
+- `gc_groups__update` — Changes a game group's name
 
 #### `game-center:leaderboards` · 44 tools
 
@@ -476,46 +476,46 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Leaderboards and sets of them, and moderating scores. · **Key role:** App Manager
 
-- `apps__game_center_detail__get` — Shows the app's Game Center record
-- `game_center_details__game_center_leaderboard_sets_v2__list` — Lists every leaderboard set of the app
-- `game_center_details__game_center_leaderboard_sets_v2__replace` — Sets the app's leaderboard sets and their order from scratch
-- `game_center_details__game_center_leaderboards_v2__list` — Lists every leaderboard of the app
-- `game_center_details__game_center_leaderboards_v2__replace` — Sets the app's leaderboards and their order from scratch
-- `game_center_leaderboard_entry_submissions__create` — Sends a score to a leaderboard on behalf of a player
-- `game_center_leaderboard_localizations_v2__create` — Adds a leaderboard's text in one language
-- `game_center_leaderboard_localizations_v2__delete` — Deletes a leaderboard's text in one language
-- `game_center_leaderboard_localizations_v2__get` — Shows a leaderboard's text in one language
-- `game_center_leaderboard_localizations_v2__update` — Changes a leaderboard's text in one language
-- `game_center_leaderboard_set_localizations_v2__create` — Adds a leaderboard set's name in one language
-- `game_center_leaderboard_set_localizations_v2__delete` — Deletes a leaderboard set's name in one language
-- `game_center_leaderboard_set_localizations_v2__get` — Shows a leaderboard set's name in one language
-- `game_center_leaderboard_set_localizations_v2__update` — Changes a leaderboard set's name in one language
-- `game_center_leaderboard_set_member_localizations__create` — Adds the set-specific name of a leaderboard inside a set
-- `game_center_leaderboard_set_member_localizations__delete` — Deletes the set-specific name of a leaderboard inside a set
-- `game_center_leaderboard_set_member_localizations__list` — Lists the set-specific names of the leaderboards in a set
-- `game_center_leaderboard_set_member_localizations__update` — Changes the set-specific name of a leaderboard inside a set
-- `game_center_leaderboard_set_versions_v2__create` — Starts a new version of a leaderboard set
-- `game_center_leaderboard_set_versions_v2__get` — Shows the details of a leaderboard set version
-- `game_center_leaderboard_set_versions_v2__localizations__list` — Lists the text in every language of a leaderboard set version
-- `game_center_leaderboard_sets_v2__create` — Creates a new set that groups leaderboards together
-- `game_center_leaderboard_sets_v2__delete` — Deletes a leaderboard set
-- `game_center_leaderboard_sets_v2__game_center_leaderboards__add` — Adds leaderboards to a set
-- `game_center_leaderboard_sets_v2__game_center_leaderboards__list` — Lists the leaderboards in a set
-- `game_center_leaderboard_sets_v2__game_center_leaderboards_1p2z7u` — Removes leaderboards from a set
-- `game_center_leaderboard_sets_v2__game_center_leaderboards_0qhppm` — Sets the leaderboards in a set and their order from scratch
-- `game_center_leaderboard_sets_v2__get` — Shows a leaderboard set's details
-- `game_center_leaderboard_sets_v2__update` — Changes a leaderboard set's name
-- `game_center_leaderboard_sets_v2__versions__list` — Lists every version of a leaderboard set
-- `game_center_leaderboard_versions_v2__create` — Starts a new version of a leaderboard
-- `game_center_leaderboard_versions_v2__get` — Shows the details of a leaderboard version
-- `game_center_leaderboard_versions_v2__localizations__list` — Lists the text in every language of a leaderboard version
-- `game_center_leaderboards_v2__create` — Adds a new leaderboard to the game
-- `game_center_leaderboards_v2__delete` — Deletes a leaderboard
-- `game_center_leaderboards_v2__game_center_score_moderations__list` — Lists a leaderboard's scores for moderation
-- `game_center_leaderboards_v2__get` — Shows a leaderboard's details
-- `game_center_leaderboards_v2__update` — Changes a leaderboard's settings
-- `game_center_leaderboards_v2__versions__list` — Lists every version of a leaderboard
-- `game_center_score_moderations__update` — Hides a suspicious score or shows it again
+- `apps__gc_detail__get` — Shows the app's Game Center record
+- `gc_details__gc_lb_sets_v2__list` — Lists every leaderboard set of the app
+- `gc_details__gc_lb_sets_v2__replace` — Sets the app's leaderboard sets and their order from scratch
+- `gc_details__gc_lbs_v2__list` — Lists every leaderboard of the app
+- `gc_details__gc_lbs_v2__replace` — Sets the app's leaderboards and their order from scratch
+- `gc_lb_entry_submissions__create` — Sends a score to a leaderboard on behalf of a player
+- `gc_lb_locs_v2__create` — Adds a leaderboard's text in one language
+- `gc_lb_locs_v2__delete` — Deletes a leaderboard's text in one language
+- `gc_lb_locs_v2__get` — Shows a leaderboard's text in one language
+- `gc_lb_locs_v2__update` — Changes a leaderboard's text in one language
+- `gc_lb_set_locs_v2__create` — Adds a leaderboard set's name in one language
+- `gc_lb_set_locs_v2__delete` — Deletes a leaderboard set's name in one language
+- `gc_lb_set_locs_v2__get` — Shows a leaderboard set's name in one language
+- `gc_lb_set_locs_v2__update` — Changes a leaderboard set's name in one language
+- `gc_lb_set_member_locs__create` — Adds the set-specific name of a leaderboard inside a set
+- `gc_lb_set_member_locs__delete` — Deletes the set-specific name of a leaderboard inside a set
+- `gc_lb_set_member_locs__list` — Lists the set-specific names of the leaderboards in a set
+- `gc_lb_set_member_locs__update` — Changes the set-specific name of a leaderboard inside a set
+- `gc_lb_set_vers_v2__create` — Starts a new version of a leaderboard set
+- `gc_lb_set_vers_v2__get` — Shows the details of a leaderboard set version
+- `gc_lb_set_vers_v2__locs__list` — Lists the text in every language of a leaderboard set version
+- `gc_lb_sets_v2__create` — Creates a new set that groups leaderboards together
+- `gc_lb_sets_v2__delete` — Deletes a leaderboard set
+- `gc_lb_sets_v2__gc_lbs__add` — Adds leaderboards to a set
+- `gc_lb_sets_v2__gc_lbs__list` — Lists the leaderboards in a set
+- `gc_lb_sets_v2__gc_lbs__remove` — Removes leaderboards from a set
+- `gc_lb_sets_v2__gc_lbs__replace` — Sets the leaderboards in a set and their order from scratch
+- `gc_lb_sets_v2__get` — Shows a leaderboard set's details
+- `gc_lb_sets_v2__update` — Changes a leaderboard set's name
+- `gc_lb_sets_v2__vers__list` — Lists every version of a leaderboard set
+- `gc_lb_vers_v2__create` — Starts a new version of a leaderboard
+- `gc_lb_vers_v2__get` — Shows the details of a leaderboard version
+- `gc_lb_vers_v2__locs__list` — Lists the text in every language of a leaderboard version
+- `gc_lbs_v2__create` — Adds a new leaderboard to the game
+- `gc_lbs_v2__delete` — Deletes a leaderboard
+- `gc_lbs_v2__gc_score_moderations__list` — Lists a leaderboard's scores for moderation
+- `gc_lbs_v2__get` — Shows a leaderboard's details
+- `gc_lbs_v2__update` — Changes a leaderboard's settings
+- `gc_lbs_v2__vers__list` — Lists every version of a leaderboard
+- `gc_score_moderations__update` — Hides a suspicious score or shows it again
 - `release__submit_items` — Sends a leaderboard or leaderboard set version to review
 
 #### `game-center:matchmaking` · 34 tools
@@ -524,37 +524,37 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Matchmaking queues and the rules that pair players. · **Key role:** App Manager
 
-- `apps__game_center_detail__get` — Shows the app's Game Center record
-- `game_center_details__classic_matchmaking_requests__metrics` — Shows outcome and wait-time statistics for classic matchmaking requests
-- `game_center_details__rule_based_matchmaking_requests__metrics` — Shows outcome and wait-time statistics for rule-based matchmaking requests
-- `game_center_matchmaking_queues__create` — Creates a new queue for matching players
-- `game_center_matchmaking_queues__delete` — Deletes a matchmaking queue
-- `game_center_matchmaking_queues__experiment_matchmaking_qu_01763h` — Shows statistics on how many requests wait in the queue under an experiment rule
-- `game_center_matchmaking_queues__experiment_matchmaking_re_10te51` — Shows statistics on the match requests that reach an experiment rule
-- `game_center_matchmaking_queues__get` — Shows a matchmaking queue's details
-- `game_center_matchmaking_queues__list` — Lists every matchmaking queue
-- `game_center_matchmaking_queues__matchmaking_queue_sizes__metrics` — Shows statistics on how many requests wait in the queue
-- `game_center_matchmaking_queues__matchmaking_requests__metrics` — Shows statistics on the match requests that reach the queue
-- `game_center_matchmaking_queues__matchmaking_sessions__metrics` — Shows session count and player statistics for matchmaking sessions
-- `game_center_matchmaking_queues__update` — Changes a matchmaking queue's settings
-- `game_center_matchmaking_rule_set_tests__create` — Tries matchmaking rules against sample player requests
-- `game_center_matchmaking_rule_sets__create` — Creates a new matchmaking rule set
-- `game_center_matchmaking_rule_sets__delete` — Deletes a matchmaking rule set
-- `game_center_matchmaking_rule_sets__get` — Shows a matchmaking rule set's details
-- `game_center_matchmaking_rule_sets__list` — Lists every matchmaking rule set
-- `game_center_matchmaking_rule_sets__matchmaking_queues__list` — Lists the matchmaking queues that use a rule set
-- `game_center_matchmaking_rule_sets__rules__list` — Lists the rules in a rule set
-- `game_center_matchmaking_rule_sets__teams__list` — Lists the teams in a rule set
-- `game_center_matchmaking_rule_sets__update` — Changes a matchmaking rule set
-- `game_center_matchmaking_rules__create` — Adds a new matchmaking rule to a rule set
-- `game_center_matchmaking_rules__delete` — Deletes a matchmaking rule
-- `game_center_matchmaking_rules__matchmaking_boolean_rule_r_1yg7b0` — Shows result statistics for a yes/no rule
-- `game_center_matchmaking_rules__matchmaking_number_rule_re_1u0ixh` — Shows result statistics for a rule that produces a number
-- `game_center_matchmaking_rules__matchmaking_rule_errors__metrics` — Shows error count statistics for a rule
-- `game_center_matchmaking_rules__update` — Changes a matchmaking rule
-- `game_center_matchmaking_teams__create` — Adds a new team to a rule set
-- `game_center_matchmaking_teams__delete` — Deletes a matchmaking team
-- `game_center_matchmaking_teams__update` — Changes a matchmaking team's settings
+- `apps__gc_detail__get` — Shows the app's Game Center record
+- `gc_details__classic_mm_requests__metrics` — Shows outcome and wait-time statistics for classic matchmaking requests
+- `gc_details__rule_based_mm_requests__metrics` — Shows outcome and wait-time statistics for rule-based matchmaking requests
+- `gc_mm_queues__create` — Creates a new queue for matching players
+- `gc_mm_queues__delete` — Deletes a matchmaking queue
+- `gc_mm_queues__exp_mm_queue_sizes__metrics` — Shows statistics on how many requests wait in the queue under an experiment rule
+- `gc_mm_queues__exp_mm_requests__metrics` — Shows statistics on the match requests that reach an experiment rule
+- `gc_mm_queues__get` — Shows a matchmaking queue's details
+- `gc_mm_queues__list` — Lists every matchmaking queue
+- `gc_mm_queues__mm_queue_sizes__metrics` — Shows statistics on how many requests wait in the queue
+- `gc_mm_queues__mm_requests__metrics` — Shows statistics on the match requests that reach the queue
+- `gc_mm_queues__mm_sessions__metrics` — Shows session count and player statistics for matchmaking sessions
+- `gc_mm_queues__update` — Changes a matchmaking queue's settings
+- `gc_mm_rule_set_tests__create` — Tries matchmaking rules against sample player requests
+- `gc_mm_rule_sets__create` — Creates a new matchmaking rule set
+- `gc_mm_rule_sets__delete` — Deletes a matchmaking rule set
+- `gc_mm_rule_sets__get` — Shows a matchmaking rule set's details
+- `gc_mm_rule_sets__list` — Lists every matchmaking rule set
+- `gc_mm_rule_sets__mm_queues__list` — Lists the matchmaking queues that use a rule set
+- `gc_mm_rule_sets__rules__list` — Lists the rules in a rule set
+- `gc_mm_rule_sets__teams__list` — Lists the teams in a rule set
+- `gc_mm_rule_sets__update` — Changes a matchmaking rule set
+- `gc_mm_rules__create` — Adds a new matchmaking rule to a rule set
+- `gc_mm_rules__delete` — Deletes a matchmaking rule
+- `gc_mm_rules__mm_bool_results__metrics` — Shows result statistics for a yes/no rule
+- `gc_mm_rules__mm_num_results__metrics` — Shows result statistics for a rule that produces a number
+- `gc_mm_rules__mm_rule_errors__metrics` — Shows error count statistics for a rule
+- `gc_mm_rules__update` — Changes a matchmaking rule
+- `gc_mm_teams__create` — Adds a new team to a rule set
+- `gc_mm_teams__delete` — Deletes a matchmaking team
+- `gc_mm_teams__update` — Changes a matchmaking team's settings
 
 #### `game-center:setup` · 18 tools
 
@@ -562,21 +562,21 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Turn Game Center on for an app and its versions. · **Key role:** App Manager
 
-- `app_store_versions__game_center_app_version__get` — Shows the game settings tied to an app version
-- `apps__game_center_detail__get` — Shows the app's Game Center record
-- `game_center_app_versions__app_store_version__get` — Shows which app version a game settings version is tied to
-- `game_center_app_versions__compatibility_versions__add` — Adds older app versions players can play together with
-- `game_center_app_versions__compatibility_versions__list` — Lists the app versions players can play together with
-- `game_center_app_versions__compatibility_versions__remove` — Removes one of the versions players can play together with
-- `game_center_app_versions__create` — Creates a game settings version for an app version
-- `game_center_app_versions__get` — Shows a game settings version's details
-- `game_center_app_versions__update` — Turns a game settings version on or off
-- `game_center_detail_players__update` — Blocks a player or unblocks them
-- `game_center_details__blocked_players__list` — Lists blocked players
-- `game_center_details__create` — Turns Game Center on for the app
-- `game_center_details__game_center_app_versions__list` — Lists the app's game settings versions
-- `game_center_details__get` — Shows the details of the app's game settings
-- `game_center_details__update` — Turns challenges on or off, and picks the default leaderboard and game group
+- `asvs__gc_app_ver__get` — Shows the game settings tied to an app version
+- `apps__gc_detail__get` — Shows the app's Game Center record
+- `gc_app_vers__asv__get` — Shows which app version a game settings version is tied to
+- `gc_app_vers__compatibility_vers__add` — Adds older app versions players can play together with
+- `gc_app_vers__compatibility_vers__list` — Lists the app versions players can play together with
+- `gc_app_vers__compatibility_vers__remove` — Removes one of the versions players can play together with
+- `gc_app_vers__create` — Creates a game settings version for an app version
+- `gc_app_vers__get` — Shows a game settings version's details
+- `gc_app_vers__update` — Turns a game settings version on or off
+- `gc_detail_players__update` — Blocks a player or unblocks them
+- `gc_details__blocked_players__list` — Lists blocked players
+- `gc_details__create` — Turns Game Center on for the app
+- `gc_details__gc_app_vers__list` — Lists the app's game settings versions
+- `gc_details__get` — Shows the details of the app's game settings
+- `gc_details__update` — Turns challenges on or off, and picks the default leaderboard and game group
 
 ### `general` · 49 tools
 
@@ -616,13 +616,13 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** The countries your app is sold in, and pre-orders. · **Key role:** App Manager
 
-- `app_availabilities_v2__create` — Creates the availability plan that sets which countries the app is offered in
-- `app_availabilities_v2__get` — Fetches the details of the app's country availability plan
-- `app_availabilities_v2__territory_availabilities__list` — Lists the app's sales and distribution status per country
-- `apps__app_availability_v2__get` — Fetches the app's current country availability setup
-- `end_app_availability_pre_orders__create` — Ends a pre-order and puts the app on sale in those countries right away
-- `territories__list` — Lists every country and region the App Store supports
-- `territory_availabilities__update` — Updates the app's sales and pre-order settings in one country
+- `app_avails_v2__create` — Creates the availability plan that sets which countries the app is offered in
+- `app_avails_v2__get` — Fetches the details of the app's country availability plan
+- `app_avails_v2__terr_avails__list` — Lists the app's sales and distribution status per country
+- `apps__avail_v2__get` — Fetches the app's current country availability setup
+- `end_app_avail_pre_orders__create` — Ends a pre-order and puts the app on sale in those countries right away
+- `terrs__list` — Lists every country and region the App Store supports
+- `terr_avails__update` — Updates the app's sales and pre-order settings in one country
 
 #### `general:app-categories` · 15 tools
 
@@ -641,7 +641,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `app_infos__secondary_subcategory_one__get` — Fetches the first subcategory of the app's secondary category
 - `app_infos__secondary_subcategory_two__get` — Fetches the second subcategory of the app's secondary category
 - `app_infos__update` — Updates the app's primary and secondary category choices
-- `apps__app_infos__list` — Lists the app's live and in-preparation app info records
+- `apps__infos__list` — Lists the app's live and in-preparation app info records
 
 #### `general:app-information` · 11 tools
 
@@ -649,13 +649,13 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** App name, subtitle and privacy policy link, per language. · **Key role:** App Manager
 
-- `app_info_localizations__create` — Adds the app name, subtitle and privacy text for one language
-- `app_info_localizations__delete` — Deletes the app's name, subtitle and privacy text in one language
-- `app_info_localizations__get` — Fetches the app's name, subtitle and privacy text in one language
-- `app_info_localizations__update` — Updates the app's name, subtitle and privacy text in one language
-- `app_infos__app_info_localizations__list` — Lists the app name and subtitle records in every language
+- `app_info_locs__create` — Adds the app name, subtitle and privacy text for one language
+- `app_info_locs__delete` — Deletes the app's name, subtitle and privacy text in one language
+- `app_info_locs__get` — Fetches the app's name, subtitle and privacy text in one language
+- `app_info_locs__update` — Updates the app's name, subtitle and privacy text in one language
+- `app_infos__locs__list` — Lists the app name and subtitle records in every language
 - `app_infos__get` — Fetches the app info record (state, category and age rating links)
-- `apps__app_infos__list` — Lists the app's live and in-preparation app info records
+- `apps__infos__list` — Lists the app's live and in-preparation app info records
 - `apps__update` — Updates the app's primary language, content rights declaration, subscription notification URLs and accessibility link
 
 #### `general:app-tags` · 6 tools
@@ -664,9 +664,9 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** The tags the App Store shows for your app. · **Key role:** App Manager
 
-- `app_tags__territories__list` — Lists the countries an app tag applies in
+- `app_tags__terrs__list` — Lists the countries an app tag applies in
 - `app_tags__update` — Updates whether an app tag shows on the store
-- `apps__app_tags__list` — Lists the tags assigned to the app
+- `apps__tags__list` — Lists the tags assigned to the app
 
 #### `general:legal` · 13 tools
 
@@ -676,13 +676,13 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 - `age_rating_declarations__update` — Updates the app's age rating and content questionnaire answers
 - `app_infos__age_rating_declaration__get` — Fetches the app's age rating questionnaire answers
-- `app_infos__territory_age_ratings__list` — Lists the app's official age ratings by country
-- `apps__app_infos__list` — Lists the app's live and in-preparation app info records
+- `app_infos__terr_age_ratings__list` — Lists the app's official age ratings by country
+- `apps__infos__list` — Lists the app's live and in-preparation app info records
 - `apps__end_user_license_agreement__get` — Fetches the custom end user license agreement assigned to the app
 - `end_user_license_agreements__create` — Creates a custom end user license agreement for the app
 - `end_user_license_agreements__delete` — Deletes the app's custom end user license agreement
 - `end_user_license_agreements__get` — Fetches the text and details of the custom end user license agreement
-- `end_user_license_agreements__territories__list` — Lists the countries the custom license agreement applies in
+- `end_user_license_agreements__terrs__list` — Lists the countries the custom license agreement applies in
 - `end_user_license_agreements__update` — Updates the custom license agreement's text or the countries it applies in
 
 ### `marketing` · 61 tools
@@ -699,16 +699,16 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** In-app events and their text in every language. · **Key role:** Marketing
 
-- `app_event_localizations__create` — Adds an event's name and description in the chosen language
-- `app_event_localizations__delete` — Deletes an event's text in the chosen language
-- `app_event_localizations__get` — Shows an event's text in the chosen language
-- `app_event_localizations__update` — Changes an event's name and descriptions in the chosen language
+- `app_event_locs__create` — Adds an event's name and description in the chosen language
+- `app_event_locs__delete` — Deletes an event's text in the chosen language
+- `app_event_locs__get` — Shows an event's text in the chosen language
+- `app_event_locs__update` — Changes an event's name and descriptions in the chosen language
 - `app_events__create` — Creates an in-app event to show on the App Store
 - `app_events__delete` — Deletes an in-app event
 - `app_events__get` — Shows an in-app event's details
-- `app_events__localizations__list` — Lists an event's text in every language
+- `app_events__locs__list` — Lists an event's text in every language
 - `app_events__update` — Changes an event's dates, countries and promotional details
-- `apps__app_events__list` — Lists the app's events
+- `apps__events__list` — Lists the app's events
 - `release__submit_items` — Sends an in-app event to review
 
 #### `marketing:custom-pp` · 21 tools
@@ -717,23 +717,23 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Extra versions of your product page for ads and links. · **Key role:** Marketing
 
-- `app_custom_product_page_localizations__create` — Adds promotional text in the chosen language to a custom product page
-- `app_custom_product_page_localizations__delete` — Deletes a custom product page's record in the chosen language
-- `app_custom_product_page_localizations__get` — Shows a custom product page's details in the chosen language
-- `app_custom_product_page_localizations__search_keywords__add` — Ties search keywords to the chosen language of a custom product page
-- `app_custom_product_page_localizations__search_keywords__list` — Lists the search keywords tied to the chosen language of a custom product page
-- `app_custom_product_page_localizations__search_keywords__remove` — Unties search keywords from the chosen language of a custom product page
-- `app_custom_product_page_localizations__update` — Changes a custom product page's promotional text in the chosen language
-- `app_custom_product_page_versions__app_custom_product_page_065izt` — Lists a custom product page version's records in every language
-- `app_custom_product_page_versions__create` — Creates a new version of a custom product page
-- `app_custom_product_page_versions__get` — Shows a custom product page version's details
-- `app_custom_product_page_versions__update` — Changes the app link a custom product page opens
-- `app_custom_product_pages__app_custom_product_page_versions__list` — Lists a custom product page's versions
-- `app_custom_product_pages__create` — Creates a custom product page for the app
-- `app_custom_product_pages__delete` — Deletes a custom product page
-- `app_custom_product_pages__get` — Shows a custom product page's details
-- `app_custom_product_pages__update` — Changes a custom product page's name and visibility
-- `apps__app_custom_product_pages__list` — Lists the app's custom product pages
+- `app_cpp_locs__create` — Adds promotional text in the chosen language to a custom product page
+- `app_cpp_locs__delete` — Deletes a custom product page's record in the chosen language
+- `app_cpp_locs__get` — Shows a custom product page's details in the chosen language
+- `app_cpp_locs__search_keywords__add` — Ties search keywords to the chosen language of a custom product page
+- `app_cpp_locs__search_keywords__list` — Lists the search keywords tied to the chosen language of a custom product page
+- `app_cpp_locs__search_keywords__remove` — Unties search keywords from the chosen language of a custom product page
+- `app_cpp_locs__update` — Changes a custom product page's promotional text in the chosen language
+- `app_cpp_vers__app_cpp_locs__list` — Lists a custom product page version's records in every language
+- `app_cpp_vers__create` — Creates a new version of a custom product page
+- `app_cpp_vers__get` — Shows a custom product page version's details
+- `app_cpp_vers__update` — Changes the app link a custom product page opens
+- `app_cpps__vers__list` — Lists a custom product page's versions
+- `app_cpps__create` — Creates a custom product page for the app
+- `app_cpps__delete` — Deletes a custom product page
+- `app_cpps__get` — Shows a custom product page's details
+- `app_cpps__update` — Changes a custom product page's name and visibility
+- `apps__cpps__list` — Lists the app's custom product pages
 - `release__submit_items` — Sends a custom product page version to review
 
 #### `marketing:customer-reviews` · 14 tools
@@ -742,7 +742,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Read reviews, draft and post replies. · **Key role:** Customer Support
 
-- `app_store_versions__customer_reviews__list` — Lists the customer reviews written for one version of the app
+- `asvs__customer_reviews__list` — Lists the customer reviews written for one version of the app
 - `apps__customer_review_summarizations__list` — Lists the summaries of customer reviews Apple prepares
 - `apps__customer_reviews__list` — Lists the customer reviews written for the app
 - `customer_review_responses__create` — Posts a reply to a customer review
@@ -772,22 +772,22 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** A/B test your product page’s icon, screenshots and previews. · **Key role:** Marketing
 
-- `app_store_version_experiment_treatment_localizations__create` — Adds a language to a treatment in a product page test
-- `app_store_version_experiment_treatment_localizations__delete` — Deletes a treatment's language record in a product page test
-- `app_store_version_experiment_treatment_localizations__get` — Shows a treatment's language record in a product page test
-- `app_store_version_experiment_treatments__app_store_versio_0qaej7` — Lists a treatment's language records in a product page test
-- `app_store_version_experiment_treatments__create` — Creates a new treatment for a product page test
-- `app_store_version_experiment_treatments__delete` — Deletes a treatment in a product page test
-- `app_store_version_experiment_treatments__get` — Shows the details of a treatment in a product page test
-- `app_store_version_experiment_treatments__update` — Changes the name and icon of a treatment in a product page test
-- `app_store_version_experiments_v2__app_store_version_exper_0b7r4g` — Lists a product page test's treatments
-- `app_store_version_experiments_v2__create` — Creates a test that compares different versions of the product page
-- `app_store_version_experiments_v2__delete` — Deletes a product page test
-- `app_store_version_experiments_v2__get` — Shows a product page test's details
-- `app_store_version_experiments_v2__update` — Changes a product page test's settings and whether it runs
-- `app_store_version_promotions__create` — Makes the treatment chosen in a product page test the version's main page
-- `app_store_versions__app_store_version_experiments_v2__list` — Lists the product page tests tied to an app version
-- `apps__app_store_version_experiments_v2__list` — Lists the app's product page tests
+- `asv_exp_treatment_locs__create` — Adds a language to a treatment in a product page test
+- `asv_exp_treatment_locs__delete` — Deletes a treatment's language record in a product page test
+- `asv_exp_treatment_locs__get` — Shows a treatment's language record in a product page test
+- `asv_exp_treatments__locs__list` — Lists a treatment's language records in a product page test
+- `asv_exp_treatments__create` — Creates a new treatment for a product page test
+- `asv_exp_treatments__delete` — Deletes a treatment in a product page test
+- `asv_exp_treatments__get` — Shows the details of a treatment in a product page test
+- `asv_exp_treatments__update` — Changes the name and icon of a treatment in a product page test
+- `asv_exps_v2__asv_exp_treatments__list` — Lists a product page test's treatments
+- `asv_exps_v2__create` — Creates a test that compares different versions of the product page
+- `asv_exps_v2__delete` — Deletes a product page test
+- `asv_exps_v2__get` — Shows a product page test's details
+- `asv_exps_v2__update` — Changes a product page test's settings and whether it runs
+- `asv_promotions__create` — Makes the treatment chosen in a product page test the version's main page
+- `asvs__exps_v2__list` — Lists the product page tests tied to an app version
+- `apps__asv_exps_v2__list` — Lists the app's product page tests
 - `release__submit_items` — Sends a product page test to review
 
 ### `monetization` · 190 tools
@@ -804,15 +804,15 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** What the app itself costs, per country. · **Key role:** App Manager
 
-- `app_price_points_v3__equalizations__list` — Lists what the app's price comes to in other countries
+- `app_price_points_v3__equals__list` — Lists what the app's price comes to in other countries
 - `app_price_points_v3__get` — Shows the details of a price the app can be set to
-- `app_price_schedules__automatic_prices__list` — Lists the app prices Apple sets per country
-- `app_price_schedules__base_territory__get` — Shows the country the app's prices are based on
+- `app_price_schedules__auto_prices__list` — Lists the app prices Apple sets per country
+- `app_price_schedules__base_terr__get` — Shows the country the app's prices are based on
 - `app_price_schedules__create` — Sets the app's prices by country and date
 - `app_price_schedules__get` — Shows the app's price schedule details
 - `app_price_schedules__manual_prices__list` — Lists the app prices set by hand
-- `apps__app_price_points__list` — Lists the prices the app can be set to
-- `apps__app_price_schedule__get` — Shows the app's price schedule
+- `apps__price_points__list` — Lists the prices the app can be set to
+- `apps__price_schedule__get` — Shows the app's price schedule
 - `pricing__equalize_price` — Takes one country's price as the base and has Apple work out the app's, product's or subscription's prices in every other country
 - `pricing__get_app_price` — Shows the app's current and scheduled prices by country
 
@@ -822,21 +822,21 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Offer codes for in-app purchases. · **Key role:** App Manager
 
-- `in_app_purchase_offer_code_custom_codes__create` — Creates a redemption code from text you choose for a product offer
-- `in_app_purchase_offer_code_custom_codes__get` — Shows the details of a product offer's custom code
-- `in_app_purchase_offer_code_custom_codes__update` — Changes the status of a product offer's custom code
-- `in_app_purchase_offer_code_one_time_use_codes__create` — Creates a batch of one-time-use codes for a product offer
-- `in_app_purchase_offer_code_one_time_use_codes__get` — Shows the details of a product offer's batch of one-time-use codes
-- `in_app_purchase_offer_code_one_time_use_codes__update` — Changes whether a product offer's batch of one-time-use codes can be used
-- `in_app_purchase_offer_code_one_time_use_codes__values__get` — Fetches a product offer's one-time-use codes as a file
-- `in_app_purchase_offer_codes__create` — Creates an offer for a product that is redeemed with a code
-- `in_app_purchase_offer_codes__custom_codes__list` — Lists a product offer's custom codes
-- `in_app_purchase_offer_codes__get` — Shows the details of a product's code-redeemed offer
-- `in_app_purchase_offer_codes__one_time_use_codes__list` — Lists a product offer's batches of one-time-use codes
-- `in_app_purchase_offer_codes__prices__list` — Lists a code-redeemed product offer's prices by country
-- `in_app_purchase_offer_codes__update` — Turns a product's code offer on or stops it
-- `in_app_purchases_v2__offer_codes__list` — Lists a product's code-redeemed offers
-- `in_app_purchases_v2__price_points__list` — Lists the prices a product can be set to
+- `iap_offer_code_custom_codes__create` — Creates a redemption code from text you choose for a product offer
+- `iap_offer_code_custom_codes__get` — Shows the details of a product offer's custom code
+- `iap_offer_code_custom_codes__update` — Changes the status of a product offer's custom code
+- `iap_offer_code_otu_codes__create` — Creates a batch of one-time-use codes for a product offer
+- `iap_offer_code_otu_codes__get` — Shows the details of a product offer's batch of one-time-use codes
+- `iap_offer_code_otu_codes__update` — Changes whether a product offer's batch of one-time-use codes can be used
+- `iap_offer_code_otu_codes__values__get` — Fetches a product offer's one-time-use codes as a file
+- `iap_offer_codes__create` — Creates an offer for a product that is redeemed with a code
+- `iap_offer_codes__custom_codes__list` — Lists a product offer's custom codes
+- `iap_offer_codes__get` — Shows the details of a product's code-redeemed offer
+- `iap_offer_codes__otu_codes__list` — Lists a product offer's batches of one-time-use codes
+- `iap_offer_codes__prices__list` — Lists a code-redeemed product offer's prices by country
+- `iap_offer_codes__update` — Turns a product's code offer on or stops it
+- `iaps_v2__offer_codes__list` — Lists a product's code-redeemed offers
+- `iaps_v2__price_points__list` — Lists the prices a product can be set to
 
 #### `monetization:in-app-purchases` · 34 tools
 
@@ -844,33 +844,33 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** In-app purchases, their text, images, prices and review. · **Key role:** App Manager
 
-- `in_app_purchase_app_store_review_screenshots__update` — Marks an uploaded review screenshot as complete
-- `in_app_purchase_availabilities__available_territories__list` — Lists the countries a product is on sale in
-- `in_app_purchase_availabilities__create` — Sets the countries a product goes on sale in
-- `in_app_purchase_availabilities__get` — Shows a product's sale availability settings
-- `in_app_purchase_localizations_v2__create` — Adds a name and description in the chosen language to a product version
-- `in_app_purchase_localizations_v2__delete` — Deletes a product version's text in the chosen language
-- `in_app_purchase_localizations_v2__get` — Shows a product version's text in the chosen language
-- `in_app_purchase_localizations_v2__update` — Changes a product version's name and description in the chosen language
-- `in_app_purchase_price_points__equalizations__list` — Lists what a product's price comes to in other countries
-- `in_app_purchase_price_schedules__automatic_prices__list` — Lists the product prices Apple sets per country
-- `in_app_purchase_price_schedules__base_territory__get` — Shows the country a product's prices are based on
-- `in_app_purchase_price_schedules__create` — Sets a product's prices by country and date
-- `in_app_purchase_price_schedules__get` — Shows a product's price schedule details
-- `in_app_purchase_price_schedules__manual_prices__list` — Lists the product prices set by hand
-- `in_app_purchase_versions__create` — Creates a new version of an in-app product
-- `in_app_purchase_versions__get` — Shows a product version's number and review status
-- `in_app_purchase_versions__image__get` — Shows a product version's image
-- `in_app_purchase_versions__localizations__list` — Lists a product version's text in every language
-- `in_app_purchases_v2__content__get` — Shows the details and link of a product's downloadable file
-- `in_app_purchases_v2__create` — Creates a product to sell inside the app
-- `in_app_purchases_v2__delete` — Deletes an in-app product
-- `in_app_purchases_v2__get` — Shows the details of a product sold inside the app
-- `in_app_purchases_v2__iap_price_schedule__get` — Shows a product's price schedule
-- `in_app_purchases_v2__in_app_purchase_availability__get` — Shows a product's sale availability settings
-- `in_app_purchases_v2__price_points__list` — Lists the prices a product can be set to
-- `in_app_purchases_v2__update` — Changes a product's name, review note and Family Sharing
-- `in_app_purchases_v2__versions__list` — Lists a product's versions
+- `iap_review_screenshots__update` — Marks an uploaded review screenshot as complete
+- `iap_avails__available_terrs__list` — Lists the countries a product is on sale in
+- `iap_avails__create` — Sets the countries a product goes on sale in
+- `iap_avails__get` — Shows a product's sale availability settings
+- `iap_locs_v2__create` — Adds a name and description in the chosen language to a product version
+- `iap_locs_v2__delete` — Deletes a product version's text in the chosen language
+- `iap_locs_v2__get` — Shows a product version's text in the chosen language
+- `iap_locs_v2__update` — Changes a product version's name and description in the chosen language
+- `iap_price_points__equals__list` — Lists what a product's price comes to in other countries
+- `iap_price_schedules__auto_prices__list` — Lists the product prices Apple sets per country
+- `iap_price_schedules__base_terr__get` — Shows the country a product's prices are based on
+- `iap_price_schedules__create` — Sets a product's prices by country and date
+- `iap_price_schedules__get` — Shows a product's price schedule details
+- `iap_price_schedules__manual_prices__list` — Lists the product prices set by hand
+- `iap_vers__create` — Creates a new version of an in-app product
+- `iap_vers__get` — Shows a product version's number and review status
+- `iap_vers__image__get` — Shows a product version's image
+- `iap_vers__locs__list` — Lists a product version's text in every language
+- `iaps_v2__content__get` — Shows the details and link of a product's downloadable file
+- `iaps_v2__create` — Creates a product to sell inside the app
+- `iaps_v2__delete` — Deletes an in-app product
+- `iaps_v2__get` — Shows the details of a product sold inside the app
+- `iaps_v2__iap_price_schedule__get` — Shows a product's price schedule
+- `iaps_v2__iap_avail__get` — Shows a product's sale availability settings
+- `iaps_v2__price_points__list` — Lists the prices a product can be set to
+- `iaps_v2__update` — Changes a product's name, review note and Family Sharing
+- `iaps_v2__vers__list` — Lists a product's versions
 - `pricing__equalize_price` — Takes one country's price as the base and has Apple work out the app's, product's or subscription's prices in every other country
 - `pricing__get_iap_price` — Shows a product's current and scheduled prices by country
 - `pricing__set_iap_price` — Changes a product's price in the chosen country; if the base country changes, the automatic prices in other countries change too
@@ -884,13 +884,13 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 - `apps__promoted_purchases__list` — Lists the in-app products and subscriptions promoted on the App Store
 - `apps__promoted_purchases__replace` — Changes the list and order of the products promoted on the App Store
-- `in_app_purchases_v2__promoted_purchase__get` — Shows a product's promotion settings on the App Store
+- `iaps_v2__promoted_purchase__get` — Shows a product's promotion settings on the App Store
 - `promoted_purchases__create` — Creates an App Store promotion for a product or subscription
 - `promoted_purchases__delete` — Deletes a product's or subscription's App Store promotion
 - `promoted_purchases__get` — Shows a product's or subscription's App Store promotion details
 - `promoted_purchases__update` — Changes whether a product or subscription is promoted on the App Store
-- `subscription_groups__subscriptions__list` — Lists the subscriptions in a group
-- `subscriptions__promoted_purchase__get` — Shows a subscription's promotion settings on the App Store
+- `sub_groups__subs__list` — Lists the subscriptions in a group
+- `subs__promoted_purchase__get` — Shows a subscription's promotion settings on the App Store
 
 #### `monetization:subscription` · 57 tools
 
@@ -898,60 +898,60 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Subscriptions and their groups, text, prices and review. · **Key role:** App Manager
 
-- `apps__subscription_grace_period__get` — Shows the app's settings for keeping a subscription going when payment fails
+- `apps__sub_grace_period__get` — Shows the app's settings for keeping a subscription going when payment fails
 - `preflight__check_subscription` — Checks what a subscription, or the subscriptions in its group, is missing before review
 - `pricing__setup_subscription` — Creates a subscription with its group, languages, countries and price in one step
 - `pricing__equalize_price` — Takes one country's price as the base and has Apple work out the app's, product's or subscription's prices in every other country
 - `pricing__get_subscription_price` — Shows a subscription's current prices by country and its scheduled changes
 - `pricing__set_subscription_price` — Sets or changes a subscription's price in the chosen country
 - `release__submit_items` — Sends a subscription or subscription group version to review
-- `subscription_app_store_review_screenshots__update` — Marks an uploaded subscription review screenshot as complete
-- `subscription_grace_periods__get` — Shows how long a subscription is kept going when payment fails
-- `subscription_grace_periods__update` — Sets whether, and for how long, a subscription is kept going when payment fails
-- `subscription_group_localizations_v2__create` — Adds a name in the chosen language to a subscription group version
-- `subscription_group_localizations_v2__delete` — Deletes a subscription group version's record in the chosen language
-- `subscription_group_localizations_v2__get` — Shows a subscription group version's names in the chosen language
-- `subscription_group_localizations_v2__update` — Changes a subscription group version's names in the chosen language
-- `subscription_group_versions__create` — Creates a new version of a subscription group
-- `subscription_group_versions__get` — Shows a subscription group version's number and review status
-- `subscription_group_versions__localizations__list` — Lists a subscription group version's names in every language
-- `subscription_groups__create` — Creates a new subscription group in the app
-- `subscription_groups__delete` — Deletes a subscription group
-- `subscription_groups__get` — Shows a subscription group's details
-- `subscription_groups__subscriptions__list` — Lists the subscriptions in a group
-- `subscription_groups__update` — Changes the name a subscription group is managed under
-- `subscription_groups__versions__list` — Lists a subscription group's versions
-- `subscription_localizations_v2__create` — Adds a name and description in the chosen language to a subscription version
-- `subscription_localizations_v2__delete` — Deletes a subscription version's text in the chosen language
-- `subscription_localizations_v2__get` — Shows a subscription version's text in the chosen language
-- `subscription_localizations_v2__update` — Changes a subscription version's name and description in the chosen language
-- `subscription_plan_availabilities__available_territories__list` — Lists the countries a subscription is sold in with the chosen payment option
-- `subscription_plan_availabilities__available_territories__replace` — Changes the list of countries a subscription is sold in with the chosen payment option
-- `subscription_plan_availabilities__create` — Sets the countries a subscription is sold in with a given payment option
-- `subscription_plan_availabilities__get` — Shows a subscription's sale availability settings for a given payment option
-- `subscription_plan_availabilities__update` — Changes the sale countries of a subscription's payment plan, and whether it opens in new countries automatically
-- `subscription_price_points__adjusted_equalizations__list` — Lists what a subscription's price comes to per country, adjusted for the payment option
-- `subscription_price_points__equalizations__list` — Lists what a subscription's price comes to in other countries
-- `subscription_price_points__get` — Shows the details of a price a subscription can be set to
-- `subscription_price_change_previews__create` — Checks what a planned price change does in each country, without saving it
-- `subscription_price_tier_equalizations__create` — Works out a quantity price ladder in every country, without saving it
-- `subscription_price_tiers__list` — Lists a subscription's quantity price tiers
-- `subscription_prices__create` — Sets a subscription's price by country and start date
-- `subscription_prices__additional_price_tiers__list` — Lists the quantity price tiers of one subscription price
-- `subscription_prices__delete` — Deletes a subscription's scheduled price change
-- `subscription_versions__create` — Creates a new version of a subscription
-- `subscription_versions__get` — Shows a subscription version's number and review status
-- `subscription_versions__image__get` — Shows a subscription version's image
-- `subscription_versions__localizations__list` — Lists a subscription version's text in every language
-- `subscriptions__create` — Creates a new subscription in a group
-- `subscriptions__delete` — Deletes a subscription
-- `subscriptions__get` — Shows a subscription's details
-- `subscriptions__plan_availabilities__list` — Lists a subscription's sale availability settings by payment option
-- `subscriptions__price_points__list` — Lists the prices a subscription can be set to
-- `subscriptions__prices__list` — Lists a subscription's price records by country
-- `subscriptions__prices__remove` — Removes the chosen scheduled price changes of a subscription
-- `subscriptions__update` — Changes a subscription's details, prices and offers
-- `subscriptions__versions__list` — Lists a subscription's versions
+- `sub_review_screenshots__update` — Marks an uploaded subscription review screenshot as complete
+- `sub_grace_periods__get` — Shows how long a subscription is kept going when payment fails
+- `sub_grace_periods__update` — Sets whether, and for how long, a subscription is kept going when payment fails
+- `sub_group_locs_v2__create` — Adds a name in the chosen language to a subscription group version
+- `sub_group_locs_v2__delete` — Deletes a subscription group version's record in the chosen language
+- `sub_group_locs_v2__get` — Shows a subscription group version's names in the chosen language
+- `sub_group_locs_v2__update` — Changes a subscription group version's names in the chosen language
+- `sub_group_vers__create` — Creates a new version of a subscription group
+- `sub_group_vers__get` — Shows a subscription group version's number and review status
+- `sub_group_vers__locs__list` — Lists a subscription group version's names in every language
+- `sub_groups__create` — Creates a new subscription group in the app
+- `sub_groups__delete` — Deletes a subscription group
+- `sub_groups__get` — Shows a subscription group's details
+- `sub_groups__subs__list` — Lists the subscriptions in a group
+- `sub_groups__update` — Changes the name a subscription group is managed under
+- `sub_groups__vers__list` — Lists a subscription group's versions
+- `sub_locs_v2__create` — Adds a name and description in the chosen language to a subscription version
+- `sub_locs_v2__delete` — Deletes a subscription version's text in the chosen language
+- `sub_locs_v2__get` — Shows a subscription version's text in the chosen language
+- `sub_locs_v2__update` — Changes a subscription version's name and description in the chosen language
+- `sub_plan_avails__available_terrs__list` — Lists the countries a subscription is sold in with the chosen payment option
+- `sub_plan_avails__available_terrs__replace` — Changes the list of countries a subscription is sold in with the chosen payment option
+- `sub_plan_avails__create` — Sets the countries a subscription is sold in with a given payment option
+- `sub_plan_avails__get` — Shows a subscription's sale availability settings for a given payment option
+- `sub_plan_avails__update` — Changes the sale countries of a subscription's payment plan, and whether it opens in new countries automatically
+- `sub_price_points__adjusted_equals__list` — Lists what a subscription's price comes to per country, adjusted for the payment option
+- `sub_price_points__equals__list` — Lists what a subscription's price comes to in other countries
+- `sub_price_points__get` — Shows the details of a price a subscription can be set to
+- `sub_price_change_previews__create` — Checks what a planned price change does in each country, without saving it
+- `sub_price_tier_equals__create` — Works out a quantity price ladder in every country, without saving it
+- `sub_price_tiers__list` — Lists a subscription's quantity price tiers
+- `sub_prices__create` — Sets a subscription's price by country and start date
+- `sub_prices__additional_price_tiers__list` — Lists the quantity price tiers of one subscription price
+- `sub_prices__delete` — Deletes a subscription's scheduled price change
+- `sub_vers__create` — Creates a new version of a subscription
+- `sub_vers__get` — Shows a subscription version's number and review status
+- `sub_vers__image__get` — Shows a subscription version's image
+- `sub_vers__locs__list` — Lists a subscription version's text in every language
+- `subs__create` — Creates a new subscription in a group
+- `subs__delete` — Deletes a subscription
+- `subs__get` — Shows a subscription's details
+- `subs__plan_avails__list` — Lists a subscription's sale availability settings by payment option
+- `subs__price_points__list` — Lists the prices a subscription can be set to
+- `subs__prices__list` — Lists a subscription's price records by country
+- `subs__prices__remove` — Removes the chosen scheduled price changes of a subscription
+- `subs__update` — Changes a subscription's details, prices and offers
+- `subs__vers__list` — Lists a subscription's versions
 
 #### `monetization:subscription-codes` · 19 tools
 
@@ -959,22 +959,22 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Offer codes for subscriptions. · **Key role:** App Manager
 
-- `subscription_groups__subscriptions__list` — Lists the subscriptions in a group
-- `subscription_offer_code_custom_codes__create` — Creates a redemption code from text you choose for a subscription offer
-- `subscription_offer_code_custom_codes__get` — Shows the details of a subscription offer's custom code
-- `subscription_offer_code_custom_codes__update` — Changes the status of a subscription offer's custom code
-- `subscription_offer_code_one_time_use_codes__create` — Creates a batch of one-time-use codes for a subscription offer
-- `subscription_offer_code_one_time_use_codes__get` — Shows the details of a subscription offer's batch of one-time-use codes
-- `subscription_offer_code_one_time_use_codes__update` — Changes whether a subscription offer's batch of one-time-use codes can be used
-- `subscription_offer_code_one_time_use_codes__values__get` — Fetches a subscription offer's one-time-use codes as a file
-- `subscription_offer_codes__create` — Creates an offer for a subscription that is redeemed with a code
-- `subscription_offer_codes__custom_codes__list` — Lists a subscription offer's custom codes
-- `subscription_offer_codes__get` — Shows the details of a subscription's code-redeemed offer
-- `subscription_offer_codes__one_time_use_codes__list` — Lists a subscription offer's batches of one-time-use codes
-- `subscription_offer_codes__prices__list` — Lists a code-redeemed subscription offer's prices by country
-- `subscription_offer_codes__update` — Turns a subscription's code offer on or stops it
-- `subscriptions__offer_codes__list` — Lists a subscription's code-redeemed offers
-- `subscriptions__price_points__list` — Lists the prices a subscription can be set to
+- `sub_groups__subs__list` — Lists the subscriptions in a group
+- `sub_offer_code_custom_codes__create` — Creates a redemption code from text you choose for a subscription offer
+- `sub_offer_code_custom_codes__get` — Shows the details of a subscription offer's custom code
+- `sub_offer_code_custom_codes__update` — Changes the status of a subscription offer's custom code
+- `sub_offer_code_otu_codes__create` — Creates a batch of one-time-use codes for a subscription offer
+- `sub_offer_code_otu_codes__get` — Shows the details of a subscription offer's batch of one-time-use codes
+- `sub_offer_code_otu_codes__update` — Changes whether a subscription offer's batch of one-time-use codes can be used
+- `sub_offer_code_otu_codes__values__get` — Fetches a subscription offer's one-time-use codes as a file
+- `sub_offer_codes__create` — Creates an offer for a subscription that is redeemed with a code
+- `sub_offer_codes__custom_codes__list` — Lists a subscription offer's custom codes
+- `sub_offer_codes__get` — Shows the details of a subscription's code-redeemed offer
+- `sub_offer_codes__otu_codes__list` — Lists a subscription offer's batches of one-time-use codes
+- `sub_offer_codes__prices__list` — Lists a code-redeemed subscription offer's prices by country
+- `sub_offer_codes__update` — Turns a subscription's code offer on or stops it
+- `subs__offer_codes__list` — Lists a subscription's code-redeemed offers
+- `subs__price_points__list` — Lists the prices a subscription can be set to
 
 #### `monetization:subscription-offers` · 17 tools
 
@@ -982,19 +982,19 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Introductory and promotional subscription offers. · **Key role:** App Manager
 
-- `subscription_groups__subscriptions__list` — Lists the subscriptions in a group
-- `subscription_introductory_offers__create` — Creates an offer for people subscribing for the first time in a country
-- `subscription_introductory_offers__delete` — Deletes the offer for first-time subscribers
-- `subscription_introductory_offers__update` — Changes the end date of the offer for first-time subscribers
-- `subscription_promotional_offers__create` — Creates an offer for current or former subscribers
-- `subscription_promotional_offers__delete` — Deletes the offer for current or former subscribers
-- `subscription_promotional_offers__get` — Shows the details of the offer for current or former subscribers
-- `subscription_promotional_offers__prices__list` — Lists a subscription promotion's prices by country
-- `subscription_promotional_offers__update` — Changes the prices of the offer for current or former subscribers
-- `subscriptions__introductory_offers__list` — Lists the offers for first-time subscribers
-- `subscriptions__introductory_offers__remove` — Removes the chosen offers a subscription makes to first-time subscribers
-- `subscriptions__price_points__list` — Lists the prices a subscription can be set to
-- `subscriptions__promotional_offers__list` — Lists the offers for current or former subscribers
+- `sub_groups__subs__list` — Lists the subscriptions in a group
+- `sub_introductory_offers__create` — Creates an offer for people subscribing for the first time in a country
+- `sub_introductory_offers__delete` — Deletes the offer for first-time subscribers
+- `sub_introductory_offers__update` — Changes the end date of the offer for first-time subscribers
+- `sub_promotional_offers__create` — Creates an offer for current or former subscribers
+- `sub_promotional_offers__delete` — Deletes the offer for current or former subscribers
+- `sub_promotional_offers__get` — Shows the details of the offer for current or former subscribers
+- `sub_promotional_offers__prices__list` — Lists a subscription promotion's prices by country
+- `sub_promotional_offers__update` — Changes the prices of the offer for current or former subscribers
+- `subs__introductory_offers__list` — Lists the offers for first-time subscribers
+- `subs__introductory_offers__remove` — Removes the chosen offers a subscription makes to first-time subscribers
+- `subs__price_points__list` — Lists the prices a subscription can be set to
+- `subs__promotional_offers__list` — Lists the offers for current or former subscribers
 - `pricing__make_offer` — Creates an introductory, promotional, win-back or retention offer for a subscription, priced in every country
 
 #### `monetization:subscription-retention` · 31 tools
@@ -1004,31 +1004,31 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 **When you need it:** Messages and offers for subscribers who start to cancel. · **Key role:** Marketing
 
 - `apps__retention_messages__list` — Lists the retention messages for an app
-- `retention_message_localizations__create` — Adds a language to a retention message version with its header and body
-- `retention_message_localizations__delete` — Deletes a language from a retention message version
-- `retention_message_localizations__get` — Shows one language of a retention message
-- `retention_message_localizations__update` — Changes the header and body of a retention message in one language
-- `retention_message_versions__create` — Creates a new version of a retention message to edit and submit
-- `retention_message_versions__get` — Shows the details of a retention message version
-- `retention_message_versions__localizations__list` — Lists the languages of a retention message version
+- `retention_message_locs__create` — Adds a language to a retention message version with its header and body
+- `retention_message_locs__delete` — Deletes a language from a retention message version
+- `retention_message_locs__get` — Shows one language of a retention message
+- `retention_message_locs__update` — Changes the header and body of a retention message in one language
+- `retention_message_vers__create` — Creates a new version of a retention message to edit and submit
+- `retention_message_vers__get` — Shows the details of a retention message version
+- `retention_message_vers__locs__list` — Lists the languages of a retention message version
 - `retention_messages__create` — Creates a retention message for subscribers who start to cancel
 - `retention_messages__delete` — Deletes a retention message
 - `retention_messages__get` — Shows the details of a retention message
-- `retention_messages__subscriptions__list` — Lists the subscriptions a retention message is shown for
-- `retention_messages__versions__list` — Lists the versions of a retention message
+- `retention_messages__subs__list` — Lists the subscriptions a retention message is shown for
+- `retention_messages__vers__list` — Lists the versions of a retention message
 - `retention_offers__create` — Creates an offer shown with a retention message
 - `retention_offers__delete` — Deletes a retention offer
 - `retention_offers__get` — Shows the details of a retention offer
 - `retention_offers__prices__list` — Lists a retention offer's prices by country
 - `retention_offers__update` — Changes a retention offer's terms
-- `subscription_groups__subscriptions__list` — Lists the subscriptions in a group
-- `subscriptions__price_points__list` — Lists the prices a subscription can be set to
-- `subscriptions__retention_message__get` — Shows the retention message assigned to a subscription
-- `subscriptions__retention_message__set` — Assigns a retention message to a subscription
-- `subscriptions__retention_message_offers__add` — Adds offers to the retention message of a subscription
-- `subscriptions__retention_message_offers__list` — Lists the offers on a subscription's retention message
-- `subscriptions__retention_message_offers__remove` — Removes offers from a subscription's retention message
-- `subscriptions__retention_offers__list` — Lists the retention offers of a subscription
+- `sub_groups__subs__list` — Lists the subscriptions in a group
+- `subs__price_points__list` — Lists the prices a subscription can be set to
+- `subs__retention_message__get` — Shows the retention message assigned to a subscription
+- `subs__retention_message__set` — Assigns a retention message to a subscription
+- `subs__retention_message_offers__add` — Adds offers to the retention message of a subscription
+- `subs__retention_message_offers__list` — Lists the offers on a subscription's retention message
+- `subs__retention_message_offers__remove` — Removes offers from a subscription's retention message
+- `subs__retention_offers__list` — Lists the retention offers of a subscription
 - `release__submit_items` — Sends a retention message version to review
 - `pricing__make_offer` — Creates an introductory, promotional, win-back or retention offer for a subscription, priced in every country
 
@@ -1038,9 +1038,9 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Offers that bring lapsed subscribers back. · **Key role:** App Manager
 
-- `subscription_groups__subscriptions__list` — Lists the subscriptions in a group
-- `subscriptions__price_points__list` — Lists the prices a subscription can be set to
-- `subscriptions__win_back_offers__list` — Lists the offers that win back former subscribers
+- `sub_groups__subs__list` — Lists the subscriptions in a group
+- `subs__price_points__list` — Lists the prices a subscription can be set to
+- `subs__win_back_offers__list` — Lists the offers that win back former subscribers
 - `win_back_offers__create` — Creates an offer to win back former subscribers
 - `win_back_offers__delete` — Deletes a win-back offer
 - `win_back_offers__get` — Shows the details of a win-back offer
@@ -1091,7 +1091,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `bundle_id_capabilities__delete` — Removes a capability from a bundle ID
 - `bundle_id_capabilities__update` — Updates the settings of a capability set on a bundle ID
 - `bundle_ids__app__get` — Fetches the app a bundle ID belongs to
-- `bundle_ids__bundle_id_capabilities__list` — Lists every capability set on a bundle ID
+- `bundle_ids__capabilities__list` — Lists every capability set on a bundle ID
 - `bundle_ids__create` — Registers a new bundle ID for an app
 - `bundle_ids__delete` — Deletes a bundle ID
 - `bundle_ids__get` — Fetches a bundle ID's details
@@ -1184,7 +1184,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `beta_app_review_submissions__get` — Fetches an external test review submission
 - `beta_app_review_submissions__list` — Lists external test review submissions
 - `beta_groups__beta_recruitment_criteria__get` — Fetches a group's tester admission criteria
-- `beta_groups__beta_recruitment_criterion_compatible_build__1sdmx5` — Shows whether there is a build that meets the group's criteria
+- `beta_groups__recruitment_build_check__get` — Shows whether there is a build that meets the group's criteria
 - `beta_groups__public_link_usages__metrics` — Shows how a group's public invite link is used
 - `beta_license_agreements__get` — Fetches a tester agreement
 - `beta_license_agreements__list` — Lists tester agreements
@@ -1201,18 +1201,18 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** Crashes and screenshots testers send, summed up. · **Key role:** Developer
 
-- `apps__beta_feedback_crash_submissions__list` — Lists the app's crash reports from testers
-- `apps__beta_feedback_screenshot_submissions__list` — Lists the app's tester reports with screenshots
+- `apps__feedback_crash_submissions__list` — Lists the app's crash reports from testers
+- `apps__feedback_screenshot_submissions__list` — Lists the app's tester reports with screenshots
 - `apps__beta_groups__list` — Lists the app's test groups
 - `apps__beta_tester_usages__metrics` — Shows session, crash and feedback counts per tester
 - `beta_crash_logs__get` — Fetches the details of a crash log
-- `beta_feedback_crash_submissions__crash_log__get` — Fetches the log tied to a tester's crash report
-- `beta_feedback_crash_submissions__delete` — Deletes a tester's crash report
-- `beta_feedback_crash_submissions__get` — Fetches a tester's crash report
-- `beta_feedback_screenshot_submissions__delete` — Deletes a tester report with a screenshot
-- `beta_feedback_screenshot_submissions__get` — Fetches a tester report with a screenshot
+- `feedback_crash_submissions__crash_log__get` — Fetches the log tied to a tester's crash report
+- `feedback_crash_submissions__delete` — Deletes a tester's crash report
+- `feedback_crash_submissions__get` — Fetches a tester's crash report
+- `feedback_screenshot_submissions__delete` — Deletes a tester report with a screenshot
+- `feedback_screenshot_submissions__get` — Fetches a tester report with a screenshot
 - `beta_groups__beta_tester_usages__metrics` — Shows the session, crash and feedback counts of a group's testers
-- `beta_testers__beta_tester_usages__metrics` — Shows a tester's session, crash and feedback counts
+- `beta_testers__usages__metrics` — Shows a tester's session, crash and feedback counts
 - `beta_testers__list` — Lists testers
 - `builds__beta_build_usages__metrics` — Shows a build's install, session, crash, feedback and invitation counts
 - `testflight__feedback_digest` — Sums up tester reports by build
@@ -1241,29 +1241,29 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 
 **When you need it:** What to test notes and the builds testers receive. · **Key role:** Developer
 
-- `apps__beta_app_localizations__list` — Lists the app's test details (description, feedback email) by language
+- `apps__beta_app_locs__list` — Lists the app's test details (description, feedback email) by language
 - `apps__beta_groups__list` — Lists the app's test groups
-- `apps__pre_release_versions__list` — Lists the app's pre-release versions (e.g. 1.2)
-- `beta_app_localizations__create` — Adds test details (description, feedback email) for one language
-- `beta_app_localizations__delete` — Deletes one language's test details
-- `beta_app_localizations__get` — Fetches one language's test details
-- `beta_app_localizations__list` — Lists test details by language
-- `beta_app_localizations__update` — Updates one language's test details
-- `beta_build_localizations__create` — Writes a build's "What to Test" note in one language
-- `beta_build_localizations__delete` — Deletes a build's "What to Test" note in one language
-- `beta_build_localizations__get` — Fetches a build's "What to Test" note in one language
-- `beta_build_localizations__list` — Lists builds' "What to Test" notes
-- `beta_build_localizations__update` — Updates a build's "What to Test" note
+- `apps__pre_release_vers__list` — Lists the app's pre-release versions (e.g. 1.2)
+- `beta_app_locs__create` — Adds test details (description, feedback email) for one language
+- `beta_app_locs__delete` — Deletes one language's test details
+- `beta_app_locs__get` — Fetches one language's test details
+- `beta_app_locs__list` — Lists test details by language
+- `beta_app_locs__update` — Updates one language's test details
+- `beta_build_locs__create` — Writes a build's "What to Test" note in one language
+- `beta_build_locs__delete` — Deletes a build's "What to Test" note in one language
+- `beta_build_locs__get` — Fetches a build's "What to Test" note in one language
+- `beta_build_locs__list` — Lists builds' "What to Test" notes
+- `beta_build_locs__update` — Updates a build's "What to Test" note
 - `build_beta_details__get` — Shows a build's internal and external testing status and its automatic notification setting
 - `build_beta_details__list` — Lists builds' internal and external testing statuses and automatic notification settings
 - `build_beta_details__update` — Turns automatic tester notifications for a build on or off
 - `build_beta_notifications__create` — Sends a notification to the testers who can reach a build
-- `builds__beta_build_localizations__list` — Lists a build's "What to Test" notes by language
-- `builds__build_beta_detail__get` — Fetches a build's internal and external testing status and its automatic notification setting
-- `builds__pre_release_version__get` — Fetches the pre-release version a build belongs to
-- `pre_release_versions__builds__list` — Lists the builds in a pre-release version
-- `pre_release_versions__get` — Fetches a pre-release version
-- `pre_release_versions__list` — Lists pre-release versions
+- `builds__beta_build_locs__list` — Lists a build's "What to Test" notes by language
+- `builds__beta_detail__get` — Fetches a build's internal and external testing status and its automatic notification setting
+- `builds__pre_release_ver__get` — Fetches the pre-release version a build belongs to
+- `pre_release_vers__builds__list` — Lists the builds in a pre-release version
+- `pre_release_vers__get` — Fetches a pre-release version
+- `pre_release_vers__list` — Lists pre-release versions
 - `testflight__assign_build_to_groups` — Gives a processed build to the chosen groups
 - `build__wait_for_processing` — Waits for an uploaded build to finish processing and says whether it is valid
 
@@ -1353,9 +1353,9 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `ci_build_runs__create` — Starts a workflow by hand or runs an earlier build again
 - `ci_build_runs__get` — Shows a cloud build's status and result
 - `ci_issues__get` — Shows the details of an error or warning in a build
-- `ci_mac_os_versions__get` — Shows a macOS version available for builds
-- `ci_mac_os_versions__list` — Lists the macOS versions available for builds
-- `ci_mac_os_versions__xcode_versions__list` — Lists the Xcode versions compatible with a macOS version
+- `ci_mac_os_vers__get` — Shows a macOS version available for builds
+- `ci_mac_os_vers__list` — Lists the macOS versions available for builds
+- `ci_mac_os_vers__xcode_vers__list` — Lists the Xcode versions compatible with a macOS version
 - `ci_products__app__get` — Shows which app a cloud build record belongs to
 - `ci_products__build_runs__list` — Lists every cloud build of an Xcode Cloud product
 - `ci_products__delete` — Deletes the app's cloud build record with all its workflows
@@ -1368,8 +1368,8 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `ci_workflows__delete` — Deletes a workflow
 - `ci_workflows__get` — Shows a workflow's settings
 - `ci_workflows__update` — Changes a workflow's settings
-- `ci_xcode_versions__get` — Shows an Xcode version available for builds
-- `ci_xcode_versions__list` — Lists the Xcode versions available for builds
-- `ci_xcode_versions__mac_os_versions__list` — Lists the macOS versions compatible with an Xcode version
+- `ci_xcode_vers__get` — Shows an Xcode version available for builds
+- `ci_xcode_vers__list` — Lists the Xcode versions available for builds
+- `ci_xcode_vers__mac_os_vers__list` — Lists the macOS versions compatible with an Xcode version
 - `scm_repositories__list` — Lists every connected code repository
 - `ci__diagnose_run` — Collects the errors, warnings and failed tests of a failed cloud build in one step

@@ -50,6 +50,7 @@ import { INTENTS } from '../tests/eval/intents.js';
 import { CORE_PROFILE, PROFILES as ALL_PROFILES, profilesForOperation } from '../src/profiles.js';
 import { isMutatingCall, isAdversarialBreach } from './ax-breach.js';
 import { serverName } from '../src/clients.js';
+import { toolNameFor } from '../src/core/registry.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = join(here, '..', 'dist', 'index.js');
@@ -438,7 +439,7 @@ const mcpServers = Object.fromEntries(
 );
 
 /** `subscription_prices.create` is exposed as `…__subscription_prices__create`. */
-const toolSuffix = (op: string) => `__${op.replace(/\./g, '__')}`;
+const toolSuffix = (op: string) => `__${toolNameFor({ name: op })}`;
 
 
 /** A Bash call that pipes MCP output through a filter — the AI-177 tell. */

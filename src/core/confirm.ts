@@ -34,6 +34,7 @@ import {
   type ServerContext,
 } from '@modelcontextprotocol/server';
 import { STRONG_CONFIRM_LEVELS, TYPED_BY_NAME, consequenceFor, type RiskLevel } from './risk.js';
+import { encodeToolName } from './registry.js';
 import { OPERATIONS } from '../generated/operations.js';
 import { REVIEW_RESOURCE_TYPES } from '../tools/release.js';
 import type { DialogText } from './native-confirm.js';
@@ -134,6 +135,8 @@ function questionFor(
 
 /** The slice of an Operation the preview needs (StoreKit tools fake one). */
 export interface PreviewableOp {
+  /** The operation behind a raw tool; a macro has none. */
+  name?: string;
   method: string;
   path: string;
   risk?: string;
@@ -578,7 +581,9 @@ export async function buildWritePreview(
   http?: RefReader
 ): Promise<WritePreview> {
   const risk = (op.risk ?? 'low') as RiskLevel;
-  const strong = STRONG_CONFIRM_LEVELS.has(risk) || TYPED_BY_NAME.has(toolName);
+  // risk.ts and questionFor name a raw tool by its operation, not by its shorter public name.
+  const listed = op.name ? encodeToolName(op.name) : toolName;
+  const strong = STRONG_CONFIRM_LEVELS.has(risk) || TYPED_BY_NAME.has(listed);
 
   const lines: string[] = [
     `Heimdall is about to run "${toolName}" — a ${risk.toUpperCase()}-level write.`,
@@ -650,8 +655,8 @@ export async function buildWritePreview(
     }
   }
 
-  const question = questionFor(toolName, body, (type, id) => labels.get(`${type}/${id}`));
-  lines.push(`Risk:       ${risk} — ${question.consequence ?? consequenceFor(toolName, risk, op.method)}`);
+  const question = questionFor(listed, body, (type, id) => labels.get(`${type}/${id}`));
+  lines.push(`Risk:       ${risk} — ${question.consequence ?? consequenceFor(listed, risk, op.method)}`);
   if (strong) lines.push('', 'Type CONFIRM in the field below to proceed.');
 
   return { message: lines.join('\n'), strong, ...(question.title ? { title: question.title, covered: question.covered } : {}) };

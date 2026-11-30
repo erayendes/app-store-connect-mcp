@@ -17,6 +17,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServer, formatError, servedToolCount } from '../src/server.js';
 import { AscApiError } from '../src/core/errors.js';
+import { toolNameFor } from '../src/core/registry.js';
 import { resolveSelection, toolCountFor } from '../src/profiles.js';
 import type { ServerConfig } from '../src/core/config.js';
 
@@ -45,15 +46,16 @@ describe('the client-independent path', () => {
     expect(names).toContain('asc__describe');
     expect(names).toContain('asc__call');
     // The thing we are proxying to is genuinely absent — otherwise this proves nothing.
-    expect(names).not.toContain('apps__app_price_schedule__get');
+    expect(names).not.toContain(toolNameFor({ name: 'apps.app_price_schedule.get' }));
   });
 
   it('describes a tool that is not loaded, by either name form', async () => {
     const client = await connect('monetization:subscription');
-    for (const tool of ['apps__app_price_schedule__get', 'apps.app_price_schedule.get']) {
+    // The long name from before 3.4.1 still resolves.
+    for (const tool of ['apps__price_schedule__get', 'apps__app_price_schedule__get', 'apps.app_price_schedule.get']) {
       const res: any = await client.callTool({ name: 'asc__describe', arguments: { tool } });
       const described = JSON.parse(textOf(res));
-      expect(described.tool).toBe('apps__app_price_schedule__get');
+      expect(described.tool).toBe('apps__price_schedule__get');
       expect(described.loaded).toBe(false);
       expect(described.inputSchema.required).toContain('id');
       expect(described.readOnly).toBe(true);
@@ -136,7 +138,7 @@ describe('the client-independent path', () => {
     });
     expect(res.isError).toBe(true); // missing required id
     const names = (await client.listTools()).tools.map((t) => t.name);
-    expect(names).toContain('apps__app_price_schedule__get');
+    expect(names).toContain('apps__price_schedule__get');
   });
 });
 

@@ -393,26 +393,30 @@ describe.each(['legacy', 'modern'] as const)('release steps in the default mode,
     expect(sent.filter((r) => r.startsWith('PATCH'))).toEqual([]);
   });
 
-  it('asks for a typed CONFIRM before putting a version on the store', async () => {
-    stubOk();
-    const { client, prompts } = await connect(era, { action: 'cancel' }, { profile: 'distribution' });
+  // risk.ts lists it by its operation; the client calls the short public name.
+  it.each(['asv_release_requests__create', 'app_store_version_release_requests__create'])(
+    'asks for a typed CONFIRM before putting a version on the store, called as %s',
+    async (name) => {
+      stubOk();
+      const { client, prompts } = await connect(era, { action: 'cancel' }, { profile: 'distribution' });
 
-    await client.callTool({
-      name: 'app_store_version_release_requests__create',
-      arguments: {
-        body: {
-          data: {
-            type: 'appStoreVersionReleaseRequests',
-            relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: 'v-1' } } },
+      await client.callTool({
+        name,
+        arguments: {
+          body: {
+            data: {
+              type: 'appStoreVersionReleaseRequests',
+              relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: 'v-1' } } },
+            },
           },
         },
-      },
-    });
+      });
 
-    expect(prompts).toHaveLength(1);
-    expect(prompts[0]).toMatch(/Type CONFIRM/);
-    expect(sent.filter((r) => r.startsWith('POST'))).toEqual([]);
-  });
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]).toMatch(/Type CONFIRM/);
+      expect(sent.filter((r) => r.startsWith('POST'))).toEqual([]);
+    }
+  );
 
   it('asks with a checkbox before changing the message customers see while cancelling', async () => {
     stubOk();
@@ -470,14 +474,14 @@ describe.each(['legacy', 'modern'] as const)('live writes outside the release pi
     {
       what: 'opening or closing the app in a country',
       profile: 'general',
-      name: 'territory_availabilities__update',
+      name: 'terr_avails__update',
       arguments: { id: 't-1', body: body('territoryAvailabilities', { available: false }, 't-1') },
       typed: false,
     },
     {
       what: 'setting where the app is sold',
       profile: 'general',
-      name: 'app_availabilities_v2__create',
+      name: 'app_avails_v2__create',
       arguments: { body: body('appAvailabilities', { availableInNewTerritories: true }) },
       typed: false,
     },
@@ -485,14 +489,14 @@ describe.each(['legacy', 'modern'] as const)('live writes outside the release pi
       // A pre-order cannot be reopened once ended.
       what: 'ending a pre-order',
       profile: 'general',
-      name: 'end_app_availability_pre_orders__create',
+      name: 'end_app_avail_pre_orders__create',
       arguments: { body: { data: { type: 'endAppAvailabilityPreOrders' } } },
       typed: true,
     },
     {
       what: 'starting a product page experiment',
       profile: 'marketing',
-      name: 'app_store_version_experiments_v2__update',
+      name: 'asv_exps_v2__update',
       arguments: { id: 'e-1', body: body('appStoreVersionExperiments', { started: true, trafficProportion: 50 }, 'e-1') },
       typed: false,
     },
@@ -500,21 +504,21 @@ describe.each(['legacy', 'modern'] as const)('live writes outside the release pi
       // Replacing the set detaches every leaderboard left out of the list.
       what: 'replacing a Game Center leaderboard set',
       profile: 'game-center',
-      name: 'game_center_details__game_center_leaderboards_v2__replace',
+      name: 'gc_details__gc_lbs_v2__replace',
       arguments: { id: 'gc-1', body: { data: [{ type: 'gameCenterLeaderboards', id: 'lb-1' }] } },
       typed: true,
     },
     {
       what: 'submitting a score for a player',
       profile: 'game-center',
-      name: 'game_center_leaderboard_entry_submissions__create',
+      name: 'gc_lb_entry_submissions__create',
       arguments: { body: body('gameCenterLeaderboardEntrySubmissions', { score: '100', scopedPlayerId: 'p-1' }) },
       typed: false,
     },
     {
       what: 'submitting an achievement for a player',
       profile: 'game-center',
-      name: 'game_center_player_achievement_submissions__create',
+      name: 'gc_player_achievement_submissions__create',
       arguments: { body: body('gameCenterPlayerAchievementSubmissions', { percentageAchieved: 100, scopedPlayerId: 'p-1' }) },
       typed: false,
     },

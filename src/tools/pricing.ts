@@ -331,7 +331,7 @@ export const PRICING_TOOLS: McpToolDefinition[] = [
       'subscription to cover every subscription in the app, which is how you answer "what ' +
       'does the weekly one cost" without knowing its product ID. Use this instead of ' +
       'chaining apps__list / subscription_groups / prices calls. It also returns the price ' +
-      'actually in effect: subscriptions__prices__list returns price-less stubs unless the ' +
+      'actually in effect: subs__prices__list returns price-less stubs unless the ' +
       'caller knows to include the price point.',
     inputSchema: {
       type: 'object',
@@ -1331,7 +1331,7 @@ export async function executePricingTool(
     changed: resolved,
     note:
       'Price change submitted. Apple applies it per its own schedule; check ' +
-      'subscriptions__prices__list to see current and scheduled prices.',
+      'subs__prices__list to see current and scheduled prices.',
   };
 }
 
@@ -2485,7 +2485,7 @@ const SUBSCRIPTION_PERIODS = ['ONE_WEEK', 'ONE_MONTH', 'TWO_MONTHS', 'THREE_MONT
  * only when Apple did not create one, because a draft version cannot be deleted
  * and a second one blocks the first. Availability uses the UPFRONT plan, the
  * standard one; the monthly-with-commitment plan depends on it and is left to
- * subscription_plan_availabilities__create.
+ * sub_plan_avails__create.
  */
 async function createSubscription(args: Record<string, unknown>, ctx: PricingContext): Promise<unknown> {
   for (const field of ['app', 'group', 'product_id', 'name', 'period', 'territory', 'price'] as const) {

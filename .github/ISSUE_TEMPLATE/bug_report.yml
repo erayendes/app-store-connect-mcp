@@ -27,7 +27,7 @@ body:
     id: tool
     attributes:
       label: Tool involved / İlgili araç
-      description: The tool name, e.g. `app_store_version_localizations__update`. Leave blank if it failed before any tool ran. / Araç adı, ör. `app_store_version_localizations__update`. Hiçbir araç çalışmadan hata verdiyse boş bırakın.
+      description: The tool name, e.g. `asv_locs__update`. Leave blank if it failed before any tool ran. / Araç adı, ör. `asv_locs__update`. Hiçbir araç çalışmadan hata verdiyse boş bırakın.
       placeholder: apps__customer_reviews__list
 
   - type: input
