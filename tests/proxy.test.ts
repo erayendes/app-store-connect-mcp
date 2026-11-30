@@ -51,7 +51,7 @@ describe('the client-independent path', () => {
 
   it('describes a tool that is not loaded, by either name form', async () => {
     const client = await connect('monetization:subscription');
-    // The long name from before 3.5 still resolves.
+    // The long name from before 3.4.1 still resolves.
     for (const tool of ['apps__price_schedule__get', 'apps__app_price_schedule__get', 'apps.app_price_schedule.get']) {
       const res: any = await client.callTool({ name: 'asc__describe', arguments: { tool } });
       const described = JSON.parse(textOf(res));

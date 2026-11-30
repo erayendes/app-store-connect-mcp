@@ -51,7 +51,7 @@ function summaries(): Map<string, string> {
   const first = (d?: string) => d?.split(/\.\s| — /)[0]?.replace(/\.$/, '');
   const map = new Map<string, string>();
   for (const op of OPERATIONS) {
-    // Logs written before 3.5 carry the long name.
+    // Logs written before 3.4.1 carry the long name.
     for (const name of [toolNameFor(op), ...legacyToolNames(op)]) map.set(name, first(op.description) ?? op.name);
   }
   for (const t of [...MACRO_TOOLS, ...STOREKIT_TOOLS] as Array<{ name: string; description?: string }>) {

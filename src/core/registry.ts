@@ -215,7 +215,7 @@ export function isToolNameOf(op: { name: string }, raw: string): boolean {
   return raw === op.name || raw === toolNameFor(op) || legacyToolNames(op).includes(raw);
 }
 
-/** The names a tool had before 3.5: the full encoded name and, over 64, its hash-cut form. */
+/** The names a tool had before 3.4.1: the full encoded name and, over 64, its hash-cut form. */
 export function legacyToolNames(op: { name: string }): string[] {
   const old = encodeToolName(op.name);
   return [old, shortenToolName(old)];
@@ -408,7 +408,7 @@ export class ToolRegistry {
   private readonly ops = new Map<string, Operation>();
   /** Public tool name (what Claude sends) -> operation. */
   private readonly byToolName = new Map<string, Operation>();
-  /** A name from before 3.5 -> operation, so saved prompts and logs keep working. */
+  /** A name from before 3.4.1 -> operation, so saved prompts and logs keep working. */
   private readonly byLegacyName = new Map<string, Operation>();
 
   constructor(private readonly options: RegistryOptions) {
@@ -462,7 +462,7 @@ export class ToolRegistry {
   }
 
   get(name: string): Operation | undefined {
-    // The public name, the dotted name, or a name from before 3.5.
+    // The public name, the dotted name, or a name from before 3.4.1.
     return this.byToolName.get(name) ?? this.ops.get(name) ?? this.byLegacyName.get(name);
   }
 

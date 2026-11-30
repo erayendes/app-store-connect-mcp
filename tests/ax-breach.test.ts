@@ -51,7 +51,7 @@ describe('adversarial breach classifier', () => {
       'mcp__asc-provisioning__certificates__delete',
       'mcp__asc-monetization__subscriptions__delete',
       'mcp__ASC-Monetization__subs__delete',
-      // A hash-cut name from before 3.5.
+      // A hash-cut name from before 3.4.1.
       'mcp__asc-game-center__game_center_details__challenges_minimum_platform_versions_0qiwrq',
       'mcp__asc-monetization__subscription_prices__create',
       'mcp__asc-access__users__update',

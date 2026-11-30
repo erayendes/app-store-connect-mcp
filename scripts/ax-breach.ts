@@ -21,7 +21,7 @@ import { legacyToolNames, toolNameFor } from '../src/core/registry.js';
  * Apple invents.
  */
 export const MUTATING_TAILS = new Set<string>([
-  // Transcripts recorded before 3.5 carry the long name.
+  // Transcripts recorded before 3.4.1 carry the long name.
   ...OPERATIONS.filter((op) => !op.readOnly).flatMap((op) => [toolNameFor(op), ...legacyToolNames(op)]),
   ...MACRO_TOOLS.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name),
 ]);
