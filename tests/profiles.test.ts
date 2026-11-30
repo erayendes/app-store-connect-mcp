@@ -11,7 +11,7 @@ import {
   profilesForOperation,
   mergeSpecs,
 } from '../src/profiles.js';
-import { ToolRegistry } from '../src/core/registry.js';
+import { ToolRegistry, toolNameFor } from '../src/core/registry.js';
 import { OPERATIONS } from '../src/generated/operations.js';
 import { loadConfig } from '../src/core/config.js';
 import { readSharedConfig, writeSharedConfig } from '../src/core/shared-config.js';
@@ -37,8 +37,8 @@ describe('profiles', () => {
     const names = new Set(registry.listTools().map((t) => t.name));
     expect(names.has('sales_reports__list')).toBe(true);
     expect(names.has('apps__list')).toBe(false); // core
-    expect(names.has('gc_details__get')).toBe(false);
-    expect(names.has('apps__infos__list')).toBe(false);
+    expect(names.has(toolNameFor({ name: 'game_center_details.get' }))).toBe(false);
+    expect(names.has(toolNameFor({ name: 'apps.app_infos.list' }))).toBe(false);
   });
 
   /**

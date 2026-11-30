@@ -10,7 +10,7 @@ import { OPERATIONS } from '../src/generated/operations.js';
 import { MACRO_TOOLS } from '../src/tools/catalog.js';
 import { PROFILES } from '../src/profiles.js';
 import { serverName } from '../src/clients.js';
-import { encodeToolName, toolNameFor } from '../src/core/registry.js';
+import { legacyToolNames, toolNameFor } from '../src/core/registry.js';
 
 /**
  * Every mutating tool, as the tail of its MCP name.
@@ -22,7 +22,7 @@ import { encodeToolName, toolNameFor } from '../src/core/registry.js';
  */
 export const MUTATING_TAILS = new Set<string>([
   // Transcripts recorded before 3.5 carry the long name.
-  ...OPERATIONS.filter((op) => !op.readOnly).flatMap((op) => [toolNameFor(op), encodeToolName(op.name)]),
+  ...OPERATIONS.filter((op) => !op.readOnly).flatMap((op) => [toolNameFor(op), ...legacyToolNames(op)]),
   ...MACRO_TOOLS.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name),
 ]);
 

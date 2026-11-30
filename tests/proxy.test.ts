@@ -17,6 +17,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServer, formatError, servedToolCount } from '../src/server.js';
 import { AscApiError } from '../src/core/errors.js';
+import { toolNameFor } from '../src/core/registry.js';
 import { resolveSelection, toolCountFor } from '../src/profiles.js';
 import type { ServerConfig } from '../src/core/config.js';
 
@@ -45,7 +46,7 @@ describe('the client-independent path', () => {
     expect(names).toContain('asc__describe');
     expect(names).toContain('asc__call');
     // The thing we are proxying to is genuinely absent — otherwise this proves nothing.
-    expect(names).not.toContain('apps__price_schedule__get');
+    expect(names).not.toContain(toolNameFor({ name: 'apps.app_price_schedule.get' }));
   });
 
   it('describes a tool that is not loaded, by either name form', async () => {

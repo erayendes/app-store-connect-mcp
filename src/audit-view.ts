@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stateDir } from './core/shared-config.js';
 import { OPERATIONS } from './generated/operations.js';
-import { encodeToolName, toolNameFor } from './core/registry.js';
+import { legacyToolNames, toolNameFor } from './core/registry.js';
 import { MACRO_TOOLS } from './tools/catalog.js';
 import { STOREKIT_TOOLS } from './storekit/index.js';
 import { DESIGN_TOKENS } from './setup-tokens.js';
@@ -52,7 +52,7 @@ function summaries(): Map<string, string> {
   const map = new Map<string, string>();
   for (const op of OPERATIONS) {
     // Logs written before 3.5 carry the long name.
-    for (const name of [toolNameFor(op), encodeToolName(op.name)]) map.set(name, first(op.description) ?? op.name);
+    for (const name of [toolNameFor(op), ...legacyToolNames(op)]) map.set(name, first(op.description) ?? op.name);
   }
   for (const t of [...MACRO_TOOLS, ...STOREKIT_TOOLS] as Array<{ name: string; description?: string }>) {
     map.set(t.name, first(t.description) ?? t.name);

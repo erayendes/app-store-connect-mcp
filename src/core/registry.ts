@@ -207,8 +207,13 @@ export function readableToolName(opName: string): string {
 
 /** True for the public name, the dotted name, or the long name used before names were compressed. */
 export function isToolNameOf(op: { name: string }, raw: string): boolean {
+  return raw === op.name || raw === toolNameFor(op) || legacyToolNames(op).includes(raw);
+}
+
+/** The names a tool had before 3.5: the full encoded name and, over 64, its hash-cut form. */
+export function legacyToolNames(op: { name: string }): string[] {
   const old = encodeToolName(op.name);
-  return raw === op.name || raw === toolNameFor(op) || raw === old || raw === shortenToolName(old);
+  return [old, shortenToolName(old)];
 }
 
 /**
@@ -398,6 +403,8 @@ export class ToolRegistry {
   private readonly ops = new Map<string, Operation>();
   /** Public tool name (what Claude sends) -> operation. */
   private readonly byToolName = new Map<string, Operation>();
+  /** A name from before 3.5 -> operation, so saved prompts and logs keep working. */
+  private readonly byLegacyName = new Map<string, Operation>();
 
   constructor(private readonly options: RegistryOptions) {
     const wanted = new Set([...options.operations, ...(options.extraOperations ?? [])]);
@@ -418,6 +425,7 @@ export class ToolRegistry {
       throw new Error(`Tool name collision on "${toolName}": ${clash.name} vs ${op.name}`);
     }
     this.byToolName.set(toolName, op);
+    for (const name of legacyToolNames(op)) this.byLegacyName.set(name, op);
     return toolName;
   }
 
@@ -449,13 +457,8 @@ export class ToolRegistry {
   }
 
   get(name: string): Operation | undefined {
-    // Prefer the public name; fall back to the dotted/encoded form, then to a
-    // long name from before 3.5 that was cut with a hash.
-    return (
-      this.byToolName.get(name) ??
-      this.ops.get(decodeToolName(name)) ??
-      [...this.ops.values()].find((op) => isToolNameOf(op, name))
-    );
+    // The public name, the dotted name, or a name from before 3.5.
+    return this.byToolName.get(name) ?? this.ops.get(name) ?? this.byLegacyName.get(name);
   }
 
   /** Domains at least one loaded operation belongs to. */
