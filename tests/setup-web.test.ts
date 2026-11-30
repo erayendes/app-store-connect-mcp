@@ -9,7 +9,7 @@ import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { runInNewContext, Script } from 'node:vm';
 // Listing the AI apps on this machine asks some of them over their CLI, which
 // takes seconds; the tests that read the state allow for it.
@@ -303,7 +303,7 @@ describe.skipIf(!canListen)('setup --web, in chosen projects', () => {
 
       const body = { scope: 'project', picked: [analytics], projects: [{ path: root, clients: ['claude', 'cursor', 'codex'] }] };
       const planned = await (await post('plan', body)).json();
-      const name = root.split('/').pop();
+      const name = basename(root);
       const claude = planned.plan.find((p: any) => p.client === 'Claude Code');
       expect(claude).toMatchObject({ project: name, add: ['ASC-Analytics', 'ASC-Core'] });
       expect(planned.plan.find((p: any) => p.client === 'Cursor').project).toBe(name);

@@ -31,7 +31,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 // A cycle (profiles.ts names servers through serverName), safe because
@@ -343,8 +343,8 @@ export function projectClients(root: string): McpClient[] {
 export function knownProjects(): { path: string; clients: string[] }[] {
   const seen = new Map<string, Set<string>>();
   const add = (path: string, client: string) => {
-    const dir = path.replace(/\/+$/, '');
-    if (!dir.startsWith('/') || dir === homedir() || /\/\.(claude|codex)\/worktrees\//.test(`${dir}/`)) return;
+    const dir = path.replace(/[\\/]+$/, '');
+    if (!isAbsolute(dir) || dir === homedir() || /[\\/]\.(claude|codex)[\\/]worktrees[\\/]/.test(`${dir}/`)) return;
     // A repository root only: Codex also trusts the folder it makes for every chat outside a project.
     if (!existsSync(join(dir, '.git'))) return;
     seen.set(dir, (seen.get(dir) ?? new Set()).add(client));
@@ -361,7 +361,8 @@ export function knownProjects(): { path: string; clients: string[] }[] {
   } catch {
     // An unreadable ~/.claude.json only means no suggestions from it.
   }
-  for (const m of read(home('.codex', 'config.toml')).matchAll(/^\[projects\."([^"]+)"\]/gm)) add(m[1], 'codex');
+  // A TOML string doubles a Windows path's backslashes.
+  for (const m of read(home('.codex', 'config.toml')).matchAll(/^\[projects\."([^"]+)"\]/gm)) add(m[1].replace(/\\\\/g, '\\'), 'codex');
   const appData = (name: string): string => process.platform === 'darwin' ? home('Library', 'Application Support', name)
     : process.platform === 'win32' ? join(process.env.APPDATA ?? home('AppData', 'Roaming'), name)
       : join(process.env.XDG_CONFIG_HOME ?? home('.config'), name);
