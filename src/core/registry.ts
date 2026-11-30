@@ -449,9 +449,13 @@ export class ToolRegistry {
   }
 
   get(name: string): Operation | undefined {
-    // Prefer the display-name map (handles shortened names); fall back to the
-    // dotted/encoded form for callers that pass the raw operation name.
-    return this.byToolName.get(name) ?? this.ops.get(decodeToolName(name));
+    // Prefer the public name; fall back to the dotted/encoded form, then to a
+    // long name from before 3.5 that was cut with a hash.
+    return (
+      this.byToolName.get(name) ??
+      this.ops.get(decodeToolName(name)) ??
+      [...this.ops.values()].find((op) => isToolNameOf(op, name))
+    );
   }
 
   /** Domains at least one loaded operation belongs to. */

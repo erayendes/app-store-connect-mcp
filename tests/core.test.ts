@@ -293,6 +293,12 @@ describe('tool name encoding', () => {
     expect(compressToolName('apps.builds.list')).toBe('apps__builds__list');
   });
 
+  it('finds a loaded tool by the hash-cut name it had before 3.5', () => {
+    const name = 'beta_groups.beta_recruitment_criterion_compatible_build_check.get';
+    const registry = new ToolRegistry({ operations: [name], readOnly: false });
+    expect(registry.get('beta_groups__beta_recruitment_criterion_compatible_build__1sdmx5')?.name).toBe(name);
+  });
+
   it('still recognises the long name used before 3.5', () => {
     const op = { name: 'app_store_versions.app_store_version_localizations.list' };
     expect(isToolNameOf(op, 'app_store_versions__app_store_version_localizations__list')).toBe(true);
