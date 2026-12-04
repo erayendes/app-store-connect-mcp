@@ -25,12 +25,13 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   renameSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 // A cycle (profiles.ts names servers through serverName), safe because
@@ -130,6 +131,8 @@ export type Target =
       listFile?: { path: string; key: string };
       /** Local inventory for doctor; never starts a client CLI. */
       localFile?: string;
+      /** Environment for every run of the CLI — points Codex at a project's config. */
+      env?: Record<string, string>;
       remove?: (name: string) => string[];
     }
   | {
@@ -150,6 +153,8 @@ export type Target =
        * edit made while it is open is lost. Its process name.
        */
       heldBy?: string;
+      /** A file in the user's project: git keeps its history, so no `.bak` beside it. */
+      inProject?: boolean;
     };
 
 export interface McpClient {
@@ -285,6 +290,136 @@ export const CLIENTS: McpClient[] = [
     ],
   },
 ];
+
+const cliEnv = (t: Extract<Target, { kind: 'cli' }>): NodeJS.ProcessEnv | undefined =>
+  t.env && { ...process.env, ...t.env };
+
+/**
+ * The project a `register --scope project` writes into: the nearest folder
+ * up from `cwd` holding `.git` (a worktree has a `.git` file), as Codex
+ * decides it; `cwd` itself outside a repository.
+ */
+export function projectRoot(cwd = process.cwd()): string {
+  for (let dir = cwd; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return dir;
+    if (dirname(dir) === dir) return cwd;
+  }
+}
+
+/**
+ * Each client's project-level config in `root`, for the clients that have one.
+ * Claude Desktop and Windsurf read only their global file, so they are absent.
+ * Committed with the project, these reach every worktree and teammate; they
+ * hold no credentials, only which profiles to start.
+ */
+export function projectClients(root: string): McpClient[] {
+  const at = (...parts: string[]): string => join(root, ...parts);
+  const codexHome = at('.codex');
+  const targets: Record<string, Target> = {
+    claude: { kind: 'json', label: 'Claude Code', path: at('.mcp.json'), where: '.mcp.json', key: 'mcpServers', inProject: true },
+    // `codex mcp add` writes $CODEX_HOME/config.toml, the same shape as the project file.
+    codex: {
+      kind: 'cli', bin: 'codex', where: '.codex/config.toml', localFile: join(codexHome, 'config.toml'),
+      env: { CODEX_HOME: codexHome },
+      add: (name, spec) => ['mcp', 'add', name, '--', SERVER_COMMAND, ...serverArgs(spec)],
+      list: ['mcp', 'list', '--json'],
+      remove: (name) => ['mcp', 'remove', name],
+    },
+    antigravity: { kind: 'json', path: at('.agents', 'mcp_config.json'), where: '.agents/mcp_config.json', key: 'mcpServers', inProject: true },
+    vscode: { kind: 'json', path: at('.vscode', 'mcp.json'), where: '.vscode/mcp.json', key: 'servers', inProject: true },
+    cursor: { kind: 'json', path: at('.cursor', 'mcp.json'), where: '.cursor/mcp.json', key: 'mcpServers', inProject: true },
+  };
+  return CLIENTS.filter((c) => targets[c.id]).map((c) => ({ ...c, label: c.id === 'claude' ? 'Claude Code' : c.label, targets: [targets[c.id]] }));
+}
+
+/**
+ * Project folders the AI apps on this machine already know, for setup to offer.
+ * Claude Code lists the folders it opened, Codex the ones you trusted, VS Code
+ * and Cursor the workspaces they kept. Antigravity keeps no readable list, so
+ * its projects are added by browsing. Only repository roots are offered: the
+ * home folder, agent worktrees, folders that are gone and Codex's per-chat
+ * folders are left out; any other folder can still be added by browsing.
+ */
+export function knownProjects(): { path: string; clients: string[] }[] {
+  const seen = new Map<string, Set<string>>();
+  const add = (path: string, client: string) => {
+    const dir = path.replace(/[\\/]+$/, '');
+    if (!isAbsolute(dir) || dir === homedir() || /[\\/]\.(claude|codex)[\\/]worktrees[\\/]/.test(`${dir}/`)) return;
+    // A repository root only: Codex also trusts the folder it makes for every chat outside a project.
+    if (!existsSync(join(dir, '.git'))) return;
+    seen.set(dir, (seen.get(dir) ?? new Set()).add(client));
+  };
+  const read = (path: string): string => {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  try {
+    for (const dir of Object.keys(JSON.parse(read(home('.claude.json')) || '{}').projects ?? {})) add(dir, 'claude');
+  } catch {
+    // An unreadable ~/.claude.json only means no suggestions from it.
+  }
+  // A TOML string doubles a Windows path's backslashes.
+  for (const m of read(home('.codex', 'config.toml')).matchAll(/^\[projects\."([^"]+)"\]/gm)) add(m[1].replace(/\\\\/g, '\\'), 'codex');
+  const appData = (name: string): string => process.platform === 'darwin' ? home('Library', 'Application Support', name)
+    : process.platform === 'win32' ? join(process.env.APPDATA ?? home('AppData', 'Roaming'), name)
+      : join(process.env.XDG_CONFIG_HOME ?? home('.config'), name);
+  for (const [app, client] of [['Code', 'vscode'], ['Cursor', 'cursor']] as const) {
+    const storage = join(appData(app), 'User', 'workspaceStorage');
+    let ids: string[] = [];
+    try {
+      ids = readdirSync(storage);
+    } catch {
+      continue;
+    }
+    for (const id of ids) {
+      const folder = /"folder"\s*:\s*"file:\/\/([^"]+)"/.exec(read(join(storage, id, 'workspace.json')))?.[1];
+      if (folder) add(decodeURIComponent(folder), client);
+    }
+  }
+  return [...seen].map(([path, clients]) => ({ path, clients: [...clients] })).sort((a, b) => a.path.localeCompare(b.path));
+}
+
+const SDKS: Record<string, string> = { iphoneos: 'iOS', macosx: 'macOS', appletvos: 'tvOS', watchos: 'watchOS', xros: 'visionOS' };
+const PLATFORMS = ['iOS', 'macOS', 'tvOS', 'watchOS', 'visionOS', 'Android'];
+
+/**
+ * The store platforms a project builds for, read from its files in its root and
+ * one folder down: an Xcode project's SDKs, a Swift package's platforms, and the
+ * `ios/` and `android/` folders cross-platform apps keep. Empty for anything else.
+ */
+export function appPlatforms(root: string): string[] {
+  const found = new Set<string>();
+  const list = (dir: string): string[] => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  const look = (dir: string, name: string) => {
+    if (name === 'ios') found.add('iOS');
+    else if (name === 'android') found.add('Android');
+    else if (name.endsWith('.xcodeproj') || name === 'Package.swift') {
+      let text = '';
+      try {
+        text = readFileSync(join(dir, name, ...(name === 'Package.swift' ? [] : ['project.pbxproj'])), 'utf8');
+      } catch {
+        return;
+      }
+      for (const m of text.matchAll(/SDKROOT = (\w+);/g)) if (SDKS[m[1]]) found.add(SDKS[m[1]]);
+      for (const m of text.matchAll(/\.(iOS|macOS|tvOS|watchOS|visionOS)\(/g)) found.add(m[1]);
+    }
+  };
+  for (const name of list(root)) {
+    look(root, name);
+    if (name.startsWith('.') || ['node_modules', 'worktrees', 'build', 'dist', 'Pods'].includes(name)) continue;
+    for (const inner of list(join(root, name))) look(join(root, name), inner);
+  }
+  return PLATFORMS.filter((p) => found.has(p));
+}
 
 /** The catch-all row. Has no targets, so it always prints and never writes. */
 export const OTHER_CLIENT: McpClient = { id: 'other', label: 'Other / not listed', targets: [] };
@@ -678,7 +813,7 @@ export function readRegistrations(client: McpClient, localOnly = false): Registr
         continue;
       }
       try {
-        const rows = JSON.parse(execFileSync(t.bin, t.list, { encoding: 'utf8' })) as unknown;
+        const rows = JSON.parse(execFileSync(t.bin, t.list, { encoding: 'utf8', env: cliEnv(t) })) as unknown;
         if (!Array.isArray(rows)) throw new Error('Invalid MCP list');
         for (const row of rows) {
           const name = (row as { name?: unknown })?.name;
@@ -1008,7 +1143,7 @@ export function applyToClient(
             ? [...fallback.slice(0, marker), entry.command, ...entry.args as string[]]
             : fallback;
         // JSON CLI arguments can expose non-credential env values in process listings.
-        execFileSync(t.bin, args, { stdio: 'ignore' });
+        execFileSync(t.bin, args, { stdio: 'ignore', env: cliEnv(t) });
       };
       for (const spec of adding) {
         const name = serverName(spec);
@@ -1024,7 +1159,7 @@ export function applyToClient(
             addEntry(name, spec, next);
           } catch (firstError) {
             if (!t.remove || !old?.entry || old.name !== name) throw firstError;
-            try { execFileSync(t.bin, t.remove(name), { stdio: 'ignore' }); }
+            try { execFileSync(t.bin, t.remove(name), { stdio: 'ignore', env: cliEnv(t) }); }
             catch { throw firstError; }
             try {
               addEntry(name, spec, next);
@@ -1058,7 +1193,7 @@ export function applyToClient(
           continue;
         }
         try {
-          execFileSync(t.bin, t.remove(name), { stdio: 'ignore' });
+          execFileSync(t.bin, t.remove(name), { stdio: 'ignore', env: cliEnv(t) });
           record(`rm:${name}`, removeLabel(name), true);
         } catch (err) {
           record(`rm:${name}`, removeLabel(name), false, cliError(err));
@@ -1154,7 +1289,7 @@ function writeJsonServers(
   let doc: Record<string, unknown> = {};
   if (existsSync(t.path)) {
     doc = JSON.parse(readFileSync(t.path, 'utf8')) as Record<string, unknown>;
-    copyFileSync(t.path, `${t.path}.bak`);
+    if (!t.inProject) copyFileSync(t.path, `${t.path}.bak`);
   } else {
     mkdirSync(dirname(t.path), { recursive: true });
   }

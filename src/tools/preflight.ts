@@ -345,14 +345,14 @@ export async function executePreflightTool(
   // --- build ---------------------------------------------------------------
   if (state === 'INVALID_BINARY' || state === 'WAITING_FOR_EXPORT_COMPLIANCE') {
     blocking.push({ check: 'version state', problem: `Version is ${state}; resolve this state before submitting.`,
-      fixWith: state === 'INVALID_BINARY' ? 'app_store_versions__build__set' : 'builds__update' });
+      fixWith: state === 'INVALID_BINARY' ? 'asvs__build__set' : 'builds__update' });
   }
   checked.push('build attached and processed');
   if (!build) {
     blocking.push({
       check: 'build',
       problem: 'No build is attached to this version.',
-      fixWith: 'app_store_versions__build__set (list candidates with apps__builds__list)',
+      fixWith: 'asvs__build__set (list candidates with apps__builds__list)',
     });
   } else {
     const processing = String(build.attributes?.processingState ?? '');
@@ -370,7 +370,7 @@ export async function executePreflightTool(
       blocking.push({
         check: 'build',
         problem: `Build ${build.attributes?.version} has expired.`,
-        fixWith: 'app_store_versions__build__set with a current build',
+        fixWith: 'asvs__build__set with a current build',
       });
     }
 
@@ -393,7 +393,7 @@ export async function executePreflightTool(
     blocking.push({
       check: 'review detail',
       problem: 'No App Store review detail exists: Apple has no contact for this submission.',
-      fixWith: 'app_store_review_details__create',
+      fixWith: 'review_details__create',
     });
   } else {
     const a = review.attributes ?? {};
@@ -404,7 +404,7 @@ export async function executePreflightTool(
       blocking.push({
         check: 'review detail',
         problem: `Review contact is incomplete: ${missing.join(', ')} empty.`,
-        fixWith: 'app_store_review_details__update',
+        fixWith: 'review_details__update',
       });
     }
     // Only when it is required. A blank demo account on an app that does not
@@ -418,7 +418,7 @@ export async function executePreflightTool(
         blocking.push({
           check: 'review detail',
           problem: `demoAccountRequired is true but ${blank.join(' and ')} ${blank.length > 1 ? 'are' : 'is'} empty.`,
-          fixWith: 'app_store_review_details__update',
+          fixWith: 'review_details__update',
         });
       }
     }
@@ -447,7 +447,7 @@ export async function executePreflightTool(
     blocking.push({
       check: 'localizations',
       problem: `No description in ${emptyDescription.length} locale(s): ${emptyDescription.join(', ')}.`,
-      fixWith: 'app_store_version_localizations__update',
+      fixWith: 'asv_locs__update',
     });
   }
   if (emptyKeywords.length) {
@@ -681,21 +681,21 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
   const groupVersions = versionStates.get(`/v1/subscriptionGroups/${encodeURIComponent(group.id)}/versions`) ?? [];
   const approvedGroupExists = groupVersions.some((v) => APPROVED_STATES.has(v.state));
   if (!groupVersion && !approvedGroupExists) {
-    groupFindings.push({ check: 'group version', severity: 'blocking', problem: 'The group has no editable draft version; in-review and approved versions are separate.', fixWith: 'subscription_group_versions__create' });
+    groupFindings.push({ check: 'group version', severity: 'blocking', problem: 'The group has no editable draft version; in-review and approved versions are separate.', fixWith: 'sub_group_vers__create' });
   }
   if (groupVersion && !['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED'].includes(groupVersion.attributes?.state)) {
     groupFindings.push({ check: 'group version state', severity: approvedGroupExists ? 'warning' : 'blocking',
-      problem: `Group version ${groupVersion.id} is ${groupVersion.attributes?.state}. Resolve the rejection or wait for review in App Store Connect; reuse this version.`, fixWith: 'subscription_group_versions__get' });
+      problem: `Group version ${groupVersion.id} is ${groupVersion.attributes?.state}. Resolve the rejection or wait for review in App Store Connect; reuse this version.`, fixWith: 'sub_group_vers__get' });
   } else if (groupVersion && !groupLocs.rows.length && !groupLocs.more) {
-    groupFindings.push({ check: 'group localizations', severity: 'blocking', problem: 'The group draft has no localization.', fixWith: 'subscription_group_localizations_v2__create' });
+    groupFindings.push({ check: 'group localizations', severity: 'blocking', problem: 'The group draft has no localization.', fixWith: 'sub_group_locs_v2__create' });
   }
   for (const loc of groupLocs.rows) {
     if (!String(loc.attributes?.name ?? '').trim()) {
-      groupFindings.push({ check: 'group localizations', severity: 'blocking', problem: `Group localization ${loc.attributes?.locale ?? loc.id} has no display name.`, fixWith: 'subscription_group_localizations_v2__update' });
+      groupFindings.push({ check: 'group localizations', severity: 'blocking', problem: `Group localization ${loc.attributes?.locale ?? loc.id} has no display name.`, fixWith: 'sub_group_locs_v2__update' });
     }
   }
   if (groupMode && !selected.length && !subscriptionsTruncated) {
-    groupFindings.push({ check: 'subscriptions', severity: 'blocking', problem: 'The subscription group has no subscriptions.', fixWith: 'subscriptions__create' });
+    groupFindings.push({ check: 'subscriptions', severity: 'blocking', problem: 'The subscription group has no subscriptions.', fixWith: 'subs__create' });
   }
 
   const subscriptions = [];
@@ -708,20 +708,20 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
     const a = sub.attributes ?? {};
     for (const field of ['name', 'productId', 'subscriptionPeriod']) {
       if (!String(a[field] ?? '').trim()) {
-        add(field, 'blocking', `Subscription ${field} is missing.`, field === 'productId' ? 'subscriptions__create' : 'subscriptions__update');
+        add(field, 'blocking', `Subscription ${field} is missing.`, field === 'productId' ? 'subs__create' : 'subs__update');
       }
     }
     // False is a valid answer. Neither family sharing nor review notes is
     // required by the create schema, so absence alone is only a warning.
-    if (a.familySharable == null) add('family sharing', 'warning', 'Subscription familySharable is unset.', 'subscriptions__update');
-    if (!String(a.reviewNote ?? '').trim()) add('review note', 'warning', 'Subscription reviewNote is empty.', 'subscriptions__update');
+    if (a.familySharable == null) add('family sharing', 'warning', 'Subscription familySharable is unset.', 'subs__update');
+    if (!String(a.reviewNote ?? '').trim()) add('review note', 'warning', 'Subscription reviewNote is empty.', 'subs__update');
 
     const selectedVersion = await selectDraft(`${base}/versions`, 'subscriptionVersions', notes,
       typeof args.version_id === 'string' ? args.version_id : undefined);
     if (!selectedVersion) {
-      add('version', 'blocking', 'No editable draft version; in-review and approved versions are reported separately.', 'subscription_versions__create');
+      add('version', 'blocking', 'No editable draft version; in-review and approved versions are reported separately.', 'sub_vers__create');
     } else if (!['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED'].includes(selectedVersion.attributes?.state)) {
-      add('version state', 'blocking', `Version ${selectedVersion.id} is ${selectedVersion.attributes?.state}. Resolve the rejection or wait for review in App Store Connect; reuse this version.`, 'subscription_versions__get');
+      add('version state', 'blocking', `Version ${selectedVersion.id} is ${selectedVersion.attributes?.state}. Resolve the rejection or wait for review in App Store Connect; reuse this version.`, 'sub_vers__get');
     }
     const locs = selectedVersion
       ? await page(`/v1/subscriptionVersions/${encodeURIComponent(selectedVersion.id)}/localizations`, 200, notes, {
@@ -729,24 +729,24 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
       })
       : { rows: [], more: false };
     if (selectedVersion && !locs.rows.length && !locs.more) {
-      add('localizations', 'blocking', 'The subscription draft has no localization with a display name and description.', 'subscription_localizations_v2__create');
+      add('localizations', 'blocking', 'The subscription draft has no localization with a display name and description.', 'sub_locs_v2__create');
     }
     for (const loc of locs.rows) {
       const missing = ['name', 'description'].filter((f) => !String(loc.attributes?.[f] ?? '').trim());
-      if (missing.length) add('localizations', 'blocking', `Localization ${loc.attributes?.locale ?? loc.id} is missing ${missing.join(' and ')}.`, 'subscription_localizations_v2__update');
+      if (missing.length) add('localizations', 'blocking', `Localization ${loc.attributes?.locale ?? loc.id} is missing ${missing.join(' and ')}.`, 'sub_locs_v2__update');
     }
     if (selectedVersion && !locs.more) {
       const locales = new Set(locs.rows.map((l) => l.attributes?.locale));
       const missing = [...new Set(groupLocs.rows.map((l) => l.attributes?.locale))].filter((l) => l && !locales.has(l));
-      if (missing.length) add('locale coverage', 'warning', `Group locales missing on the subscription: ${missing.join(', ')}.`, 'subscription_localizations_v2__create');
+      if (missing.length) add('locale coverage', 'warning', `Group locales missing on the subscription: ${missing.join(', ')}.`, 'sub_locs_v2__create');
     }
 
     const prices = await page(`${base}/prices`, 1, notes, { 'fields[subscriptionPrices]': 'startDate' }, true);
-    if (!prices.rows.length && !prices.more) add('price', 'blocking', 'The subscription has no price in any territory.', 'subscription_prices__create');
+    if (!prices.rows.length && !prices.more) add('price', 'blocking', 'The subscription has no price in any territory.', 'sub_prices__create');
 
     const plans = await page(`${base}/planAvailabilities`, 5, notes, { 'fields[subscriptionPlanAvailabilities]': 'planType' });
     if (!plans.rows.length && !plans.more) {
-      add('availability', 'blocking', 'The subscription has no plan availability.', 'subscription_plan_availabilities__create');
+      add('availability', 'blocking', 'The subscription has no plan availability.', 'sub_plan_avails__create');
     } else if (plans.rows.length) {
       let hasTerritory = false;
       let incomplete = plans.more;
@@ -755,7 +755,7 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
         hasTerritory ||= territories.rows.length > 0;
         incomplete ||= territories.more;
       }
-      if (!hasTerritory && !incomplete) add('territories', 'blocking', 'No subscription plan availability has an available territory.', 'subscription_plan_availabilities__available_territories__replace');
+      if (!hasTerritory && !incomplete) add('territories', 'blocking', 'No subscription plan availability has an available territory.', 'sub_plan_avails__available_terrs__replace');
     }
 
     let screenshot: any;

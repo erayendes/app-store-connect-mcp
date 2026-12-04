@@ -1,4 +1,5 @@
-import { MACRO_COVERED } from '../generated/profiles-data.js';
+import { MACRO_COVERED, PROFILE_DATA } from '../generated/profiles-data.js';
+import { CORE_SPEC, serverName } from '../clients.js';
 /**
  * Turns generated operations into MCP tool definitions and executes them.
  */
@@ -88,11 +89,59 @@ export function decodeToolName(name: string): string {
  * chars) pass MCP validation but make Claude reject the ENTIRE request with a
  * 400 — every tool in the batch becomes uncallable, not just the long one.
  *
- * Names over 64 chars are truncated and suffixed with a short deterministic
- * hash of the full name to preserve uniqueness. The registry keeps the
- * reverse map (display name -> operation) so dispatch still works.
+ * A client also puts its own prefix in front: Antigravity and Cursor register
+ * `mcp_<server>_<tool>`, Claude Code and Codex `mcp__<server>__<tool>`, and the
+ * whole string must fit 64 or the tool is disabled (#241). So the public name
+ * is shortened with a fixed list of abbreviations and by dropping the parent a
+ * nested segment repeats, then checked against the longest prefix its servers
+ * give it. A name still over that is truncated with a deterministic hash, which
+ * a test keeps from happening to any served tool.
  */
-const MAX_TOOL_NAME = 64;
+const API_TOOL_NAME_LIMIT = 64;
+
+/**
+ * Whole words of a resource name and what they become, applied in this order
+ * (longer phrases first) to every generated operation, so one resource is
+ * spelled one way everywhere. A trailing plural `s` is kept: `versions` -> `vers`.
+ * Add an entry when a new resource does not fit; never remove one, it renames tools.
+ */
+const ABBREVIATIONS: ReadonlyArray<readonly [string, string]> = [
+  ['external_beta', 'ext_beta'],
+  ['internal_beta', 'int_beta'],
+  ['sandbox_testers_clear_purchase_history_request', 'sandbox_clear_history_request'],
+  ['challenges_minimum_platform_versions', 'min_platforms'],
+  ['boolean_rule_results', 'bool_results'],
+  ['number_rule_results', 'num_results'],
+  ['beta_recruitment_criterion_compatible_build_check', 'recruitment_build_check'],
+  ['game_center', 'gc'],
+  ['in_app_purchase', 'iap'],
+  ['app_store_version', 'asv'],
+  ['localization', 'loc'],
+  ['leaderboard', 'lb'],
+  ['matchmaking', 'mm'],
+  ['subscription', 'sub'],
+  ['alternative_distribution', 'alt_dist'],
+  ['custom_product_page', 'cpp'],
+  ['experiment', 'exp'],
+  ['availabilities', 'avails'],
+  ['availability', 'avail'],
+  ['one_time_use', 'otu'],
+  ['background_asset', 'bg_asset'],
+  ['app_store_review', 'review'],
+  ['app_clip', 'clip'],
+  ['default_experience', 'default'],
+  ['encryption_declaration', 'encr_decl'],
+  ['territories', 'terrs'],
+  ['territory', 'terr'],
+  ['equalization', 'equal'],
+  ['automatic', 'auto'],
+  ['beta_feedback', 'feedback'],
+  ['version', 'ver'],
+];
+const ABBREVIATION_RULES = ABBREVIATIONS.map(([full, short]) => [new RegExp(`(^|_)${full}(s?)(?=_|$)`, 'g'), `$1${short}$2`] as const);
+
+const abbreviate = (segment: string): string =>
+  ABBREVIATION_RULES.reduce((s, [rule, short]) => s.replace(rule, short), segment);
 
 function hashToolName(name: string): string {
   let h = 5381;
@@ -102,15 +151,74 @@ function hashToolName(name: string): string {
   return h.toString(36).padStart(7, '0').slice(0, 6);
 }
 
-export function shortenToolName(name: string): string {
-  if (name.length <= MAX_TOOL_NAME) return name;
+export function shortenToolName(name: string, max = API_TOOL_NAME_LIMIT): string {
+  if (name.length <= max) return name;
   const suffix = '_' + hashToolName(name);
-  return name.slice(0, MAX_TOOL_NAME - suffix.length) + suffix;
+  return name.slice(0, max - suffix.length) + suffix;
 }
 
-/** The public tool name Claude sees: MCP-safe and within the API's 64-char cap. */
+const singular = (s: string): string => (s.endsWith('ies') ? s.slice(0, -3) + 'y' : s.replace(/s$/, ''));
+
+/**
+ * `asvs.asv_locs.list` -> `asvs__locs__list`: a nested segment drops the
+ * parent it repeats.
+ */
+export function compressToolName(name: string): string {
+  const segments = name.split('.');
+  return segments
+    .map((seg, i) => {
+      if (i === 0) return seg;
+      const prefix = [singular(segments[i - 1]) + '_', segments[i - 1] + '_'].find(
+        (p) => seg.startsWith(p) && seg.length > p.length
+      );
+      return prefix ? seg.slice(prefix.length) : seg;
+    })
+    .join('__');
+}
+
+let longestPrefix: Map<string, number> | undefined;
+
+/** The room left for an operation's name under the longest `mcp__<server>__` it is served behind. */
+export function toolNameBudget(opName: string): number {
+  if (!longestPrefix) {
+    const prefix = (profile: string) => `mcp__${serverName(profile)}__`.length;
+    const longest = Math.max(...PROFILE_DATA.map((p) => prefix(p.name)));
+    longestPrefix = new Map([['', longest]]);
+    for (const p of PROFILE_DATA) {
+      // `--with-core` folds ASC-Core into any profile's server.
+      const length = p.name === CORE_SPEC ? longest : prefix(p.name);
+      for (const s of p.subProfiles) {
+        for (const op of s.operations) longestPrefix.set(op, Math.max(longestPrefix.get(op) ?? 0, length));
+      }
+    }
+  }
+  return API_TOOL_NAME_LIMIT - (longestPrefix.get(opName) ?? longestPrefix.get('')!);
+}
+
+/** The public tool name the client sees: MCP-safe and short enough for a client's server prefix. */
+const publicNames = new Map<string, string>();
+
 export function toolNameFor(op: { name: string }): string {
-  return shortenToolName(encodeToolName(op.name));
+  // Search calls this for every operation on every query.
+  let name = publicNames.get(op.name);
+  if (name === undefined) publicNames.set(op.name, (name = shortenToolName(readableToolName(op.name), toolNameBudget(op.name))));
+  return name;
+}
+
+/** The abbreviated, compressed name before any hash truncation. */
+export function readableToolName(opName: string): string {
+  return compressToolName(opName.split('.').map(abbreviate).join('.'));
+}
+
+/** True for the public name, the dotted name, or the long name used before names were compressed. */
+export function isToolNameOf(op: { name: string }, raw: string): boolean {
+  return raw === op.name || raw === toolNameFor(op) || legacyToolNames(op).includes(raw);
+}
+
+/** The names a tool had before 3.4.1: the full encoded name and, over 64, its hash-cut form. */
+export function legacyToolNames(op: { name: string }): string[] {
+  const old = encodeToolName(op.name);
+  return [old, shortenToolName(old)];
 }
 
 /**
@@ -300,6 +408,8 @@ export class ToolRegistry {
   private readonly ops = new Map<string, Operation>();
   /** Public tool name (what Claude sends) -> operation. */
   private readonly byToolName = new Map<string, Operation>();
+  /** A name from before 3.4.1 -> operation, so saved prompts and logs keep working. */
+  private readonly byLegacyName = new Map<string, Operation>();
 
   constructor(private readonly options: RegistryOptions) {
     const wanted = new Set([...options.operations, ...(options.extraOperations ?? [])]);
@@ -320,6 +430,7 @@ export class ToolRegistry {
       throw new Error(`Tool name collision on "${toolName}": ${clash.name} vs ${op.name}`);
     }
     this.byToolName.set(toolName, op);
+    for (const name of legacyToolNames(op)) this.byLegacyName.set(name, op);
     return toolName;
   }
 
@@ -351,9 +462,8 @@ export class ToolRegistry {
   }
 
   get(name: string): Operation | undefined {
-    // Prefer the display-name map (handles shortened names); fall back to the
-    // dotted/encoded form for callers that pass the raw operation name.
-    return this.byToolName.get(name) ?? this.ops.get(decodeToolName(name));
+    // The public name, the dotted name, or a name from before 3.4.1.
+    return this.byToolName.get(name) ?? this.ops.get(name) ?? this.byLegacyName.get(name);
   }
 
   /** Domains at least one loaded operation belongs to. */
@@ -400,7 +510,7 @@ export class ToolRegistry {
     if (!op) {
       // A missing tool has three very different causes and the caller cannot
       // tell them apart. Each one points at a different fix.
-      const known = OPERATIONS.find((o) => toolNameFor(o) === name || o.name === decodeToolName(name));
+      const known = OPERATIONS.find((o) => isToolNameOf(o, name) || o.name === decodeToolName(name));
       if (!known) throw new AscApiError(`Unknown tool: ${name}`, 0);
       if (MACRO_COVERED[known.name]) throw new AscApiError(`Use ${MACRO_COVERED[known.name]} on ASC-Core; it replaces ${name}.`, 0);
 

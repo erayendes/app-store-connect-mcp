@@ -14,6 +14,7 @@ import { METADATA_I18N_TOOLS } from '../src/tools/metadata-i18n.js';
 import { AscApiError } from '../src/core/errors.js';
 import { readFileSync } from 'node:fs';
 import { OPERATIONS } from '../src/generated/operations.js';
+import { encodeToolName, toolNameFor } from '../src/core/registry.js';
 
 interface Overrides {
   version?: Record<string, unknown>;
@@ -231,7 +232,7 @@ const runCatalog = (overrides: Record<string, any> = {}, args: Record<string, un
 describe(subscriptionTool, () => {
   it('does not tell an approved group to create an undeletable new draft', async () => {
     const result = await runCatalog({ '/v1/subscriptionGroups/g1/versions': { data: [{ id: 'approved-group', attributes: { version: 1, state: 'APPROVED' } }] } });
-    expect(result.subscriptions[0].findings.some((f: any) => f.fixWith === 'subscription_group_versions__create')).toBe(false);
+    expect(result.subscriptions[0].findings.some((f: any) => f.fixWith === 'sub_group_vers__create')).toBe(false);
     expect(result.subscriptions[0].ready).toBe(true);
   });
   it('gives an actionable group-draft ambiguity error without suggesting version_id', async () => {
@@ -278,17 +279,17 @@ describe(subscriptionTool, () => {
     }, { app: '1', subscription: 's1' });
     const csv = readFileSync('spec/profiles.csv', 'utf8');
     const fixes = [...result.subscriptions[0].findings.map((f: any) => f.fixWith),
-      'subscription_localizations_v2__update', 'subscription_group_localizations_v2__update',
-      'subscription_plan_availabilities__available_territories__replace'];
+      'sub_locs_v2__update', 'sub_group_locs_v2__update',
+      'sub_plan_avails__available_terrs__replace'];
     for (const fix of fixes) {
       if (fix === 'media__upload') {
         expect(csv).toMatch(/core,,media__upload,/);
         continue;
       }
-      const op = OPERATIONS.find((o) => o.name.replaceAll('.', '__') === fix);
+      const op = OPERATIONS.find((o) => toolNameFor(o) === fix);
       expect(op, fix).toBeTruthy();
       expect(op!.readOnly, fix).toBe(false);
-      expect(csv).toMatch(new RegExp(`monetization,subscription,${fix},`));
+      expect(csv).toMatch(new RegExp(`monetization,subscription,${encodeToolName(op!.name)},`));
     }
   });
   it('treats only screenshot 404 as absence and propagates other API errors', async () => {
@@ -325,9 +326,9 @@ describe(subscriptionTool, () => {
     expect((await runCatalog({}, { app, subscription: 's1' })).app).toBe('Example (1)');
   });
   it.each([
-    ['localizations', 'localizations', 'subscription_localizations_v2__create'],
-    ['prices', 'price', 'subscription_prices__create'],
-    ['planAvailabilities', 'availability', 'subscription_plan_availabilities__create'],
+    ['localizations', 'localizations', 'sub_locs_v2__create'],
+    ['prices', 'price', 'sub_prices__create'],
+    ['planAvailabilities', 'availability', 'sub_plan_avails__create'],
     ['appStoreReviewScreenshot', 'review screenshot', 'media__upload'],
   ])('blocks on empty %s', async (relationship, check, fixWith) => {
     const result = await runCatalog({ [relationship === 'localizations' ? '/v1/subscriptionVersions/sv1/localizations' : `/v1/subscriptions/s1/${relationship}`]: { data: relationship === 'appStoreReviewScreenshot' ? null : [] } });
@@ -340,7 +341,7 @@ describe(subscriptionTool, () => {
       '/v1/subscriptionPlanAvailabilities/plan1/availableTerritories': { data: [] },
       '/v1/subscriptionPlanAvailabilities/plan2/availableTerritories': { data: [] },
     });
-    expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ check: 'territories', severity: 'blocking', fixWith: 'subscription_plan_availabilities__available_territories__replace' }));
+    expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ check: 'territories', severity: 'blocking', fixWith: 'sub_plan_avails__available_terrs__replace' }));
   });
   it('checks more than the first plan before concluding there are no territories', async () => {
     const result = await runCatalog({
@@ -368,7 +369,7 @@ describe(subscriptionTool, () => {
     const loc = subscriptionLocale();
     (loc.attributes as any)[field] = ' ';
     const result = await runCatalog({ '/v1/subscriptionVersions/sv1/localizations': { data: [loc] } });
-    expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ severity: 'blocking', problem: `Localization en-US is missing ${field}.`, fixWith: 'subscription_localizations_v2__update' }));
+    expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ severity: 'blocking', problem: `Localization en-US is missing ${field}.`, fixWith: 'sub_locs_v2__update' }));
   });
   it('warns on locales present on the group but missing on the subscription', async () => {
     const result = await runCatalog({ '/v1/subscriptionGroupVersions/gv1/localizations': { data: [groupLocale(), groupLocale('tr')] } });
@@ -378,12 +379,12 @@ describe(subscriptionTool, () => {
   it('blocks both the group and each subscription when group localizations are absent', async () => {
     const result = await runCatalog({ '/v1/subscriptionGroupVersions/gv1/localizations': { data: [] } }, { app: '1', group: 'Premium' });
     expect(result.group.ready).toBe(false);
-    expect(result.group.findings).toEqual([expect.objectContaining({ check: 'group localizations', severity: 'blocking', fixWith: 'subscription_group_localizations_v2__create' })]);
+    expect(result.group.findings).toEqual([expect.objectContaining({ check: 'group localizations', severity: 'blocking', fixWith: 'sub_group_locs_v2__create' })]);
     expect(result.subscriptions[0].ready).toBe(false);
   });
   it('blocks on a group localization missing its display name', async () => {
     const result = await runCatalog({ '/v1/subscriptionGroupVersions/gv1/localizations': { data: [{ id: 'gl1', attributes: { locale: 'tr', name: '' } }] } });
-    expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ severity: 'blocking', fixWith: 'subscription_group_localizations_v2__update' }));
+    expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ severity: 'blocking', fixWith: 'sub_group_locs_v2__update' }));
   });
   it('checks every subscription in a group up to the cap and never follows next', async () => {
     const http = catalogHttp({ '/v1/subscriptionGroups/g1/subscriptions': { data: Array.from({ length: 21 }, (_, i) => catalogSubscription(`s${i}`)), links: { next: '/do-not-follow' } } });
@@ -397,7 +398,7 @@ describe(subscriptionTool, () => {
   it('blocks an empty group', async () => {
     const result = await runCatalog({ '/v1/subscriptionGroups/g1/subscriptions': { data: [] } }, { app: '1', group: 'g1' });
     expect(result.group.ready).toBe(false);
-    expect(result.group.findings[0].fixWith).toBe('subscriptions__create');
+    expect(result.group.findings[0].fixWith).toBe('subs__create');
   });
   it('makes group ready false if any member has a blocking finding', async () => {
     const result = await runCatalog({
@@ -428,7 +429,7 @@ describe(subscriptionTool, () => {
   it('suggests only creating a version when no draft exists and never marks a truncated result ready', async () => {
     const result = await runCatalog({ '/v1/subscriptions/s1/versions': { data: [{ id: 'approved', attributes: { version: 1, state: 'APPROVED' } }] } });
     expect(result.subscriptions[0].ready).toBe(false);
-    expect(result.subscriptions[0].findings.filter((f: any) => f.check === 'version').map((f: any) => f.fixWith)).toEqual(['subscription_versions__create']);
+    expect(result.subscriptions[0].findings.filter((f: any) => f.check === 'version').map((f: any) => f.fixWith)).toEqual(['sub_vers__create']);
     expect(result.subscriptions[0].otherVersions[0].state).toBe('APPROVED');
     const truncated = await runCatalog({ '/v1/subscriptionVersions/sv1/localizations': { data: [subscriptionLocale()], links: { next: '/more' } } });
     expect(truncated.subscriptions[0].ready).toBe(false);
@@ -518,16 +519,16 @@ describe('subscription preflight review regressions', () => {
       const result = await runCatalog({ '/v1/subscriptions/s1/versions': { data: [{ id: 'sv1', attributes: { version: 1, state } }] } }, { app: '1', subscription: 's1', ...(explicit ? { version_id: 'sv1' } : {}) });
       expect(result.subscriptions[0].version.state).toBe(state);
       expect(result.subscriptions[0].ready).toBe(false);
-      expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ check: 'version state', problem: expect.stringContaining(state), fixWith: 'subscription_versions__get' }));
-      expect(result.subscriptions[0].findings.some((f: any) => f.fixWith === 'subscription_versions__create')).toBe(false);
+      expect(result.subscriptions[0].findings).toContainEqual(expect.objectContaining({ check: 'version state', problem: expect.stringContaining(state), fixWith: 'sub_vers__get' }));
+      expect(result.subscriptions[0].findings.some((f: any) => f.fixWith === 'sub_vers__create')).toBe(false);
     }
   });
   it.each(['REJECTED', 'WAITING_FOR_REVIEW', 'IN_REVIEW'])('reports group %s without suggesting another draft', async (state) => {
     const result = await runCatalog({ '/v1/subscriptionGroups/g1/versions': { data: [{ id: 'gv1', attributes: { version: 1, state } }] } }, { app: '1', group: 'g1' });
     expect(result.group.version.state).toBe(state);
     expect(result.group.ready).toBe(false);
-    expect(result.group.findings).toContainEqual(expect.objectContaining({ check: 'group version state', problem: expect.stringContaining(state), fixWith: 'subscription_group_versions__get' }));
-    expect(result.group.findings.some((f: any) => f.fixWith === 'subscription_group_versions__create')).toBe(false);
+    expect(result.group.findings).toContainEqual(expect.objectContaining({ check: 'group version state', problem: expect.stringContaining(state), fixWith: 'sub_group_vers__get' }));
+    expect(result.group.findings.some((f: any) => f.fixWith === 'sub_group_vers__create')).toBe(false);
   });
 });
 

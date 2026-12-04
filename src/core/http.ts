@@ -452,15 +452,15 @@ export const ENTITY_HINT =
  */
 export const REMEDIES: ReadonlyArray<{ match: RegExp; remedy: string }> = [
   {
-    // app_store_version_localizations__create: "Entity with locale: en-US already exists. Try updating."
-    // beta_build_localizations__create: "There is an entity with same 'locale'."
+    // asv_locs__create: "Entity with locale: en-US already exists. Try updating."
+    // beta_build_locs__create: "There is an entity with same 'locale'."
     match: /locale[^.]*already exists|entity with same 'locale'/i,
     remedy:
       'That language already has a localization here. List the existing localizations, take the ' +
       'id of the one for this locale and update it, instead of creating a second one.',
   },
   {
-    // subscription_introductory_offers__create without a country.
+    // sub_introductory_offers__create without a country.
     match: /missing a required relationship[^']*'territory'/i,
     remedy:
       'This is set one country at a time: add relationships.territory (e.g. USA). To set the ' +

@@ -12,6 +12,8 @@ import {
   ToolRegistry,
   toMcpTool,
   toolNameFor,
+  isToolNameOf,
+  encodeToolName,
   type McpToolDefinition,
 } from './core/registry.js';
 import { AscApiError } from './core/errors.js';
@@ -397,7 +399,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
     const wanted = String(raw).trim();
     const reachable = new Set(profileOperations());
     return OPERATIONS.find(
-      (op) => reachable.has(op.name) && (op.name === wanted || toolNameFor(op) === wanted)
+      (op) => reachable.has(op.name) && isToolNameOf(op, wanted)
     );
   };
 
@@ -445,7 +447,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           inputSchema: {
             type: 'object' as const,
             properties: {
-              tool: { type: 'string', description: 'Tool or operation name, e.g. "apps__app_price_schedule__get".' },
+              tool: { type: 'string', description: 'Tool or operation name, e.g. "apps__price_schedule__get".' },
               arguments: { type: 'object', description: "The tool's own arguments, as asc__describe reports them." },
             },
             required: ['tool'],
@@ -464,7 +466,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
 
   /** Why a name the proxy was handed isn't callable here, and where it is. */
   const unreachableMessage = (raw: string): string => {
-    const known = OPERATIONS.find((op) => op.name === raw || toolNameFor(op) === raw);
+    const known = OPERATIONS.find((op) => isToolNameOf(op, raw));
     if (!known) {
       return `Unknown tool "${raw}". Use asc__search_tools (on ASC-Core) to find the right name.`;
     }
@@ -641,11 +643,13 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       // The risk is worked out for every real write, so the audit log rates it even with confirmation off.
       if (audited) {
         const op = registry.get(name);
+        // risk.ts lists a raw tool by its operation, not by its shorter public name.
+        const listed = op ? encodeToolName(op.name) : name;
         // Decided from the risk level alone, before the preview is built:
         // buildWritePreview resolves reference ids over the network, and a
         // `low` write under the default mode must not pay for a prompt it is
         // never going to show.
-        const bodyRisk = riskByBody(name, args);
+        const bodyRisk = riskByBody(listed, args);
         const risk: RiskLevel = bodyRisk
           ? bodyRisk
           : PRICING_TOOL_NAMES.has(name)
@@ -672,7 +676,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         auditRisk = risk;
         const asks =
           (config.confirmWrites !== 'off' || RELEASE_TOOL_NAMES.has(name)) &&
-          (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(name));
+          (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(listed));
         // Release and media writes are approved against a plan snapshot, so each call is asked.
         const series = !RELEASE_TOOL_NAMES.has(name) && !MEDIA_TOOL_NAMES.has(name);
         if (asks && series && continuations.covers(request.params.name, request.params.arguments)) {
@@ -1058,14 +1062,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
  * would put us back where we started.
  */
 export function createUnknownProfileServer(spec: string, reason?: string): Server {
-  const message = unknownProfileMessage(spec, reason);
-
-  const server = new Server(
-    { name: spec ? serverName(spec) : 'app-store-connect-mcp', version: VERSION },
-    { capabilities: { tools: {} } }
-  );
-
-  const tool = {
+  return createNoticeServer(spec ? serverName(spec) : 'app-store-connect-mcp', {
     name: 'asc__profile_unknown',
     description:
       (spec
@@ -1073,15 +1070,37 @@ export function createUnknownProfileServer(spec: string, reason?: string): Serve
           `not exist — renamed, removed or mistyped.`
         : `This MCP server is configured with no App Store Connect profile, which Heimdall no longer serves.`) +
       ` It carries no other tools. Call this for the current profiles and the fix to tell the user about.`,
-    inputSchema: { type: 'object' as const, properties: {} },
-    annotations: { readOnlyHint: true },
-  };
+  }, unknownProfileMessage(spec, reason));
+}
 
-  server.setRequestHandler('tools/list', async () => ({ tools: [tool] }));
+/**
+ * A profile server started on a computer with no App Store Connect key — a
+ * teammate opening a project whose `.mcp.json` registers Heimdall, most often.
+ * Same reasoning as above: one tool that says what to do, not a failed server.
+ */
+export function createSetupNeededServer(spec: string): Server {
+  return createNoticeServer(serverName(spec), {
+    name: 'asc__setup_needed',
+    description:
+      'This App Store Connect MCP server has no App Store Connect key on this computer, so it carries ' +
+      'no other tools. Call this for what to tell the user.',
+  }, SETUP_NEEDED);
+}
+
+export const SETUP_NEEDED =
+  `Heimdall has no App Store Connect key on this computer.\n\n` +
+  `To use App Store Connect here, the user runs \`npx -y ${PACKAGE} setup\` in a terminal ` +
+  `and restarts the client. Never ask them for the key or read it yourself.\n\n` +
+  `If this server came with a project they share and they do not use App Store Connect, ` +
+  `they can turn it off in the client's MCP settings (in Claude Code: /mcp).`;
+
+function createNoticeServer(serverId: string, tool: { name: string; description: string }, message: string): Server {
+  const server = new Server({ name: serverId, version: VERSION }, { capabilities: { tools: {} } });
+  const listed = { ...tool, inputSchema: { type: 'object' as const, properties: {} }, annotations: { readOnlyHint: true } };
+  server.setRequestHandler('tools/list', async () => ({ tools: [listed] }));
   server.setRequestHandler('tools/call', async () => ({
     content: [{ type: 'text' as const, text: message }],
   }));
-
   return server;
 }
 

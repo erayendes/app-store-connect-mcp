@@ -9,7 +9,7 @@ Most people never need this page: [setup](SETUP_en.md) saves everything Heimdall
 **Setup asks the two you are most likely to want**, and saves the answers next to your key, so every profile reads them and no app config is touched:
 
 - **How careful Heimdall is with changes:** ask before risky changes (the default), ask before every change, or read-only. `npx -y @erayendes/asc-mcp register --read-only` (or `--confirm`, `--confirm-risky`) sets the same answer without the key, so your AI app can do it for you. A flag or environment variable below still wins, and can only make it stricter.
-- **How review replies sound**, asked when you pick review replies: brand voice, phrases a reply must never use and the support URL. The `ASC_REVIEWS_*` variables below still win.
+- **How review replies sound**, asked by the terminal setup when you pick review replies: brand voice, phrases a reply must never use and the support URL. The browser setup leaves this out; tell your AI app how replies should sound instead. The `ASC_REVIEWS_*` variables below still win.
 
 `asc__status` shows the mode in effect. Restart your AI app after changing it.
 

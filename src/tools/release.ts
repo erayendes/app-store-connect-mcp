@@ -223,7 +223,7 @@ export async function executeReleaseTool(
   if (!versionPlatform) {
     throw new AscApiError(
       `Apple returned no platform for version ${preflight.version}, and a review submission ` +
-        `has to name one. Read the version with app_store_versions__get to see what Apple ` +
+        `has to name one. Read the version with asvs__get to see what Apple ` +
         `reports, then try again — submitting without it would guess, and a submission ` +
         `created for the wrong platform is accepted and silently wrong.`,
       0

@@ -29,33 +29,35 @@ npx -y @erayendes/asc-mcp setup
 
 ### Kimlik bilgisini bir kez kaydedin — Setup sihirbazı
 
-Sihirbaz, tarayıcıda da terminalde de, sizin düşüneceğiniz sırayla sorar:
+Tarayıcıdaki sihirbaz dört adımdan oluşur; ardından tamamlanma ekranı gelir:
 
-1. **Neye ihtiyacınız var.** [Profil](PROFILES_tr.md) seçicinin her satırı araç sayısını ve kabaca token maliyetini gösterir; `[Admin key]` ve `[vendor no.]` bunlardan birini isteyen satırları işaretler. Toplam, seçtikçe gösterilir.
+1. **Where should Heimdall go?** Her yapay zekâ uygulamasının genel ayarlarını kullanmak için **All projects**, belirli proje klasörlerine kurmak için **Chosen projects** seçeneğini seçin. Chosen projects, yapay zekâ uygulamalarınızın açtığı projeleri tek listede gösterir; istediklerinizi işaretleyin.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step1.png" alt="Tarayıcıda kurulum, 1. adım: her profil araç sayısı ve token maliyetiyle; Monetization açık, iki alt profili seçili" width="560">
 
-2. **Anahtarınız.** Seçtiklerinize göre bunları karşılayan en dar anahtar [rolünü](ROLES_tr.md) söyler. Kayıtlı bir anahtar varsa önce o önerilir, Admin olup olmadığıyla birlikte. Yeni anahtarda `Key ID` ve `Issuer ID` yazarken kontrol edilir, `.p8` yolunu alır (sürükle-bırak da olur) ve hepsini Apple'a doğrulatır; Apple reddederse yeniden girersiniz. `Vendor number` yalnızca satış ve finans raporlarını seçtiyseniz sorulur.
+2. **What should Heimdall help with?** [Profil](PROFILES_tr.md) seçicinin her satırı araç sayısını ve kabaca token maliyetini gösterir; `[Admin key]` ve `[vendor no.]` bunlardan birini isteyen satırları işaretler. Toplam, seçtikçe gösterilir. Birden fazla proje seçtiğinizde her projenin kendi sekmesi olur ve her birine ayrı profiller seçebilirsiniz. **Apply to all projects**, açık sekmedeki seçimleri seçili tüm projelere kopyalar. Heimdall kurulu bir proje mevcut profilleriyle, yeni bir proje ise ilk projenin seçimleriyle başlar.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step2.png" alt="2. adım: sayfa, seçtiklerinize göre hangi rolde anahtar oluşturacağınızı ve nasıl oluşturacağınızı söyler; .p8 dosyasını sürükle-bırakla alır" width="560">
 
-3. **Yapay zekâ uygulamalarınız.** Cihazınızda kurulu olanları bulur. Doğrudan düzenlenen ayar dosyalarının önce yedeği alınır. Claude Desktop açıkken kendi ayarlarını geri yazdığı için kurulum önce onu kapatmanızı ister. Kurulumu Claude Desktop'ın içinden çalıştırıyorsanız, Desktop'ı da kapsaması için Desktop'ı kapatıp kurulumu Terminal'den çalıştırın.
+3. **Your App Store Connect key.** Tüm projelerde seçtiklerinize göre bunları karşılayan en dar anahtar [rolünü](ROLES_tr.md) söyler. Kayıtlı bir anahtar varsa önce o önerilir, Admin olup olmadığıyla birlikte. Yeni anahtarda `Key ID` ve `Issuer ID`'yi ve `.p8` yolunu alır (sürükle-bırak da olur) ve hepsini Apple'a doğrulatır; Apple reddederse yeniden girersiniz. `Vendor number` yalnızca satış ve finans raporlarını seçtiyseniz sorulur.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step3.png" alt="3. adım: bu bilgisayarda bulunan yapay zekâ uygulamaları, her biri işaretli" width="560">
 
-4. **Plan.** Her uygulamada neyin değişeceği gösterilir ve bir kez onay istenir.
+4. **Check before installing.** Plan, her proje için Heimdall'ın hangi yapay zekâ uygulamalarına ekleneceğini (**+**), hangilerinde kalacağını veya hangilerinden kaldırılacağını (**−**) gösterir. Eklenen veya kaldırılan alt profiller dâhil profil değişiklikleri tek listede yer alır. **Which AI apps should get Heimdall?** altında uygulamaları seçili tüm projeler için bir kez seçersiniz. Ardından **How careful should Heimdall be with changes?** sorusunda riskli değişikliklerden önce onay (varsayılan), her değişiklikten önce onay veya salt okunur modu seçebilirsiniz. Planı gözden geçirip **Install** düğmesine tıklayın.
 
    <!-- Absolute URL on purpose: npm does not rewrite relative image paths. -->
    <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step4.png" alt="4. adım: her uygulamaya neyin ekleneceği, Apply ve Cancel düğmeleriyle" width="560">
 
-Setup anahtar bilgilerini kaydetmeden önce Apple'a doğrular. Apple'ın reddettiği anahtar kaydedilmez; Apple'a ulaşılamazsa setup bunu söyler ve bilgileri yine de kaydeder. Profiller uygulamalara yazılmadan önce ise plan gösterilir ve bir kez onay istenir.
+Tarayıcıda **Install** düğmesine tıklamadan hiçbir şey yazılmaz. Setup anahtar bilgilerini kaydetmeden önce Apple'a doğrular. Apple'ın reddettiği anahtar kaydedilmez; Apple'a ulaşılamazsa setup bunu söyler ve kurulumu başlattığınızda bilgileri yine de kaydeder.
 
-Bittiğinde uygulamanızı yeniden başlatın ve *"App Store Connect bağlantısını kontrol et"* deyin.
+Doğrudan düzenlenen ayar dosyalarının önce yedeği alınır. Claude Desktop açıkken kendi ayarlarını geri yazdığı için kurulum önce onu kapatmanızı ister. Kurulumu Claude Desktop'ın içinden çalıştırıyorsanız, Desktop'ı da kapsaması için Desktop'ı kapatıp kurulumu Terminal'den çalıştırın.
 
-Setup sonunda, kaydettiğiniz profillere göre seçilmiş ve AI uygulamanıza kopyalayabileceğiniz üç hazır istem gösterilir. Başarılı bir `asc__status` bağlantı kontrolü de üç örnek döndürür. Örneğin monetization profili, abonelik fiyatlarını okumayı ve abonelik kataloğunu kontrol etmeyi önerir.
+Tamamlanma ekranı sıradaki adımı açıklar: uygulamanızı yeniden başlatın ve *"App Store Connect bağlantısını kontrol et"* deyin. Kaydettiğiniz profillere göre seçilmiş üç örnek dâhil, istemlerin kopyalama düğmeleri vardır. Başarılı bir `asc__status` bağlantı kontrolü de üç örnek döndürür. Örneğin monetization profili, abonelik fiyatlarını okumayı ve abonelik kataloğunu kontrol etmeyi önerir.
+
+Ayrıca birkaç ipucu sunar: isteğinizi günlük dille anlatın; riskli değişiklikler onayınızı bekler; bir araç eksikse hangi profilde olduğunu sorun ve setup'ı yeniden çalıştırın; bir sorun olduğunda `doctor` komutunu kullanın.
 
 ### API anahtarınız yoksa
 
@@ -79,7 +81,7 @@ Uygulamalarınızı bulmak, bütün araçlarda aramak, ekran görüntüsü ve vi
 
 ### Nereye kaydedilir
 
-Hiçbir yapay zekâ uygulaması ortak bir config dosyasını paylaşmaz. `setup`, profillerinizi ASC-Core'la birlikte bulduğu her uygulamaya kaydeder. Böylece her defasında ayrı ayrı işlem yapmanıza gerek kalmaz.
+Hiçbir yapay zekâ uygulaması ortak bir config dosyasını paylaşmaz. `setup`, profillerinizi ASC-Core'la birlikte seçtiğiniz her uygulamaya kaydeder. Böylece her defasında ayrı ayrı işlem yapmanıza gerek kalmaz.
 
 | Uygulama | Nereye | Nasıl yazılır |
 |:--|:--|:--|
@@ -91,11 +93,27 @@ Hiçbir yapay zekâ uygulaması ortak bir config dosyasını paylaşmaz. `setup`
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` | doğrudan düzenlenir |
 | VS Code | kullanıcı MCP config'i | `code --add-mcp` |
 
+### Yalnızca bir projede
+
+Heimdall'ı belirli projelerde kullanmak için tarayıcıdaki kurulumun başında **Chosen projects** seçeneğini seçin. Yapay zekâ uygulamalarınızın açtığı projeler tek listede görünür. Her satırda projenin adı, kuruluysa **Heimdall installed** etiketi, yolu ve Xcode projesinden veya `Package.swift` dosyasından okunan hedef Apple platformları gösterilir: iOS, macOS, tvOS, watchOS veya visionOS. Metne ve platforma göre filtreleyip projelerinizi işaretleyin. **+ Add project**, başka bir klasör eklemek için macOS klasör seçicisini açar.
+
+İkinci adımda her projenin profillerini seçin; **Apply to all projects**, açık sekmedeki seçimleri seçili tüm projelere kopyalar. Yapay zekâ uygulamaları dördüncü adımda bir kez seçilir ve seçili tüm projelerde geçerli olur. Heimdall kurulu bir projenin işaretini kaldırmak, Heimdall'ı o projeden kaldırır; bu işlem **Install** düğmesine tıklamadan önce dördüncü adımdaki planda gösterilir.
+
+Profilleri terminalden ya da yapay zekâ uygulamanızdan kaydetmek için proje içinde şu komutu çalıştırın:
+
+```bash
+npx -y @erayendes/asc-mcp register analytics --scope=project
+```
+
+Bu komut deponun kök klasörüne projenin kendi dosyalarını yazar: `.mcp.json` (Claude Code bunları başlatmadan önce bir kez sorar; tüm projeler için de kayıtlı bir profilde o kayıt geçerli olur), `.codex/config.toml` (Codex bunu yalnızca güvendiğiniz projelerde okur), `.agents/mcp_config.json` (Antigravity), `.cursor/mcp.json` ve `.vscode/mcp.json`. Claude Desktop ve Windsurf'te proje dosyası yoktur. Dosyaları commit'lediğinizde her worktree aynı sunuculara sahip olur. İçlerinde anahtar yoktur: projeyi anahtarsız açan bir ekip arkadaşı, `setup`'ı çalıştırmasını ya da sunucuyu kapatmasını söyleyen tek bir araç görür. Anahtarınız yine `setup`'tan gelir, her bilgisayarda bir kez.
+
 ### Tarayıcıda ya da terminalde
 
 `setup` önce tarayıcıda mı terminalde mi devam etmek istediğinizi sorar. Tarayıcıyı öneririz.
 
-Adımlar aynı, yalnızca daha rahat: neye ihtiyacınız olduğunu seçersiniz, sayfa hangi anahtarı oluşturmanız gerektiğini söyler, `.p8` dosyasını sayfaya sürüklersiniz ve hiçbir şey kaydedilmeden önce neyin değişeceğini görürsünüz.
+Tarayıcıda Heimdall'ın nereye kurulacağını ve her projenin ihtiyacını seçersiniz, sayfa hangi anahtarı oluşturmanız gerektiğini söyler, `.p8` dosyasını sayfaya sürüklersiniz. **Install** düğmesi herhangi bir şeyi kaydetmeden önce yapay zekâ uygulamalarınızı seçip değişiklikleri gözden geçirirsiniz.
+
+Yorum yanıtlarını seçtiğinizde yanıtların nasıl yazılacağını yalnızca terminal kurulumu sorar: marka dili, yanıtlarda hiç kullanılmaması gereken ifadeler ve destek URL'si. Tarayıcı bunları sormaz; yanıtların nasıl yazılmasını istediğinizi yapay zekâ uygulamanıza söyleyin.
 
 - Sayfa yalnızca sizin bilgisayarınızda (`127.0.0.1`) ve tek kullanımlık bir linkle açılır. İş bitince ya da 30 dakika kullanılmazsa kendiliğinden kapanır.
 - Anahtarınız terminaldeki gibi saklanır. Ayrıntısı [Güvenlik](../.github/SECURITY.md) sayfasında.

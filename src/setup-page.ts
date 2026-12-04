@@ -1,42 +1,6 @@
-/**
- * The page `setup --web` serves. One self-contained document: no external
- * script, font or stylesheet, so it works offline and loads nothing the CSP
- * would have to allow. The token arrives in the URL and is moved into memory
- * and out of the address bar on load.
- *
- * Needs come first: what the user picks decides which key role to create and
- * which extra values to look up, so they are told before they make the key,
- * not after.
- *
- * Built from the Kortext design system (setup-tokens.ts): its tokens, its
- * buttons, inputs and drawn checkbox. The page adds layout only — no colour,
- * size or radius of its own.
- */
+/** Self-contained page served by setup --web. The token stays in memory after load. */
 import { DESIGN_TOKENS } from './setup-tokens.js';
 import { PACKAGE } from './clients.js';
-
-// Sibling projects, in this order. No url = not released yet.
-const SIBLINGS: { name: string; what: string; url?: string }[] = [
-  { name: 'Mogut', what: 'Read-only App Store growth MCP: keywords, competitors, reviews and pricing.' },
-  { name: 'Kortext', what: 'The project brain for AI-driven development.', url: 'https://github.com/erayendes/kortext' },
-  { name: 'Cogitors', what: 'Codex, Claude and Antigravity deliberate and reach one reasoned decision.', url: 'https://github.com/erayendes/cogitors' },
-  { name: 'Krafta', what: 'Check interfaces against explicit design rules, in CI or in agent review.', url: 'https://github.com/erayendes/krafta' },
-  { name: 'Oduncu', what: 'Silent-executor skill for coding agents.', url: 'https://github.com/erayendes/oduncu' },
-  { name: 'Madenci', what: 'Minimal-code mode for coding agents: the smallest complete change.', url: 'https://github.com/erayendes/madenci' },
-  { name: 'Mimir', what: 'AI usage limits in your macOS menu bar.', url: 'https://github.com/erayendes/mimir' },
-  { name: 'Delling', what: 'A light, dark and auto theme switcher for any web page.', url: 'https://github.com/erayendes/themeSwitcher' },
-];
-
-const GITHUB_MARK = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
-
-function siblingCard(s: (typeof SIBLINGS)[number], i: number): string {
-  const cls = i === 0 ? 'sib lead-sib' : 'sib';
-  const inner = `<span class="name">${s.name}</span><span class="what">${s.what}</span>`
-    + `<span class="foot"><span>MIT · free</span>${s.url ? GITHUB_MARK : '<span>in development</span>'}</span>`;
-  return s.url
-    ? `<a class="${cls}" href="${s.url}" target="_blank" rel="noreferrer">${inner}</a>`
-    : `<div class="${cls}">${inner}</div>`;
-}
 
 export const SETUP_PAGE = `<!doctype html>
 <html lang="en">
@@ -47,71 +11,97 @@ export const SETUP_PAGE = `<!doctype html>
 <style>
 ${DESIGN_TOKENS}
 
-/* ---------- the setup page: layout only, every value a token ---------- */
-.layout { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 760px) 280px; gap: var(--sp-6); align-items: start; }
+.layout { max-width: 820px; margin: 0 auto; }
 main { padding: var(--sp-6) var(--sp-4); display: grid; gap: var(--sp-4); }
-@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); max-width: 760px; gap: 0; } }
-
-/* Also from Milowda: Kortext's sibling cards, as a sidebar. */
-.sibs { padding: calc(var(--sp-6) + 6px) var(--sp-4) var(--sp-6) 0; display: grid; gap: var(--sp-2); }
-@media (max-width: 960px) { .sibs { padding: 0 var(--sp-4) var(--sp-6); } }
-.sibs-head { font-size: var(--fs-label); color: var(--fg-muted); margin-bottom: var(--sp-1); }
-.sibs-head a { color: inherit; }
-.sibs-head a:hover { color: var(--fg); }
-.sib { display: flex; flex-direction: column; gap: 3px; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border);
-  border-radius: var(--r-lg); background: var(--bg-subtle); text-decoration: none; }
-.sib.lead-sib { border-color: var(--border-strong); }
-a.sib:hover { border-color: var(--border-strong); background: var(--bg-muted); }
-.sib .name { font-size: var(--fs-ui); color: var(--fg); font-weight: 500; }
-.sib .what { font-size: var(--fs-label); color: var(--fg-muted); }
-.sib .foot { display: flex; justify-content: space-between; align-items: center; padding-top: var(--sp-2); font-size: var(--fs-micro); color: var(--fg-muted); }
-a.sib:hover .foot svg { color: var(--fg); }
 header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 h1 { font-size: var(--fs-title); font-weight: 600; margin: 0; flex: 1; }
+section { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); }
+h2 { font-size: var(--fs-heading); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: baseline; }
+h2 .n { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); font-weight: 500; white-space: nowrap; }
+h2 .n.done { color: var(--green); }
+.stepback { font: inherit; line-height: 1; background: none; border: 0; padding: 0 var(--sp-1); color: var(--fg-muted); cursor: pointer; }
+.stepback:hover { color: var(--fg); }
+.lead { margin: 0 0 var(--sp-4); color: var(--fg-secondary); }
+.eyebrow { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 var(--sp-2); }
 .note { margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: var(--fs-ui);
   color: var(--fg); background: var(--amber-bg); border: 1px solid var(--amber-border); }
 .dry { font-size: var(--fs-ui); color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber-border);
   border-radius: var(--r-pill); padding: 0 var(--sp-2); }
-section { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); }
-section.locked { opacity: .5; pointer-events: none; }
-h2 { font-size: var(--fs-heading); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: baseline; }
-h2 .n { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); font-weight: 500; }
-h2 .n.done { color: var(--green); }
-.lead { margin: 0 0 var(--sp-4); color: var(--fg-secondary); }
-.eyebrow { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 var(--sp-2); }
 
-.list { border-top: 1px solid var(--border); }
-.info-pill { font-size: var(--fs-micro); font-weight: 500; color: var(--blue); background: var(--blue-bg); border: 1px solid var(--blue-border);
-  border-radius: var(--r-pill); padding: 0 var(--sp-2); white-space: nowrap; }
-.pills { display: inline-flex; gap: var(--sp-1); margin-left: var(--sp-2); vertical-align: 1px; }
-.parts-head { font-size: var(--fs-ui); font-weight: 500; color: var(--fg-secondary); margin: 0 0 var(--sp-1); }
-.item { border-bottom: 1px solid var(--border); }
-.item:last-child { border-bottom: 0; }
-.item-head { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-2) var(--sp-2); cursor: pointer;
-  border-radius: var(--r-sm); transition: background var(--speed) var(--ease); }
-.item-head:hover { background: var(--bg-hover); }
-.item-text { flex: 1; min-width: 0; }
-.item .title { font-weight: 500; }
-.item .plain { font-weight: 400; color: var(--fg-secondary); }
-.item .does { font-size: var(--fs-ui); color: var(--fg-muted); }
-.item .meta { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); white-space: nowrap; margin-top: 2px; }
-.item-head .kx-req-check { top: 3px; }
-.chev.blank { visibility: hidden; }
-.chev { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); width: var(--sp-4); text-align: center; flex: none;
-  transition: transform var(--speed) var(--ease); }
-.item.open .chev { transform: rotate(90deg); }
-.item-body { padding: 0 var(--sp-2) var(--sp-3) calc(16px + var(--sp-3) + var(--sp-2)); display: grid; gap: var(--sp-2); }
-.need-pill { font-size: var(--fs-micro); font-weight: 500; color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber-border);
-  border-radius: var(--r-pill); padding: 0 var(--sp-2); white-space: nowrap; }
-.parts { display: grid; gap: var(--sp-1); }
-.part { display: flex; gap: var(--sp-2); align-items: flex-start; font-size: var(--fs-ui); cursor: pointer; padding: var(--sp-1) 0; }
-.part .name { font-family: var(--font-mono); font-size: var(--fs-label); }
-.part .count { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); }
-.part .h { color: var(--fg-muted); }
-.part { margin: 0 calc(-1 * var(--sp-2)); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); transition: background var(--speed) var(--ease); }
-.part:hover { background: var(--bg-hover); }
+.row.nav { justify-content: flex-end; margin-top: var(--sp-5); }
+.nav-start { display: flex; align-items: center; gap: var(--sp-2); flex: 1; flex-wrap: wrap; }
+.nav [data-why] { overflow-wrap: anywhere; }
+#pcount { margin-top: var(--sp-2); }
+.frow { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin-top: var(--sp-3); }
+.frow .input, #manual .input { flex: 1 1 var(--sp-6); }
+.platforms { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
+.plat, .pf { border-radius: var(--r-pill); padding: 0 var(--sp-2); }
+.plat { font-size: var(--fs-micro); font-weight: 500; color: var(--blue); background: var(--blue-bg); border: 1px solid var(--blue-border); }
+.pf { font: inherit; font-size: var(--fs-label); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--fg-secondary); cursor: pointer; }
+.pf[aria-pressed=true] { background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue); font-weight: 500; }
+.box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); }
+.plist { margin-top: var(--sp-2); }
+.pr { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-2) var(--sp-3); cursor: pointer; }
+.pr + .pr { border-top: 1px solid var(--border); }
+.pr:hover, .part:hover { background: var(--bg-hover); }
+.pr .top { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.pr .nm, .prof .t { font-weight: 500; overflow-wrap: anywhere; }
+.pr .has { font-size: var(--fs-micro); color: var(--green); }
+.pr .platforms { margin-top: var(--sp-1); }
+.grow, .prof .pt { flex: 1; min-width: 0; }
+.ppath, .papp .path, .approw .path { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--fg-muted); overflow-wrap: anywhere; }
+.empty { padding: var(--sp-4); color: var(--fg-muted); font-size: var(--fs-ui); }
+
+.tabs { display: flex; gap: var(--sp-1); flex-wrap: wrap; border-bottom: 1px solid var(--border); margin: var(--sp-2) 0 var(--sp-3); }
+.tab { font: inherit; font-size: var(--fs-ui); background: none; border: 0; border-bottom: 2px solid transparent;
+  padding: var(--sp-2) var(--sp-3); color: var(--fg-secondary); cursor: pointer; margin-bottom: -1px; overflow-wrap: anywhere; }
+.tab .tc { font-family: var(--font-mono); font-size: var(--fs-micro); font-weight: 400; background: var(--bg-muted);
+  border: 1px solid var(--border); border-radius: var(--r-pill); padding: 0 var(--sp-2); margin-left: var(--sp-1); }
+.tab[aria-pressed=true] { color: var(--fg); border-bottom-color: var(--fg); font-weight: 500; }
+.prof { padding: var(--sp-2) var(--sp-4); }
+.prof + .prof { border-top: 1px solid var(--border); }
+.prof .ph { display: flex; gap: var(--sp-3); align-items: flex-start; cursor: pointer; }
+.prof .plain { font-weight: 400; color: var(--fg-secondary); }
+.prof .does, .part .h { color: var(--fg-muted); font-size: var(--fs-ui); }
+.prof .meta, .part .name, .part .count { font-family: var(--font-mono); font-size: var(--fs-label); }
+.prof .meta, .part .count { color: var(--fg-muted); }
+.prof .meta { white-space: nowrap; }
+.parts { margin: var(--sp-2) 0 var(--sp-1) calc(var(--sp-4) + var(--sp-3)); }
+.part { display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-2) 0; cursor: pointer; font-size: var(--fs-ui); }
+.part + .part { border-top: 1px solid var(--border); }
+.need-pill { display: inline-block; margin-left: var(--sp-1); font-size: var(--fs-micro); color: var(--amber);
+  background: var(--amber-bg); border: 1px solid var(--amber-border); border-radius: var(--r-pill); padding: 0 var(--sp-2); white-space: nowrap; }
+.totals { margin-top: var(--sp-3); font-size: var(--fs-ui); color: var(--fg-secondary); }
+
+.panel, .pgroup, .next { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg); padding: var(--sp-3) var(--sp-4); }
+.panel { margin-top: var(--sp-5); }
+.panel .help { margin: 0 0 var(--sp-1); }
+.panel .more-clients { margin-top: var(--sp-2); }
+#projectApps { display: flex; gap: 0 var(--sp-5); flex-wrap: wrap; }
+#projectApps .opt { border-top: 0; }
+.pgroup { margin-top: var(--sp-3); }
+.ptitle { font-size: var(--fs-body); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+.papp, .approw { font-size: var(--fs-ui); color: var(--fg-secondary); }
+.papp { margin-top: var(--sp-2); }
+.approw { display: flex; gap: var(--sp-2) var(--sp-4); flex-wrap: wrap; margin: var(--sp-1) 0 var(--sp-2); }
+.prows { list-style: none; padding: 0; margin: var(--sp-1) 0 0; font-family: var(--font-mono); font-size: var(--fs-label); overflow-wrap: anywhere; }
+.prows .sub { padding-left: var(--sp-4); }
+.rnote { color: var(--fg-muted); font-size: var(--fs-micro); overflow-wrap: anywhere; }
+.same { color: var(--fg-muted); font-size: var(--fs-ui); }
+.same:empty, .nav .msg:empty { display: none; }
+.next { margin-top: var(--sp-4); }
+.next ol, .next ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-5); color: var(--fg-secondary); }
+.next li { margin: var(--sp-1) 0; }
+.tips li { margin: var(--sp-2) 0; }
+.qwrap { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; margin: var(--sp-1) var(--sp-1) var(--sp-1) 0; vertical-align: middle; }
+.copy { font: inherit; font-size: var(--fs-micro); color: var(--fg-muted); background: none; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0 var(--sp-2); cursor: pointer; }
+.copy:hover { color: var(--fg); border-color: var(--border-strong); }
+.q { font-family: var(--font-mono); font-size: var(--fs-label); background: var(--bg-inset); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 0 var(--sp-2); overflow-wrap: anywhere; }
 .saved { border-top: 1px solid var(--border); margin-top: var(--sp-3); padding-top: var(--sp-3); }
 .saved .msg { margin: var(--sp-1) 0 var(--sp-2); }
+.saved .reuse-actions { margin-top: 0; }
 .role-tag { font-size: var(--fs-ui); color: var(--fg-muted); margin-left: var(--sp-2); }
 
 .need { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-4); }
@@ -131,12 +121,13 @@ textarea.help { color: var(--fg); }
 label.field { display: block; margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-ui); font-weight: 500; }
 label.field .hint { font-weight: 400; color: var(--fg-muted); }
 .input { width: 100%; }
-textarea.input { height: auto; min-height: 96px; padding: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-label); resize: vertical; }
+textarea.input { height: auto; min-height: calc(var(--sp-6) * 3); padding: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-label); resize: vertical; }
 .drop { border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-4); text-align: center;
   color: var(--fg-muted); background: var(--bg); cursor: pointer; font-size: var(--fs-ui); }
 .drop:hover, .drop.over { border-color: var(--border-hover); background: var(--bg-hover); }
 .drop.has { border-style: solid; color: var(--fg); }
-.drop:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.drop.locked { cursor: default; pointer-events: none; }
+.drop:focus-visible { outline: none; box-shadow: 0 0 0 var(--sp-1) var(--accent-ring); }
 
 .row { display: flex; gap: var(--sp-2); align-items: center; margin-top: var(--sp-3); flex-wrap: wrap; }
 .msg { font-size: var(--fs-ui); }
@@ -145,23 +136,18 @@ textarea.input { height: auto; min-height: 96px; padding: var(--sp-2); font-fami
 .opt:first-child { border-top: 0; }
 .opt .t { font-weight: 500; }
 .opt .h { color: var(--fg-muted); font-size: var(--fs-ui); }
-.opt input[type=radio] { accent-color: var(--accent); margin: 3px 0 0; flex: none; }
+.opt input[type=radio] { accent-color: var(--accent); margin: var(--sp-1) 0 0; flex: none; }
 .found { font-size: var(--fs-micro); color: var(--green); margin-left: var(--sp-2); }
 .hint { font-size: var(--fs-ui); color: var(--fg-secondary); margin: var(--sp-3) 0 0; white-space: pre-line; }
 .hint:empty { display: none; }
 .res { list-style: none; padding: 0; margin: var(--sp-3) 0 0; font-family: var(--font-mono); font-size: var(--fs-label); line-height: 1.8; }
 .copywrap { position: relative; }
-.copywrap pre.out { padding-right: 64px; }
+.copywrap pre.out { padding-right: calc(var(--sp-6) * 2); }
 #copy { position: absolute; top: var(--sp-2); right: var(--sp-2); }
-.res .ok { color: var(--green); } .res .bad { color: var(--red); }
-pre.out { white-space: pre-wrap; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--r-md);
+pre.out { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--r-md);
   padding: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-label); margin: var(--sp-3) 0 0; }
 a { color: var(--fg); }
 .hidden { display: none !important; }
-.totals { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--sp-4)); padding: var(--sp-3) var(--sp-4);
-  background: var(--bg); border-top: 1px solid var(--border); font-size: var(--fs-ui); color: var(--fg-secondary); }
-.totals b { color: var(--fg); font-weight: 600; }
-.totals .ver { float: right; color: var(--fg-muted); font-family: var(--font-mono); font-size: var(--fs-label); }
 </style>
 </head>
 <body>
@@ -170,25 +156,57 @@ a { color: var(--fg); }
   <header>
     <h1>Heimdall setup</h1>
     <span id="dry" class="dry hidden">Dry run — nothing will be saved</span>
+    <button class="btn btn-link-primary" id="cancel">Cancel</button>
   </header>
   <p id="desktopNote" class="note hidden"></p>
 
   <section id="s1">
-    <h2><span class="n" id="n1">1/4</span>What do you want Heimdall to help with?</h2>
-    <p class="lead">Pick only what you use. Every extra tool is more for the AI to read, so a short list makes it
-      faster. What you set up before is already picked.</p>
-    <div id="rows" class="list"><p class="lead">Loading…</p></div>
+    <h2><span class="n">1/4</span>Where should Heimdall go?</h2>
+    <div id="scopes">
+      <label class="opt"><input type="radio" name="scope" value="user" checked><div>
+        <div class="t">All projects</div>
+        <div class="h">Heimdall is there in every project you open, now and later.</div></div></label>
+      <label class="opt"><input type="radio" name="scope" value="project"><div>
+        <div class="t">Chosen projects</div>
+        <div class="h">Heimdall goes only into the projects you pick, and each can have its own tools.</div></div></label>
+    </div>
+    <div id="projectBox" class="hidden">
+      <div class="frow">
+        <input class="input" type="search" id="filter" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false">
+        <div id="platformFilters" class="platforms" aria-label="Filter by platform"></div>
+      </div>
+      <p class="help" id="pcount" aria-live="polite"></p>
+      <div class="box plist" id="plist"></div>
+      <div class="row"><button type="button" class="btn btn-secondary" id="browse">+ Add project</button><span id="bmsg" class="msg" role="status"></span></div>
+      <div id="manual" class="row hidden">
+        <input class="input mono" type="text" id="manualPath" placeholder="/full/path/to/project" aria-label="Full project path" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn btn-secondary" id="addPath">Add</button>
+      </div>
+    </div>
+    <div class="row nav"><span class="msg" data-why role="status"></span><button class="btn btn-primary" data-next disabled>Next</button></div>
   </section>
 
-  <section id="s2">
-    <h2><span class="n" id="n2">2/4</span>Your App Store Connect key</h2>
+  <section id="s2" class="hidden">
+    <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">2/4</span>What should Heimdall help with?</h2>
+    <p class="lead">Pick only what you use. Every extra tool is more for the AI to read.</p>
+    <div id="tabs" class="tabs hidden" aria-label="Project profiles"></div>
+    <div id="editor" class="box"></div>
+    <div class="totals" id="totals" aria-live="polite"></div>
+    <div class="row nav">
+      <div class="nav-start"><button class="btn btn-secondary hidden" id="copyAll" type="button">Apply to all projects</button><span id="copied" class="msg ok" role="status"></span></div>
+      <span class="msg" data-why role="status"></span><button class="btn btn-primary" data-next>Next</button>
+    </div>
+  </section>
+
+  <section id="s3" class="hidden">
+    <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">3/4</span>Your App Store Connect key</h2>
     <div class="need">
       <div id="need"></div>
       <button type="button" class="btn btn-link-primary" id="adminHelp">I don’t have an API key / I am not an Admin</button>
       <div id="reuseBox" class="saved hidden">
         <div>Using your saved key: <span class="mono" id="savedKey"></span><span id="savedRole" class="role-tag"></span></div>
         <p id="reuseMsg" class="msg"></p>
-        <div class="row" style="margin-top:0">
+        <div class="row reuse-actions">
           <button class="btn btn-link-primary" id="reuseNo">Use a new key instead</button>
         </div>
       </div>
@@ -234,240 +252,69 @@ a { color: var(--fg); }
       <p class="help hidden" id="vendorAdmin">The very first request for a new report type needs an Admin key, once.</p>
     </div>
 
-    <div id="brandBox" class="hidden">
-      <label class="field" for="brandVoice">Review replies: brand voice <span class="hint">— optional, e.g. friendly, short</span></label>
-      <input class="input" type="text" id="brandVoice" autocomplete="off">
-      <label class="field" for="brandBanned">Phrases a reply must never use <span class="hint">— optional, comma-separated</span></label>
-      <input class="input" type="text" id="brandBanned" autocomplete="off">
-      <label class="field" for="brandUrl">Support URL <span class="hint">— optional, where replies point customers</span></label>
-      <input class="input" type="url" id="brandUrl" placeholder="https://example.com/support" autocomplete="off" spellcheck="false">
-    </div>
+    <div class="row nav"><span class="msg" data-why role="status"></span><button class="btn btn-primary" data-next>Next</button></div>
   </section>
 
-  <section id="s3">
-    <h2><span class="n" id="n3">3/4</span>Which AI apps should get Heimdall?</h2>
-    <p class="lead">Tick the apps you talk to. These are the ones we found on this computer. Untick an app to remove Heimdall from it.</p>
-    <div id="clients"><p class="lead">Looking for AI apps on this computer…</p></div>
-  </section>
-
-  <section id="s4" class="locked">
-    <h2><span class="n" id="n4">4/4</span>Finish</h2>
-    <label class="field" style="margin-top:0">How careful should Heimdall be with changes?</label>
-    <div id="modes"></div>
-    <p class="lead" style="margin:var(--sp-3) 0 0">Press Apply to set up Heimdall in the apps you ticked.</p>
-    <p id="plan" class="hint"></p>
+  <section id="s4" class="hidden">
+    <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">4/4</span>Check before installing</h2>
+    <p class="lead">This is everything Install will change. Nothing has been written yet.</p>
+    <div id="planList"></div>
+    <p id="unchanged" class="same"></p>
+    <p id="plan" class="hint" role="status"></p>
     <p id="notes" class="hint"></p>
-    <div class="row">
-      <button class="btn btn-primary" id="apply" disabled>Apply</button>
-      <button class="btn btn-link-primary" id="cancel">Cancel</button>
+    <div class="panel">
+      <h3 class="ptitle">Which AI apps should get Heimdall?</h3>
+      <p class="help">Heimdall goes into these apps in every project above.</p>
+      <div id="projectApps" class="hidden"></div>
+      <div id="clients" class="hidden"></div>
     </div>
+    <div class="panel">
+      <h3 class="ptitle">How careful should Heimdall be with changes?</h3>
+      <p class="help">When Heimdall stops to ask you before it changes something in App Store Connect.</p>
+      <div id="modes"></div>
+    </div>
+    <div class="row nav"><button class="btn btn-primary" id="apply" disabled>Install</button></div>
+  </section>
+
+  <section id="s5" class="hidden">
+    <h2 id="doneTitle"><span class="n done">✓</span>Heimdall is set up</h2>
     <ul id="res" class="res"></ul>
     <div class="copywrap">
       <pre id="out" class="out hidden"></pre>
       <button class="btn btn-link-primary hidden" id="copy">Copy</button>
     </div>
-    <p id="bye" class="hint hidden">All set. You can close this tab.</p>
+    <div class="next"><b>What’s next</b><ol id="nextSteps"></ol></div>
+    <div class="next tips"><b>Tips</b><ul id="tips"></ul></div>
+    <p class="hint">You can close this tab.</p>
   </section>
-  <div class="totals" id="totals" aria-live="polite"></div>
 </main>
-<aside class="sibs" id="sibs" aria-label="Also from Milowda">
-  <div class="sibs-head">Also from <a href="https://milowda.com" target="_blank" rel="noreferrer">Milowda</a></div>
-  ${SIBLINGS.map(siblingCard).join('\n  ')}
-</aside>
 </div>
 <script>
 (function () {
   var token = new URLSearchParams(location.search).get('t') || '';
   history.replaceState(null, '', '/');
   var $ = function (id) { return document.getElementById(id); };
-  var state, boxes = {}, pem = '', reuse = false, keyReady = false, finished = false, applying = false, role = '';
+  var state, pem = '', reuse = false, keyReady = false, finished = false, applying = false, role = '', step = 1;
 
   function call(name, body) {
     return fetch('/api/' + name, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-setup-token': token },
       body: JSON.stringify(body || {})
+    }).catch(function () {
+      // Only a server that is gone fails here: it closes after the setup, or after 30 minutes without use.
+      throw new Error('This setup page has closed. It closes when setup is done, or after 30 minutes without use. ' +
+        'To start again, run ' + ((state && state.setupCommand) || 'npx -y ${PACKAGE} setup') + ' in your terminal.');
     }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; });
     });
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function check() { var b = el('input', 'kx-req-check'); b.type = 'checkbox'; return b; }
-  function mark(n) { $('n' + n).classList.add('done'); $('n' + n).textContent = '✓'; }
   function setMsg(id, text, kind) { var m = $(id); m.textContent = text; m.className = 'msg ' + (kind || ''); }
-  /**
-   * The plan follows the picks: any change in steps 1–3 re-reads it, after a
-   * short pause so a run of clicks costs one request, and a slow answer to an
-   * older selection never overwrites a newer one.
-   */
-  var planTimer = 0, planSeq = 0;
-  function invalidatePlan() {
-    // Once Apply is pressed the plan is settled, and the server closes when it
-    // is done: a refresh then would only report that it is gone.
-    if (applying || finished) return;
-    $('apply').disabled = true;
-    clearTimeout(planTimer);
-    planSeq++; // an answer already on its way is for a selection that no longer stands
-    $('notes').textContent = '';
-    // Say why Apply is off rather than leave a dead button.
-    if (!keyReady) { say('Add your key in step 2 first.'); return; }
-    planTimer = setTimeout(refreshPlan, 250);
-  }
-  function vendorChanged() {
-    var v = $('vendor').value.trim();
-    return v !== '' && !(state.existing && state.existing.vendorNumber === v);
-  }
-  function mode() { var m = document.querySelector('#modes input:checked'); return m ? m.value : 'strong'; }
-  function brandShown() { return !$('brandBox').classList.contains('hidden'); }
-  function brand() { return { voice: $('brandVoice').value.trim(), banned: $('brandBanned').value.trim(), url: $('brandUrl').value.trim() }; }
-  /** Anything beyond the key that Apply would save. */
-  function extrasChanged() {
-    var e = state.existing || {}, b = e.reviewsBrand || {}, now = brand();
-    return vendorChanged() || mode() !== (e.writeMode || 'strong') ||
-      (brandShown() && (now.voice !== (b.voice || '') || now.banned !== (b.bannedPhrases || []).join(', ') || now.url !== (b.supportUrl || '')));
-  }
-  function say(text) { $('plan').textContent = text; }
-  function refreshPlan() {
-    var sel = selection(), seq = ++planSeq;
-    // Nothing picked would unregister every profile: that is an uninstall, not a setup.
-    if (!leaves().length) { say('Pick at least one thing in step 1.'); return; }
-    if (!sel.clients.length) { say('Tick at least one app in step 3.'); return; }
-    call('plan', sel).then(function (r) {
-      if (seq !== planSeq || applying || finished) return;
-      // What Apply cannot do, said before it is pressed: the result only
-      // reports what was tried.
-      var notes = [];
-      r.plan.forEach(function (p) {
-        p.coreWithheld.forEach(function (why) { notes.push('⚠️ ' + p.client + ': ASC-Core will not be added — ' + why); });
-      });
-      $('notes').textContent = notes.join('\\n');
-      // Only say something when Apply has nothing to do.
-      say(r.plan.some(function (p) { return p.add.length || p.remove.length || p.rewrites.length || p.deadDeleted.length; })
-        ? '' : reuse && !extrasChanged()
-          ? 'No changes — your apps already match this selection.'
-          : 'Your apps already match this selection. Apply saves your key details.');
-      // Nothing to change and nothing new to save: Apply would do nothing.
-      $('apply').disabled = reuse && !extrasChanged() && !r.plan.some(function (p) {
-        return p.add.length || p.remove.length || p.rewrites.length || p.deadDeleted.length;
-      });
-    }).catch(function (e) { if (seq === planSeq && !applying && !finished) say(e.message); });
-  }
-
-  /* ---- step 1: needs ---------------------------------------------------- */
-
-  function children(i) { return state.rows.filter(function (r) { return r.parent === i; }); }
-  /** The rows that end up registered: a profile without parts, or the ticked parts of a ticked profile. */
-  function leaves() {
-    var out = [];
-    state.rows.forEach(function (r) {
-      if (r.parent !== null || !boxes[r.index].checked) return;
-      var parts = children(r.index);
-      if (!parts.length) out.push(r);
-      parts.forEach(function (c) { if (boxes[c.index].checked) out.push(c); });
-    });
-    return out;
-  }
-
-  function size(r) { return r.tools + ' tools · ~' + r.ktokens + 'k tokens'; }
-  /** What a choice asks for beyond the key: amber for the role, blue for a value to look up. */
-  function pills(r) {
-    var wrap = el('span', 'pills');
-    if (r.roles.length === 1) wrap.appendChild(el('span', 'need-pill', 'Admin key'));
-    if (r.vendor && r.parent === null) wrap.appendChild(el('span', 'info-pill', 'Vendor no.'));
-    return wrap.childNodes.length ? wrap : null;
-  }
-
-  function renderRows() {
-    var wrap = $('rows'); wrap.innerHTML = '';
-    var picked = new Set(state.preselected);
-    state.rows.filter(function (r) { return r.parent === null; }).forEach(function (r) {
-      var parts = children(r.index);
-      var item = el('div', 'item');
-      var head = el('div', 'item-head');
-      var box = check(); box.checked = picked.has(r.index); box.value = r.index;
-      boxes[r.index] = box;
-      var text = el('div', 'item-text');
-      var title = el('div', 'title', r.title || r.name);
-      // Only when it says something the name does not: "App Clips (App Clips)" would be noise.
-      if (r.plain && r.plain !== r.title) title.appendChild(el('span', 'plain', ' (' + r.plain + ')'));
-      var p = pills(r); if (p) title.appendChild(p);
-      text.appendChild(title);
-      text.appendChild(el('div', 'does', r.does || r.hint));
-      head.appendChild(box); head.appendChild(text);
-      head.appendChild(el('span', 'meta', size(r)));
-      // Only a profile with parts opens; the others have nothing more to show.
-      var chev = el('span', 'chev' + (parts.length ? '' : ' blank'), '›');
-      head.appendChild(chev);
-      item.appendChild(head);
-
-      var body = null;
-      function setOpen(open) {
-        if (!body) return;
-        item.classList.toggle('open', open);
-        body.classList.toggle('hidden', !open);
-      }
-      if (parts.length) {
-        body = el('div', 'item-body hidden');
-        var list = el('div', 'parts');
-        list.appendChild(el('p', 'parts-head', 'Parts of ' + (r.title || r.name) + ' — untick what you don\u2019t need'));
-        parts.forEach(function (c) {
-          var line = el('label', 'part');
-          var cb = check(); cb.value = c.index;
-          cb.checked = picked.has(c.index);
-          boxes[c.index] = cb;
-          var txt = el('div');
-          var t = el('div'); t.appendChild(el('span', 'name', c.name));
-          t.appendChild(document.createTextNode(' '));
-          t.appendChild(el('span', 'count', size(c)));
-          var cp = pills(c); if (cp) t.appendChild(cp);
-          txt.appendChild(t); txt.appendChild(el('div', 'h', c.does || c.hint.replace(/^~[0-9]+k · /, '')));
-          line.appendChild(cb); line.appendChild(txt); list.appendChild(line);
-          cb.addEventListener('change', function () {
-            // Ticking a part picks its profile; unticking the last one drops it.
-            if (cb.checked) box.checked = true;
-            else if (!parts.some(function (q) { return boxes[q.index].checked; })) { box.checked = false; setOpen(false); }
-            update();
-          });
-        });
-        body.appendChild(list);
-        item.appendChild(body);
-        if (box.checked) setOpen(true);
-      }
-
-      head.addEventListener('click', function (e) {
-        if (e.target === box) return;
-        if (body) setOpen(!item.classList.contains('open'));
-        else { box.checked = !box.checked; update(); }
-      });
-      box.addEventListener('change', function () {
-        parts.forEach(function (c) { boxes[c.index].checked = box.checked; });
-        // Picking a profile opens its parts at once; dropping it folds them away.
-        setOpen(box.checked);
-        update();
-      });
-      wrap.appendChild(item);
-    });
-    update();
-  }
-
-  /** What the picks cost the AI, summed: every tool is something it reads on each request. */
-  function showTotals(picked) {
-    var t = $('totals'); t.innerHTML = '';
-    if (!picked.length) { t.textContent = 'Nothing picked yet.'; t.appendChild(el('span', 'ver', state.version)); return; }
-    var tools = 0, k = 0;
-    picked.forEach(function (r) { tools += r.tools; k += r.ktokens; });
-    t.appendChild(document.createTextNode('Picked: '));
-    t.appendChild(el('b', '', tools + ' tools'));
-    t.appendChild(document.createTextNode(' · about ' + k + 'k tokens for the AI to read'));
-    t.appendChild(el('span', 'ver', state.version));
-  }
-
-  /* ---- step 2: what the key must be, worked out from step 1 -------------- */
-
-  function update() {
-    var picked = leaves();
-    showTotals(picked);
-    var need = $('need'); need.innerHTML = '';
+  function updateKeyNeeds() {
+    var picked = leaves(allPicks());
+    var need = $('need'); need.replaceChildren();
     if (!picked.length) {
       need.appendChild(el('div', 'why', 'Pick at least one thing above, and we will tell you what kind of key to create.'));
       role = '';
@@ -491,18 +338,12 @@ a { color: var(--fg); }
     }
     Array.prototype.forEach.call(document.querySelectorAll('.roleName'), function (n) { n.textContent = role || 'right'; });
     $('vendorBox').classList.toggle('hidden', !picked.some(function (r) { return r.vendor; }));
-    $('brandBox').classList.toggle('hidden', !picked.some(function (r) { return r.brand; }));
     $('vendorAdmin').classList.toggle('hidden', role === 'Admin');
     showFit();
-    invalidatePlan();
   }
 
-  /**
-   * Whether a key is Admin is the one thing about its role Apple will tell us
-   * (only Admin can list team members); the finer role it will not. So the
-   * page compares that one fact with what the picks need.
-   */
-  var savedAdmin = null, newAdmin = null;
+  // Apple can distinguish an Admin key by whether it can list team members.
+  var savedAdmin = null, newAdmin = null, newKeyReady = false;
   function fit(admin) {
     if (!role || admin === null) return ['', ''];
     if (admin === true) {
@@ -520,43 +361,26 @@ a { color: var(--fg); }
   }
   function checkAdmin(saved) {
     call('admin', { reuse: saved }).then(function (r) {
+      if (finished) return;
       if (saved) {
         savedAdmin = r.admin;
         $('savedRole').textContent = r.admin === true ? '· Admin role' : r.admin === false ? '· not Admin' : state.dryRun ? '· role not checked in a dry run' : '';
       } else newAdmin = r.admin;
       showFit();
-    });
+    }).catch(function (e) { if (!finished) setMsg(saved ? 'reuseMsg' : 'fitMsg', e.message, 'warn'); });
   }
 
   function keyDone() {
-    keyReady = true; mark(2);
-    $('s4').classList.remove('locked');
+    keyReady = true;
     if (!reuse) checkAdmin(false);
     showFit();
     invalidatePlan();
   }
 
-  /* ---- step 3: apps, step 4: review ------------------------------------- */
-
-  function selection() {
-    var clients = Array.prototype.map.call(document.querySelectorAll('#clients input:checked'), function (b) { return b.value; });
-    var picked = [];
-    state.rows.forEach(function (r) { if (boxes[r.index] && boxes[r.index].checked) picked.push(r.index); });
-    return { clients: clients, picked: picked };
-  }
-
-  function option(container, value, title, hint, checked, found) {
-    var row = el('label', 'opt');
-    var box = check(); box.value = value; box.checked = checked;
-    var text = el('div'); var t = el('div', 't', title);
-    if (found) t.appendChild(el('span', 'found', 'found'));
-    text.appendChild(t); if (hint) text.appendChild(el('div', 'h', hint));
-    row.appendChild(box); row.appendChild(text); container.appendChild(row);
-  }
-
   function readFile(file) {
     var reader = new FileReader();
     reader.onload = function () {
+      if (finished) return;
       pem = String(reader.result || '').trim();
       var d = $('drop');
       if (pem.indexOf('PRIVATE KEY') === -1) { d.className = 'drop'; d.textContent = file.name + " doesn't look like a .p8 key. Try another file."; pem = ''; return; }
@@ -565,61 +389,10 @@ a { color: var(--fg); }
     reader.readAsText(file);
   }
 
-  call('state').then(function (s) {
-    state = s;
-    if (s.dryRun) $('dry').classList.remove('hidden');
-    var notes = {
-      open: '⚠️ Claude Desktop is open. It writes its own settings back while it runs, so the change would not reach it. Quit Claude Desktop (⌘Q) before you press Apply.',
-      inside: '⚠️ This setup is running inside Claude Desktop, so Claude Desktop itself can\u2019t be updated from here. Your other AI apps can. To include Claude Desktop: quit it, open Terminal and run ' + s.setupCommand + '.'
-    };
-    if (notes[s.desktop]) { $('desktopNote').textContent = notes[s.desktop]; $('desktopNote').classList.remove('hidden'); }
-    $('keysLink').href = s.keysUrl;
-    if (s.existing) {
-      // A saved key is the answer unless the user says otherwise, as in the terminal's [Y/n].
-      $('savedKey').textContent = s.existing.keyId; $('reuseBox').classList.remove('hidden');
-      $('vendor').value = s.existing.vendorNumber || '';
-      var b = s.existing.reviewsBrand || {};
-      $('brandVoice').value = b.voice || ''; $('brandBanned').value = (b.bannedPhrases || []).join(', '); $('brandUrl').value = b.supportUrl || '';
-      checkAdmin(true);
-      reuse = true;
-    }
-    else { $('keyBox').classList.remove('hidden'); $('how').classList.remove('hidden'); }
-    $('clients').innerHTML = '';
-    // Apps not found stay folded away: they are rarely the answer, and a list
-    // of unticked rows reads as more to decide.
-    var missing = s.clients.filter(function (c) { return !c.present; });
-    s.clients.forEach(function (c) { if (c.present) option($('clients'), c.id, c.label, '', true, true); });
-    if (missing.length) {
-      var more = el('div', 'hidden'); more.id = 'moreClients';
-      missing.forEach(function (c) { option(more, c.id, c.label, c.hint, false, false); });
-      var label = 'Don\u2019t see your app? Show ' + missing.length + ' more';
-      var toggle = el('button', 'help-link', label);
-      toggle.type = 'button'; toggle.style.marginTop = 'var(--sp-2)';
-      toggle.onclick = function () {
-        var open = more.classList.toggle('hidden') === false;
-        toggle.textContent = open ? 'Show fewer' : label;
-      };
-      $('clients').appendChild(toggle); $('clients').appendChild(more);
-    }
-    $('clients').addEventListener('change', invalidatePlan);
-    $('vendor').addEventListener('input', invalidatePlan);
-    var current = (s.existing && s.existing.writeMode) || 'strong';
-    s.writeModes.forEach(function (m) {
-      var row = el('label', 'opt'), r = el('input');
-      r.type = 'radio'; r.name = 'mode'; r.value = m.mode; r.checked = m.mode === current;
-      row.appendChild(r); row.appendChild(el('div', 't', m.label + (m.mode === 'strong' ? ' (default)' : '')));
-      $('modes').appendChild(row);
-    });
-    $('modes').addEventListener('change', invalidatePlan);
-    ['brandVoice', 'brandBanned', 'brandUrl'].forEach(function (id) { $(id).addEventListener('input', invalidatePlan); });
-    renderRows();
-    if (reuse) keyDone();
-  }).catch(function (e) { document.querySelector('main').textContent = 'This link has expired or is invalid. To start again, run npx -y ${PACKAGE} setup --web in your terminal. (' + e.message + ')'; });
-
   $('reuseNo').onclick = function () {
-    // The saved key is no longer the one: nothing applies until the new one is checked.
-    reuse = false; keyReady = false; $('n2').classList.remove('done'); $('n2').textContent = '2/4';
-    $('s4').classList.add('locked'); invalidatePlan();
+    reuse = false; keyReady = newKeyReady;
+    showFit();
+    invalidatePlan();
     $('reuseBox').classList.add('hidden'); $('keyBox').classList.remove('hidden'); $('backToSaved').classList.remove('hidden');
   };
   $('backToSaved').onclick = function () {
@@ -632,12 +405,13 @@ a { color: var(--fg); }
   });
 
   var drop = $('drop');
-  drop.onclick = function () { $('file').click(); };
-  drop.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+  function dropOpen() { return !$('file').disabled; }
+  drop.onclick = function () { if (dropOpen()) $('file').click(); };
+  drop.onkeydown = function (e) { if (dropOpen() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); } };
   $('file').onchange = function () { if (this.files[0]) readFile(this.files[0]); };
   drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = function () { drop.classList.remove('over'); };
-  drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
+  drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (dropOpen() && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
 
   var verdicts = {
     ok: ['✓ Apple accepted the key.', 'ok'],
@@ -652,66 +426,684 @@ a { color: var(--fg); }
     var btn = this; btn.disabled = true; setMsg('vmsg', 'Checking with Apple…');
     call('verify', { keyId: $('keyId').value, issuerId: $('issuerId').value, pem: pem || $('pem').value })
       .then(function (r) {
+        if (finished) return;
         var v = verdicts[r.verdict] || [r.verdict, 'bad']; setMsg('vmsg', v[0], v[1]);
         if (r.verdict === 'ok' || r.verdict === 'unreachable' || r.verdict === 'skipped') {
-          ['keyId', 'issuerId', 'pem'].forEach(function (id) { $(id).disabled = true; });
-          keyDone();
+          // The checked key is the one saved: no other file may be dropped in after it.
+          ['keyId', 'issuerId', 'pem', 'file'].forEach(function (id) { $(id).disabled = true; });
+          $('drop').classList.add('locked');
+          newKeyReady = true;
+          if (reuse) checkAdmin(false);
+          else keyDone();
         } else btn.disabled = false;
       })
-      .catch(function (e) { setMsg('vmsg', e.message, 'bad'); btn.disabled = false; });
+      .catch(function (e) { if (!finished) setMsg('vmsg', e.message, 'bad'); btn.disabled = false; });
   };
 
+  const applePlatforms = ['iOS', 'macOS', 'tvOS', 'watchOS', 'visionOS'];
+  const platformFilters = new Set();
+  let commonPick, tab, projectAppsEdited = false;
+
+  function scope() { return document.querySelector('input[name=scope]:checked').value; }
+  function chosenProjects() { return state.projects.filter(function (p) { return p.selected; }); }
+  function initProject(p) {
+    p.platforms = applePlatforms.filter(function (platform) { return p.platforms.includes(platform); });
+    p.selected = p.installed.length > 0;
+    const pick = pickFromSpecs(p.profiles);
+    if (pick.size) p.pick = pick;
+  }
+  function sortProjects() {
+    state.projects.sort(function (a, b) {
+      return Boolean(b.installed.length) - Boolean(a.installed.length) || Boolean(b.platforms.length) - Boolean(a.platforms.length);
+    });
+  }
+  function showScope() {
+    const project = scope() === 'project';
+    $('projectBox').classList.toggle('hidden', !project);
+    $('desktopNote').classList.toggle('hidden', project || !$('desktopNote').textContent);
+    stepMessage('');
+  }
+
+  function platformPills(platforms) {
+    const row = el('div', 'platforms');
+    platforms.forEach(function (name) { row.appendChild(el('span', 'plat', name)); });
+    return row;
+  }
+  function renderPlatformFilters() {
+    const filters = $('platformFilters');
+    filters.replaceChildren();
+    applePlatforms.forEach(function (platform) {
+      const button = el('button', 'pf', platform);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', platformFilters.has(platform));
+      button.onclick = function () {
+        if (platformFilters.has(platform)) platformFilters.delete(platform);
+        else platformFilters.add(platform);
+        button.setAttribute('aria-pressed', platformFilters.has(platform));
+        renderProjects();
+      };
+      filters.appendChild(button);
+    });
+  }
+  function matchesProject(p) {
+    const query = $('filter').value.trim().toLowerCase();
+    return (p.name.toLowerCase().includes(query) || p.path.toLowerCase().includes(query)) &&
+      (!platformFilters.size || p.platforms.some(function (name) { return platformFilters.has(name); }));
+  }
+  function showProjectCount() {
+    const picked = chosenProjects();
+    const hidden = picked.filter(function (p) { return !matchesProject(p); }).length;
+    $('pcount').textContent = picked.length + (picked.length === 1 ? ' project' : ' projects') + ' selected' +
+      (hidden ? ', ' + hidden + ' of them hidden by the filter.' : '.');
+  }
+  function renderProjects() {
+    const list = $('plist');
+    list.replaceChildren();
+    state.projects.filter(matchesProject).forEach(function (p) {
+      const label = el('label', 'pr'), box = check(), text = el('div', 'grow'), title = el('div', 'top');
+      box.checked = p.selected;
+      title.appendChild(el('span', 'nm', p.name));
+      if (p.installed.length) title.appendChild(el('span', 'has', 'Heimdall installed'));
+      text.append(title, el('div', 'ppath', p.path));
+      if (p.platforms.length) text.appendChild(platformPills(p.platforms));
+      label.append(box, text);
+      box.onchange = function () { p.selected = box.checked; showProjectCount(); stepMessage(''); };
+      list.appendChild(label);
+    });
+    if (!list.children.length) {
+      list.appendChild(el('div', 'empty', state.projects.length ? 'No project matches.' : 'No projects found. Add one with Add project.'));
+    }
+    showProjectCount();
+  }
+
+  function addProject(result) {
+    let project = state.projects.find(function (p) { return p.path === result.path; });
+    if (!project) {
+      project = { ...result, clients: [] };
+      initProject(project);
+      state.projects.unshift(project);
+      sortProjects();
+    }
+    project.selected = true;
+    $('filter').value = '';
+    platformFilters.clear();
+    renderPlatformFilters();
+    renderProjects();
+    stepMessage('');
+    setMsg('bmsg', '✓ Added ' + project.name + '. Add another, or press Next.', 'ok');
+  }
+  function browse(body) {
+    const buttons = [$('browse'), $('addPath'), $('s1').querySelector('[data-next]')];
+    buttons.forEach(function (button) { button.disabled = true; });
+    setMsg('bmsg', body ? 'Checking the folder…' : 'Choose the folder in the window that opened…');
+    call('browse', body).then(function (r) {
+      if (finished) return;
+      setMsg('bmsg', '');
+      if (r.unsupported) {
+        $('manual').classList.remove('hidden');
+        $('manualPath').focus();
+        setMsg('bmsg', 'Type the folder’s full path below.');
+      } else if (r.path) {
+        addProject(r);
+        if (body) $('manualPath').value = '';
+      }
+    }).catch(function (e) { if (!finished) setMsg('bmsg', e.message, 'bad'); })
+      .finally(function () { buttons.forEach(function (button) { button.disabled = false; }); });
+  }
+  $('browse').onclick = function () { browse(); };
+  $('addPath').onclick = function () {
+    const path = $('manualPath').value.trim();
+    if (path) browse({ path: path });
+  };
+  $('manualPath').onkeydown = function (e) {
+    if (e.key === 'Enter' && !$('addPath').disabled) $('addPath').click();
+  };
+
+  function children(i) { return state.rows.filter(function (r) { return r.parent === i; }); }
+  function pickFromSpecs(specs) {
+    const pick = new Set();
+    specs.forEach(function (spec) {
+      const [name, subs] = spec.split(':');
+      const parent = state.rows.find(function (r) { return r.parent === null && r.name === name; });
+      if (!parent) return;
+      const parts = children(parent.index);
+      const names = subs === undefined ? null : subs.split(',');
+      const picked = parts.filter(function (r) { return !names || names.includes(r.name); });
+      if (!parts.length || picked.length) pick.add(parent.index);
+      picked.forEach(function (r) { pick.add(r.index); });
+    });
+    return pick;
+  }
+  function prepareEditor() {
+    const projects = scope() === 'project' ? chosenProjects() : [];
+    const seed = projects.find(function (p) { return p.pick && p.pick.size; });
+    projects.forEach(function (p) {
+      if (!p.pick) p.pick = new Set(seed ? seed.pick : state.preselected);
+    });
+    if (!projects.includes(tab)) tab = projects[0];
+    setMsg('copied', '', 'ok');
+    renderProfiles();
+  }
+  function allPicks() {
+    if (scope() === 'user') return commonPick;
+    return new Set(chosenProjects().flatMap(function (p) { return Array.from(p.pick); }));
+  }
+  function leaves(pick) {
+    return state.rows.filter(function (r) {
+      return pick.has(r.index) && (r.parent === null ? !children(r.index).length : pick.has(r.parent));
+    });
+  }
+  function cost(pick) {
+    return leaves(pick).reduce(function (sum, r) {
+      sum.tools += r.tools;
+      sum.ktokens += r.ktokens;
+      return sum;
+    }, { tools: 0, ktokens: 0 });
+  }
+  function renderTabs() {
+    const projects = chosenProjects(), showTabs = scope() === 'project' && projects.length > 1, tabs = $('tabs');
+    tabs.replaceChildren();
+    tabs.classList.toggle('hidden', !showTabs);
+    $('copyAll').classList.toggle('hidden', !showTabs);
+    $('totals').classList.toggle('hidden', showTabs);
+    if (!showTabs) return;
+    projects.forEach(function (p) {
+      const button = el('button', 'tab', p.name);
+      button.setAttribute('aria-pressed', p === tab);
+      button.appendChild(el('span', 'tc', cost(p.pick).tools));
+      button.onclick = function () {
+        tab = p;
+        setMsg('copied', '', 'ok');
+        stepMessage('');
+        renderProfiles();
+        tabs.querySelector('[aria-pressed=true]').focus();
+      };
+      tabs.appendChild(button);
+    });
+  }
+  $('copyAll').onclick = function () {
+    chosenProjects().forEach(function (p) { p.pick = new Set(tab.pick); });
+    renderProfiles();
+    stepMessage('');
+    setMsg('copied', '✓ Every project now has ' + tab.name + '’s picks.', 'ok');
+  };
+
+  function adminPill(row, title) {
+    if (row.roles.length === 1) title.appendChild(el('span', 'need-pill', 'Admin key'));
+  }
+  function renderProfiles(focusIndex) {
+    renderTabs();
+    const editor = $('editor'), pick = scope() === 'user' ? commonPick : tab.pick;
+    function profileCheck(r) {
+      const box = check();
+      box.checked = pick.has(r.index);
+      box.value = r.index;
+      return box;
+    }
+    function changed(index) {
+      setMsg('copied', '', 'ok');
+      stepMessage('');
+      renderProfiles(index);
+    }
+    editor.replaceChildren();
+    state.rows.filter(function (r) { return r.parent === null; }).forEach(function (r) {
+      const parts = children(r.index), pane = el('div', 'prof'), head = el('label', 'ph'), box = profileCheck(r);
+      const name = el('div', 't', r.title || r.name);
+      if (r.plain && r.plain !== r.title) name.appendChild(el('span', 'plain', ' (' + r.plain + ')'));
+      adminPill(r, name);
+      const text = el('div', 'pt');
+      text.append(name, el('div', 'does', r.does || r.hint));
+      head.append(box, text, el('span', 'meta', r.tools + ' tools'));
+      pane.appendChild(head);
+      box.onchange = function () {
+        [r].concat(parts).forEach(function (part) {
+          if (box.checked) pick.add(part.index);
+          else pick.delete(part.index);
+        });
+        changed(r.index);
+      };
+      if (box.checked && parts.length) {
+        const list = el('div', 'parts');
+        parts.forEach(function (part) {
+          const line = el('label', 'part'), cb = profileCheck(part), desc = el('div'), title = el('div');
+          title.append(el('span', 'name', part.name), ' ', el('span', 'count', part.tools + ' tools'));
+          adminPill(part, title);
+          desc.append(title, el('div', 'h', part.does || part.hint.replace(/^~[0-9]+k · /, '')));
+          line.append(cb, desc);
+          cb.onchange = function () {
+            if (cb.checked) pick.add(part.index);
+            else pick.delete(part.index);
+            if (parts.some(function (p) { return pick.has(p.index); })) changed(part.index);
+            else { pick.delete(r.index); changed(r.index); }
+          };
+          list.appendChild(line);
+        });
+        pane.appendChild(list);
+      }
+      editor.appendChild(pane);
+    });
+    const sum = cost(pick);
+    $('totals').textContent = 'Picked: ' + sum.tools + ' tools · ~' + sum.ktokens + 'k tokens for the AI to read';
+    if (focusIndex !== undefined) editor.querySelector('input[value="' + focusIndex + '"]').focus();
+  }
+
+  function option(container, app, checked, found) {
+    const row = el('label', 'opt'), box = check(), text = el('div'), title = el('div', 't', app.label);
+    box.value = app.id;
+    box.checked = checked;
+    if (found) title.appendChild(el('span', 'found', 'found'));
+    text.appendChild(title);
+    if (app.hint && !found) text.appendChild(el('div', 'h', app.hint));
+    row.append(box, text);
+    container.appendChild(row);
+  }
+  function renderAppOptions() {
+    const clients = $('clients');
+    state.clients.filter(function (c) { return c.present; }).forEach(function (c) { option(clients, c, true, true); });
+    const missing = state.clients.filter(function (c) { return !c.present; });
+    if (missing.length) {
+      const more = el('div', 'hidden');
+      missing.forEach(function (c) { option(more, c, false, false); });
+      const label = 'Don’t see your app? Show ' + missing.length + ' more';
+      const toggle = el('button', 'help-link more-clients', label);
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.onclick = function () {
+        const open = !more.classList.toggle('hidden');
+        toggle.setAttribute('aria-expanded', open);
+        toggle.textContent = open ? 'Show fewer' : label;
+      };
+      clients.append(toggle, more);
+    }
+    state.projectApps.forEach(function (app) { option($('projectApps'), app, false, false); });
+  }
+  function showAppOptions() {
+    const project = scope() === 'project';
+    $('clients').classList.toggle('hidden', project);
+    $('projectApps').classList.toggle('hidden', !project);
+    if (!project || projectAppsEdited) return;
+    const projects = chosenProjects();
+    const boxes = Array.from($('projectApps').querySelectorAll('input'));
+    const installed = new Set(projects.flatMap(function (p) { return p.installed; }));
+    const known = new Set(projects.flatMap(function (p) { return p.clients; }));
+    const defaults = [installed, known].find(function (ids) {
+      return boxes.some(function (box) { return ids.has(box.value); });
+    });
+    boxes.forEach(function (box, index) { box.checked = defaults ? defaults.has(box.value) : index === 0; });
+  }
+  function selectedApps(id) {
+    return Array.from($(id).querySelectorAll('input:checked'), function (box) { return box.value; });
+  }
+  function selection() {
+    const here = scope(), picked = Array.from(allPicks());
+    const body = { scope: here, clients: selectedApps('clients'), picked: picked, writeMode: mode() };
+    if (here === 'project') {
+      const clients = selectedApps('projectApps');
+      body.projects = state.projects.filter(function (p) { return p.selected || p.installed.length; }).map(function (p) {
+        return p.selected ? { path: p.path, clients: clients, picked: Array.from(p.pick) } : { path: p.path, clients: [] };
+      });
+    }
+    return body;
+  }
+
+  function whyNot(n) {
+    if (n === 1 && scope() === 'project' && !chosenProjects().length) return 'Tick at least one project.';
+    if (n === 2) {
+      if (scope() === 'user' && !leaves(commonPick).length) return 'Pick at least one thing Heimdall should help with.';
+      if (scope() === 'project') {
+        const empty = chosenProjects().find(function (p) { return !leaves(p.pick).length; });
+        if (empty) return 'Pick at least one thing for ' + empty.name + '.';
+      }
+    }
+    if (n === 3 && !keyReady) return 'Add your key and check it with Apple first.';
+    if (n === 4) {
+      if (scope() === 'user' && !selectedApps('clients').length) return 'Tick at least one app.';
+      // No app would take Heimdall out of every ticked project: removal is unticking the project.
+      if (scope() === 'project' && !selectedApps('projectApps').length) return 'Tick at least one app.';
+    }
+    return '';
+  }
+  function stepMessage(text) {
+    const msg = $('s' + step).querySelector('[data-why]');
+    if (msg) {
+      msg.textContent = text;
+      msg.classList.toggle('warn', Boolean(text));
+    }
+  }
+  function go(n) {
+    step = n;
+    for (let i = 1; i <= 5; i++) $('s' + i).classList.toggle('hidden', i !== n);
+    stepMessage('');
+    if (n === 2) prepareEditor();
+    if (n === 3) updateKeyNeeds();
+    if (n === 4) showAppOptions();
+    if (n === 5) $('desktopNote').classList.add('hidden');
+    invalidatePlan();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-next]').forEach(function (button) {
+    button.onclick = function () {
+      const why = whyNot(step);
+      if (why) stepMessage(why);
+      else go(step + 1);
+    };
+  });
+  document.querySelectorAll('[data-back]').forEach(function (button) {
+    button.onclick = function () { if (!applying) go(step - 1); };
+  });
+
+  function mode() {
+    const picked = $('modes').querySelector('input:checked');
+    return picked ? picked.value : 'strong';
+  }
+  function extrasChanged() {
+    const existing = state.existing || {}, vendor = $('vendor').value.trim();
+    return (vendor !== '' && vendor !== existing.vendorNumber) || mode() !== (existing.writeMode || 'strong');
+  }
+  function say(text) { $('plan').textContent = text; }
+
+  let planTimer, planSeq = 0;
+  function invalidatePlan() {
+    if (applying || finished) return;
+    $('apply').disabled = true;
+    clearTimeout(planTimer);
+    planSeq++;
+    if (step !== 4) return;
+    $('planList').replaceChildren();
+    $('unchanged').textContent = '';
+    $('notes').textContent = '';
+    const why = whyNot(4);
+    say(why || 'Working out what will change…');
+    if (!why) planTimer = setTimeout(refreshPlan, 250);
+  }
+  function hasChanges(p) {
+    return p.add.length || p.remove.length || p.rewrites.length || p.deadDeleted.length;
+  }
+  function refreshPlan() {
+    const seq = planSeq;
+    call('plan', selection()).then(function (r) {
+      if (seq !== planSeq || applying || finished) return;
+      showPlan(r);
+      const notes = r.notes.slice();
+      r.plan.forEach(function (p) {
+        p.coreWithheld.forEach(function (why) {
+          notes.push('⚠️ ' + (p.project ? p.project + ' · ' : '') + p.client + ': ASC-Core will not be added — ' + why);
+        });
+      });
+      $('notes').textContent = notes.join('\\n');
+      const changes = r.plan.some(hasChanges);
+      $('apply').disabled = reuse && !extrasChanged() && !changes;
+      say(changes ? '' : $('apply').disabled
+        ? 'No changes — your apps already match this selection.'
+        : 'Your apps already match this selection. Install saves your key details.');
+    }).catch(function (e) {
+      if (seq === planSeq && !applying && !finished) say(e.message);
+    });
+  }
+
+  function planCard(title, platforms) {
+    const box = el('div', 'pgroup'), head = el('h3', 'ptitle', title);
+    if (platforms.length) head.appendChild(platformPills(platforms));
+    box.appendChild(head);
+    return box;
+  }
+  function fileLabel(tag, css, text, where) {
+    const label = el(tag, css, text);
+    if (where.length) label.appendChild(el('span', 'path', ' ' + where.join(', ')));
+    return label;
+  }
+  function appendPlanRows(box, rows) {
+    if (!rows.length) return;
+    const list = el('ul', 'prows');
+    rows.forEach(function (r) {
+      const kind = r.mark === '+' ? 'ok' : r.mark === '-' ? 'bad' : '';
+      const prefix = r.mark === '+' ? '+ ' : r.mark === '-' ? '− ' : '';
+      const item = el('li');
+      item.appendChild(el('div', kind, prefix + r.name));
+      if (r.subs && r.subs.added.length) item.appendChild(el('div', 'sub ok', '+ ' + r.subs.added.join(', ')));
+      if (r.subs && r.subs.removed.length) item.appendChild(el('div', 'sub bad', '− ' + r.subs.removed.join(', ')));
+      if (r.note) item.appendChild(el('div', r.mark === '+' ? 'sub ok' : 'sub rnote', r.note));
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+  }
+  function appendPlanFiles(box, entry) {
+    entry.files.forEach(function (file) {
+      box.appendChild(fileLabel('div', 'papp', entry.client, file.where));
+      appendPlanRows(box, file.rows);
+      if (file.note) box.appendChild(el('div', 'rnote', file.note));
+    });
+  }
+  function showPlan(result) {
+    const list = $('planList');
+    if (scope() === 'user') {
+      if (!result.plan.length) return;
+      const box = planCard('Every project', []);
+      result.plan.forEach(function (entry) { appendPlanFiles(box, entry); });
+      list.appendChild(box);
+      return;
+    }
+
+    const unchanged = [];
+    result.projects.forEach(function (p) {
+      const entries = result.plan.filter(function (entry) { return entry.path === p.path; });
+      if (!entries.length) { unchanged.push(p.name); return; }
+      const project = state.projects.find(function (item) { return item.path === p.path; });
+      const box = planCard(p.name, project ? project.platforms : []);
+      const apps = p.apps.map(function (app) {
+        const entry = entries.find(function (line) { return line.id === app.id; });
+        return {
+          ...app, entry: entry,
+          added: !app.installed && app.selected && entry && entry.add.length > 0,
+          removed: app.installed && !app.selected && entry && (entry.remove.length > 0 || entry.deadDeleted.length > 0),
+          rows: entry ? entry.files.flatMap(function (file) { return file.rows; }) : []
+        };
+      });
+      const appRow = el('div', 'approw');
+      apps.forEach(function (app) {
+        const fullRemoval = app.removed && !app.entry.userManaged.length && !app.entry.deadReported.length;
+        const label = (app.added ? '+ ' : app.removed ? '− ' : '') + app.label + (fullRemoval ? ', all of Heimdall' : '');
+        appRow.appendChild(fileLabel('span', app.added ? 'ok' : app.removed ? 'bad' : '', label, app.where));
+      });
+      box.appendChild(appRow);
+
+      const added = apps.filter(function (app) { return app.added; });
+      // Profiles belong to the project: an app that keeps Heimdall shows what changes; one that only joins
+      // gets everything, which the note below says instead of listing every profile as new.
+      const kept = apps.filter(function (app) { return app.installed && app.selected; });
+      const basis = kept.length ? kept : added.length ? added : apps;
+      const commonRows = basis.length ? basis[0].rows : [];
+      const target = JSON.stringify(commonRows);
+      if (basis.every(function (app) { return JSON.stringify(app.rows) === target; })) {
+        appendPlanRows(box, commonRows);
+        entries.forEach(function (entry) {
+          entry.files.forEach(function (file) {
+            if (file.note) box.appendChild(el('div', 'rnote', entry.client + ': ' + file.note));
+          });
+        });
+      } else {
+        basis.forEach(function (app) { if (app.entry) appendPlanFiles(box, app.entry); });
+      }
+      if (p.apps.some(function (app) { return app.installed; }) && added.length) {
+        const names = added.map(function (app) { return app.label; }).join(' and ');
+        box.appendChild(el('div', 'rnote', names + (added.length === 1 ? ' gets' : ' get') + ' everything ' +
+          p.name + (commonRows.length ? ' will have.' : ' has now. Its profiles stay as they are.')));
+      }
+      list.appendChild(box);
+    });
+    $('unchanged').textContent = unchanged.length ? 'No change in ' + unchanged.join(', ') + '.' : '';
+  }
+
+  function copyText(button, text) {
+    const label = button.getAttribute('data-copy-label') || button.textContent;
+    button.setAttribute('data-copy-label', label);
+    navigator.clipboard.writeText(text).then(function () {
+      clearTimeout(button.copyTimer);
+      button.textContent = 'Copied';
+      button.copyTimer = setTimeout(function () { button.textContent = label; }, 1500);
+    });
+  }
+  function chip(text) {
+    const wrap = el('span', 'qwrap'), button = el('button', 'copy', 'Copy');
+    button.type = 'button';
+    button.onclick = function () { copyText(button, text); };
+    wrap.append(el('span', 'q', text), button);
+    return wrap;
+  }
+  function showDone(r, here) {
+    if (state.dryRun) $('doneTitle').textContent = 'Dry run finished';
+    const rest = [];
+    // Said once, in What’s next, and only when files were written.
+    const commit = r.lines.some(function (line) { return line.indexOf('Commit these files') === 0; });
+    r.lines.forEach(function (line) {
+      if (line.indexOf('Commit these files') === 0) return;
+      if (/^[✓✗] /.test(line)) $('res').appendChild(el('li', line.charAt(0) === '✓' ? 'ok' : 'bad', line));
+      else if (line) rest.push(line);
+    });
+    if (r.next) rest.push(r.next);
+    if (rest.length) {
+      $('out').textContent = rest.join('\\n\\n');
+      $('out').classList.remove('hidden');
+      $('copy').classList.remove('hidden');
+    }
+
+    const next = $('nextSteps'), ask = el('li');
+    const project = here === 'project';
+    next.appendChild(el('li', '', project
+      ? 'Open the project in your AI app. Claude Code asks once whether to start its Heimdall servers: say yes.'
+      : 'Restart your AI apps.'));
+    ask.append('Ask: ', chip('Check my App Store Connect connection.'));
+    next.appendChild(ask);
+    if (commit) next.appendChild(el('li', '', 'Commit the new files so teammates and worktrees get the same setup. They hold no key.'));
+
+    const prompts = r.prompts && r.prompts.length ? r.prompts : ['How many downloads did my apps get last week?'];
+    const tips = $('tips');
+    const examples = el('li', '', 'Ask in plain words, Heimdall picks the tool:');
+    prompts.forEach(function (prompt) { examples.append(' ', chip(prompt)); });
+    tips.appendChild(examples);
+    [
+      ['Prices, deletions and access changes wait for your OK. Ask to see the change first: ',
+        'Show me what would change, but don’t change it yet.'],
+      ['A tool you need is missing? Ask which profile has it: ', 'Which Heimdall profile can manage TestFlight testers?',
+        ' Then run setup again and add that profile.'],
+      ['Something not working? In your terminal: ', state.setupCommand.replace(/setup$/, 'doctor')]
+    ].forEach(function (tip) {
+      const line = el('li', '', tip[0]);
+      line.append(chip(tip[1]), tip[2] || '');
+      tips.appendChild(line);
+    });
+  }
 
   $('apply').onclick = function () {
-    applying = true; clearTimeout(planTimer); planSeq++;
-    this.disabled = true; $('cancel').disabled = true;
-    var body = selection();
-    body.reuse = reuse; body.vendorNumber = $('vendor').value; body.writeMode = mode();
-    if (brandShown()) { var b = brand(); body.brand = true; body.brandVoice = b.voice; body.brandBanned = b.banned; body.brandUrl = b.url; }
-    var out = $('out'), res = $('res'); say('Applying…'); out.classList.add('hidden');
+    const body = selection();
+    body.reuse = reuse;
+    body.vendorNumber = $('vendor').value;
+    applying = true;
+    clearTimeout(planTimer);
+    planSeq++;
+    const apply = this;
+    function lock(locked) {
+      apply.disabled = locked;
+      $('cancel').disabled = locked;
+      $('s4').querySelector('[data-back]').disabled = locked;
+      $('s4').querySelectorAll('.panel').forEach(function (panel) { panel.inert = locked; });
+    }
+    lock(true);
+    say('Applying…');
     call('apply', body).then(function (r) {
-      finished = true; mark(1); mark(3); mark(4); say('');
-      // One line per app: ✓ App, or ✗ App: why. Anything else (a dry run, the
-      // block for "Other") goes in the box below as it is.
-      var rest = [];
-      r.lines.forEach(function (l) {
-        if (/^[✓✗] /.test(l)) res.appendChild(el('li', l.charAt(0) === '✓' ? 'ok' : 'bad', l));
-        else if (l) rest.push(l);
-      });
-      if (r.next) rest.push(r.next);
-      if (r.prompts) rest.push('Try these prompts after restarting your MCP client:\\n' + r.prompts.map(function (p) { return '"' + p + '"'; }).join('\\n'));
-      if (rest.length) { out.textContent = rest.join('\\n\\n'); out.classList.remove('hidden'); $('copy').classList.remove('hidden'); }
-      $('bye').classList.remove('hidden');
+      finished = true;
+      $('cancel').classList.add('hidden');
+      say('');
+      showDone(r, body.scope);
+      go(5);
     }).catch(function (e) {
-      // Nothing was applied: let the user fix what the message says and try again.
-      applying = false; say(e.message); $('apply').disabled = false; $('cancel').disabled = false;
+      applying = false;
+      lock(false);
+      say(e.message);
     });
   };
-
-  $('copy').onclick = function () {
-    var b = this;
-    navigator.clipboard.writeText($('out').textContent).then(function () { b.textContent = 'Copied'; });
-  };
+  $('copy').onclick = function () { copyText(this, $('out').textContent); };
 
   $('adminHelp').onclick = function () {
     this.disabled = true;
     call('admin-help', selection()).then(function (r) {
       finished = true;
-      var main = document.querySelector('main');
-      main.textContent = '';
-      main.appendChild(el('h2', '', 'Send this message to your App Store Connect admin'));
-      main.appendChild(el('pre', '', r.message));
-      var copy = el('button', 'btn btn-secondary', 'Copy message');
-      copy.onclick = function () { navigator.clipboard.writeText(r.message).then(function () { copy.textContent = 'Copied'; }); };
-      main.appendChild(copy);
-      main.appendChild(el('p', '', 'Setup stopped. Nothing was changed. Run setup again when the key is ready.'));
-    }).catch(function (e) { say(e.message); $('adminHelp').disabled = false; });
+      const main = document.querySelector('main'), copy = el('button', 'btn btn-secondary', 'Copy message');
+      copy.onclick = function () { copyText(copy, r.message); };
+      main.replaceChildren(
+        el('h2', '', 'Send this message to your App Store Connect admin'),
+        el('pre', 'out', r.message), copy,
+        el('p', '', 'Setup stopped. Nothing was changed. Run setup again when the key is ready.'));
+    }).catch(function (e) {
+      if (finished) return;
+      stepMessage(e.message);
+      $('adminHelp').disabled = false;
+    });
   };
-
   $('cancel').onclick = function () {
-    call('cancel').finally(function () { document.querySelector('main').textContent = 'Setup cancelled. Nothing was changed. To start again, run ' + ((state && state.setupCommand) || 'npx -y ${PACKAGE} setup') + ' --web in your terminal; it prints a new link.'; });
+    finished = true;
+    document.querySelector('main').inert = true;
+    function end() {
+      document.querySelector('main').textContent = 'Setup cancelled. Nothing was changed. To start again, run ' +
+        ((state && state.setupCommand) || 'npx -y ${PACKAGE} setup') + ' --web in your terminal; it prints a new link.';
+      document.querySelector('main').inert = false;
+    }
+    call('cancel').then(end, end);
   };
   window.addEventListener('beforeunload', function (e) { if (!finished && state) e.preventDefault(); });
+
+  call('state').then(function (s) {
+    if (finished) return;
+    state = s;
+    if (s.dryRun) $('dry').classList.remove('hidden');
+    const notes = {
+      open: '⚠️ Claude Desktop is open. It writes its own settings back while it runs, so the change would not reach it. Quit Claude Desktop (⌘Q) before you press Install.',
+      inside: '⚠️ This setup is running inside Claude Desktop, so Claude Desktop itself can’t be updated from here. Your other AI apps can. To include Claude Desktop: quit it, open Terminal and run ' + s.setupCommand + '.'
+    };
+    $('desktopNote').textContent = notes[s.desktop] || '';
+    $('keysLink').href = s.keysUrl;
+    if (s.existing) {
+      $('savedKey').textContent = s.existing.keyId;
+      $('reuseBox').classList.remove('hidden');
+      $('vendor').value = s.existing.vendorNumber || '';
+      reuse = true;
+      keyDone();
+      checkAdmin(true);
+    } else {
+      $('keyBox').classList.remove('hidden');
+      $('how').classList.remove('hidden');
+    }
+
+    commonPick = new Set(s.preselected);
+    s.projects.forEach(initProject);
+    sortProjects();
+    if (chosenProjects().length) document.querySelector('input[name=scope][value=project]').checked = true;
+    renderPlatformFilters();
+    renderProjects();
+    showScope();
+    $('scopes').onchange = showScope;
+    $('filter').oninput = renderProjects;
+    $('s1').querySelector('[data-next]').disabled = false;
+
+    renderAppOptions();
+    $('clients').onchange = invalidatePlan;
+    $('projectApps').onchange = function () { projectAppsEdited = true; invalidatePlan(); };
+    const current = (s.existing && s.existing.writeMode) || 'strong';
+    s.writeModes.forEach(function (m) {
+      const row = el('label', 'opt'), radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'mode';
+      radio.value = m.mode;
+      radio.checked = m.mode === current;
+      row.append(radio, el('div', 't', m.label + (m.mode === 'strong' ? ' (default)' : '')));
+      $('modes').appendChild(row);
+    });
+    $('modes').onchange = invalidatePlan;
+    $('vendor').oninput = invalidatePlan;
+  }).catch(function (e) {
+    if (finished) return;
+    document.querySelector('main').textContent = 'This link has expired or is invalid. To start again, run npx -y ${PACKAGE} setup --web in your terminal. (' + e.message + ')';
+  });
 })();
 </script>
 </body>

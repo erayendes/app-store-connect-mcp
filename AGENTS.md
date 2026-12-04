@@ -30,6 +30,8 @@ npx -y @erayendes/asc-mcp register monetization:subscription,subscription-offers
 
 This edits MCP client configs the user did not open — by default every client it finds, which is usually more than the one you are talking through. There is no confirmation prompt in the command, so the confirmation has to happen in the conversation. `--clients=codex,claude` limits it; `--clients` ids are `claude`, `codex`, `antigravity`, `vscode`, `cursor`, `windsurf`.
 
+`--scope=project` writes the project's own files instead, at the repository root: `.mcp.json` (Claude Code), `.codex/config.toml`, `.agents/mcp_config.json` (Antigravity), `.cursor/mcp.json`, `.vscode/mcp.json`. Use it when the user wants Heimdall in one project only; committed, the files reach every worktree and teammate, and they hold no key. Claude Desktop and Windsurf have no project file. A teammate without a key gets a server with one tool, `asc__setup_needed`, that says to run `setup` or turn the server off.
+
 What `register` changes, which is what the user is saying yes to:
 
 - **It adds** the profiles you name, and `ASC-Core` beside them.
@@ -62,7 +64,7 @@ Ask the user to restart their MCP client, then to say *"check the App Store Conn
 
 For local installation problems, run `npx -y @erayendes/asc-mcp doctor`. It is read-only: it reports Node and package versions, release channel, client registrations and profiles, ASC-Core coverage, and credential availability without reading key contents or making network calls. It does not start client CLIs. Relay the next step it prints; restart the client after registration changes. `doctor` checks only local availability; use `asc__status` for the live connection check. If credentials are missing, the user runs `setup` in a real terminal. Do not inspect the key yourself.
 
-If the user would rather do the whole thing themselves, `setup` alone covers both steps: it collects the credentials *and* registers with every client it finds, ASC-Core included.
+If the user would rather do the whole thing themselves, `setup` alone covers both steps: it collects the credentials *and* registers with every client it finds, ASC-Core included. In the browser it first asks whether to set Heimdall up in every project or in chosen projects, and for chosen projects it writes the project files itself.
 
 **Coming from 2.x.** A config from 2.x names profiles that no longer exist (`app-info`, `monetization:subscription-pricing`). Such a server starts with a single tool that says so. Neither `setup` nor `register` maps an old profile to a new one: they delete such entries (when they are Heimdall's own and clean, as above; others are reported), and the user picks the profiles again — `app-info` is now `general`, the old money sub-profiles are `monetization:subscription`, `in-app-purchases`, `subscription-offers` and the rest.
 

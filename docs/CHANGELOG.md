@@ -8,6 +8,28 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ## English
 
+### [Unreleased]
+
+### [3.5.0] — 2026-12-04
+
+> ⚠️ **474 tool names changed.** Antigravity and Cursor put the server's name in front of each tool name and silently turned off any tool whose full name came to more than 64 characters. Heimdall's tool names are now short enough for every app (`app_store_version` became `asv`, `localization` became `loc`, `game_center` became `gc`). If you allow Heimdall tools by name in an app's permission settings, or name them in your own prompts or scripts, update those names. The old names still work in `asc__call` and `asc__describe`, and `asc__search_tools` finds the new ones. Thanks to [@jihongboo](https://github.com/jihongboo) for reporting it (#241).
+
+- **Heimdall only in the projects you pick.** Setup first asks where Heimdall goes: in every project, as before, or in chosen projects. For chosen projects the browser setup lists your projects, lets you pick profiles for each one and writes Heimdall into each project's own folder, so it shows up only there. Unticking a project that has Heimdall takes it out; the plan shows this before Install. `register --scope=project` does the same from the command line.
+- **A server without a key says how to set one up.** A profile started on a computer with no App Store Connect key used to fail to connect, with the reason only in a log. It now starts with one tool, `asc__setup_needed`, that tells the AI to have you run `setup`, or to turn the server off if it came with a shared project you don't use it in.
+- **Copy a prompt and get started.** The setup's done screen has prompts to copy and tips for asking in plain words, approving risky changes and finding a missing tool.
+
+### [3.5.0-beta.2] — 2026-11-30
+
+- **Each project gets its own profiles.** The browser setup now has four steps: choose projects, pick profiles for each, add your key, then review the plan and choose AI apps and change safety. Apps are chosen once for every selected project; nothing is written before Install.
+- **Copy a prompt and get started.** The done screen has copy buttons for prompts and tips on asking in plain words, approving risky changes, finding a missing tool's profile and running setup again, and using `doctor` when something is wrong.
+- **Untick a project to take Heimdall out of it.** A project that has Heimdall and is left unticked loses it; the plan shows this before Install. The review reply voice, banned phrases and support URL are now asked only by the terminal setup.
+
+### [3.5.0-beta.1] — 2026-11-30
+
+- 🐞 **Bug in Antigravity and Cursor:** These two apps put the server's name in front of each tool name, and silently turned off any tool whose name came to more than 64 characters. We shortened 474 tool names so this no longer happens. The old names still work in `asc__call` and `asc__describe`, and `asc__search_tools` finds the new ones. If you allow Heimdall tools by name in an app's permission settings, update those names. Thanks to [@jihongboo](https://github.com/jihongboo) for reporting it (#241).
+- **Heimdall only in the projects you pick.** Setup now asks first where to install Heimdall. "In every project" adds it to each app's global settings, as before. "In chosen projects" lists your projects; for each one you tick the apps you use it in (Claude Code, Codex, Antigravity…). Heimdall is written into that project's folder and shows up only there.
+- **A server without a key says how to set one up.** A profile started on a computer with no App Store Connect key used to fail to connect, with the reason only in a log. It now starts with one tool, `asc__setup_needed`, that tells the AI to have you run `setup`, or to turn the server off if it came with a shared project you don't use it in.
+
 ### [3.4.0] — 2026-11-26
 
 - **The confirmation dialog no longer approves on Return.** It comes to the front, so a Return or a Space typed for another window could approve a change unseen. Now only a click on its button approves; Escape still cancels, and keyboard focus starts on Cancel.
@@ -296,7 +318,7 @@ The window asks what will happen in one sentence: "Remove a screenshot from the 
 The 185 old operations Apple has deprecated are no longer in the package, and `--include-deprecated` is gone.
 
 **What to do when you switch**
-Run `npx -y @erayendes/asc-mcp@beta setup` once and pick your profiles again.
+Run `npx -y @erayendes/asc-mcp setup` once and pick your profiles again.
 
 Setup clears out the entries whose profile no longer exists and adds `ASC-Core`.
 
@@ -563,6 +585,28 @@ A safety release. Every change is now checked on your machine, shown to you befo
 - Review tools that use your AI to read and answer customer reviews.
 
 ## Türkçe
+
+### [Yayımlanmamış]
+
+### [3.5.0] — 2026-12-04
+
+> ⚠️ **474 aracın adı değişti.** Antigravity ve Cursor araç adının önüne sunucunun adını ekliyor, tam adı 64 karakteri aşan aracı da habersizce kapatıyordu. Heimdall'ın araç adları artık her uygulamaya sığacak kadar kısa (`app_store_version` → `asv`, `localization` → `loc`, `game_center` → `gc`). Bir uygulamanın izin ayarlarında Heimdall araçlarına adıyla izin verdiyseniz ya da kendi istemlerinizde, betiklerinizde araç adı geçiyorsa o adları güncelleyin. Eski adlar `asc__call` ve `asc__describe` ile çalışmaya devam ediyor; `asc__search_tools` yeni adları buluyor. Sorunu bildiren [@jihongboo](https://github.com/jihongboo)'ya teşekkürler (#241).
+
+- **Heimdall yalnızca seçtiğiniz projelerde.** Kurulum önce Heimdall'ın nereye kurulacağını soruyor: eskisi gibi her projede ya da seçilen projelerde. Seçilen projelerde tarayıcı kurulumu projelerinizi listeliyor, her proje için ayrı profil seçtiriyor ve Heimdall'ı o projenin kendi klasörüne yazıyor; Heimdall yalnızca orada görünüyor. Heimdall kurulu bir projenin işaretini kaldırırsanız Heimdall oradan çıkarılıyor; plan bunu Install'dan önce gösteriyor. Aynısını komut satırında `register --scope=project` yapıyor.
+- **Anahtarı olmayan sunucu, nasıl kurulacağını söylüyor.** App Store Connect anahtarı olmayan bir bilgisayarda başlayan profil önceden bağlanamıyordu; nedeni yalnızca bir log'da kalıyordu. Artık tek araçla, `asc__setup_needed` ile başlıyor: yapay zekâya sizden `setup`'ı çalıştırmanızı istemesini ya da sunucu, kullanmadığınız ortak bir projeyle geldiyse onu kapatmasını söylüyor.
+- **Bir istemi kopyalayıp başlayın.** Kurulumun tamamlanma ekranında kopyalanacak istemler ve ipuçları var: günlük dille istekte bulunma, riskli değişiklikleri onaylama, eksik bir aracı bulma.
+
+### [3.5.0-beta.2] — 2026-11-30
+
+- **Her projenin kendi profilleri var.** Tarayıcı kurulumu artık dört adım: projeleri seçin, her birinin profillerini belirleyin, anahtarınızı ekleyin, ardından planı gözden geçirip yapay zekâ uygulamalarını ve değişikliklerde onay ayarını seçin. Uygulamalar seçili tüm projeler için bir kez seçilir; Install'dan önce hiçbir şey yazılmaz.
+- **Bir istemi kopyalayıp başlayın.** Tamamlanma ekranında istemler için kopyalama düğmeleri ve ipuçları var: günlük dille istekte bulunma, riskli değişiklikleri onaylama, eksik aracın profilini bulup setup'ı yeniden çalıştırma ve bir sorun olduğunda `doctor` kullanma.
+- **Heimdall'ı bir projeden çıkarmak için işaretini kaldırın.** Heimdall kurulu bir projenin işareti kaldırılırsa Heimdall oradan çıkarılır; plan bunu Install'dan önce gösterir. Yorum yanıtlarının üslubu, yasaklı ifadeler ve destek adresi artık yalnızca terminaldeki kurulumda soruluyor.
+
+### [3.5.0-beta.1] — 2026-11-30
+
+- 🐞 **Antigravity'de ve Cursor'da bug:** Bu iki uygulama araç adının önüne sunucunun adını ekliyor. Adı 64 karakteri aşan aracı da habersizce kapatıyordu. 474 aracın adını kısaltarak bu sorunun önüne geçtik. Eski adlar `asc__call` ve `asc__describe` ile çalışmaya devam ediyor; `asc__search_tools` yeni adları da buluyor. Bir uygulamanın izin ayarlarında Heimdall araçlarına adıyla izin verdiyseniz o adları güncelleyin. Sorunu bildiren [@jihongboo](https://github.com/jihongboo)'ya teşekkürler (#241).
+- **Heimdall yalnızca seçtiğiniz projelerde.** Kurulum artık ilk adımda Heimdall'ın nereye kurulacağını soruyor. "Her projede" seçeneği eskisi gibi Heimdall'ı uygulamaların genel ayarlarına ekler. "Seçilen projelerde" seçeneği projelerinizi listeler; her proje için Heimdall'ı hangi uygulamada (Claude Code, Codex, Antigravity…) kullanacağınızı işaretlersiniz. Heimdall o projenin klasörüne yazılır ve yalnızca orada görünür.
+- **Anahtarı olmayan sunucu, nasıl kurulacağını söyler.** App Store Connect anahtarı olmayan bir bilgisayarda başlayan profil önceden bağlanamıyordu; nedeni yalnızca bir log'da kalıyordu. Artık tek araçla, `asc__setup_needed` ile başlıyor: yapay zekâya sizden `setup`'ı çalıştırmanızı istemesini ya da sunucu, kullanmadığınız ortak bir projeyle geldiyse onu kapatmasını söylüyor.
 
 ### [3.4.0] — 2026-11-26
 
@@ -852,7 +896,7 @@ Pencere ne olacağını tek cümleyle soruyor: "Remove a screenshot from the App
 Apple'ın kullanımdan kaldırdığı 185 eski işlem artık pakette yok; `--include-deprecated` de kalktı.
 
 **Geçerken yapmanız gerekenler**
-`npx -y @erayendes/asc-mcp@beta setup` komutunu bir kez çalıştırıp profillerinizi yeniden seçin.
+`npx -y @erayendes/asc-mcp setup` komutunu bir kez çalıştırıp profillerinizi yeniden seçin.
 
 Setup, artık var olmayan profillerin kayıtlarını temizliyor ve `ASC-Core`'u ekliyor.
 

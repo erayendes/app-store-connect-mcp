@@ -52,7 +52,8 @@ import { INTENTS, FILTER_PROBES } from './eval/intents.js';
  */
 // PR-D2 adds five file-media intents. Raw-operation top-3 is 149; the macro
 // handles the complete upload while this ranking still measures raw discovery.
-const FLOOR = 149;
+// 150 once search also read the short public name (`iap` in "Attach screenshot for IAP review").
+const FLOOR = 150;
 
 interface IntentQueryCase {
   intent: string;
@@ -116,7 +117,6 @@ const KNOWN_FAILING_QUERIES: string[] = [
   'upload leaderboard artwork for players',
   'Liderlik tablosuna görsel yükle',
   'Uygulama içi satın alma inceleme ekran görüntüsü yükle',
-  'Attach screenshot for IAP review',
   'upload routing coverage GeoJSON file',
   'Yönlendirme kapsama dosyasını yükle',
   'Provide routing area coverage GeoJSON',
@@ -497,7 +497,7 @@ describe('contested intents', () => {
     const { count } = contestedPairs();
     const uncontested = PASSING.length - count;
     expect(uncontested + count).toBe(PASSING.length);
-    expect(uncontested).toBe(117);
+    expect(uncontested).toBe(118);
   });
 });
 

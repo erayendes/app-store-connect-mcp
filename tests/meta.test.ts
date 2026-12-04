@@ -84,7 +84,7 @@ describe('asc__search_tools finds the macros', () => {
   // Served nowhere, so naming a server for it would be a dead end.
   it('points a raw operation a macro replaced at that macro', async () => {
     const res: any = await executeMetaTool('asc__search_tools', { query: 'app_clip_header_images.create', limit: 50 }, ctx());
-    expect(res.matches.find((m: any) => m.tool === 'app_clip_header_images.create')).toMatchObject({ loaded: false, useInstead: 'media__upload' });
+    expect(res.matches.find((m: any) => m.tool === 'clip_header_images__create')).toMatchObject({ loaded: false, useInstead: 'media__upload' });
   });
 
   it('ranks the one-call tool above the chain it replaces', async () => {
@@ -111,7 +111,7 @@ describe('asc__search_tools finds the macros', () => {
   it('names the server and sub-profile on a generated match, preferring its own profile', async () => {
     const result: any = await executeMetaTool('asc__search_tools',
       { query: 'create beta group', limit: 5 }, { ...ctx(), ownProfile: 'testflight' });
-    const hit = result.matches.find((m: any) => m.tool === 'beta_groups.create');
+    const hit = result.matches.find((m: any) => m.tool === 'beta_groups__create');
     expect(hit).toMatchObject({ server: 'ASC-TestFlight', subProfile: 'groups' });
   });
 
@@ -129,13 +129,13 @@ describe('asc__search_tools finds the macros', () => {
 
   it('leaves unrelated queries to the generated tools', async () => {
     expect(await search('create certificate')).toEqual([
-      'certificates.create',
-      'profiles.create',
+      'certificates__create',
+      'profiles__create',
       // Was accessibility_declarations.create, on a tie broken alphabetically.
       // The name tie-break puts a tool whose name is two parts, one of them the
       // query's own word, above one whose name is three parts of which only
       // "create" was asked for.
-      'certificates.delete',
+      'certificates__delete',
     ]);
   });
 
