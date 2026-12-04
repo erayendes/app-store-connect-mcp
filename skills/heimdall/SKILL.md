@@ -18,11 +18,11 @@ not, has its own `asc__status`. If app lookup or search is missing from the
 session, ASC-Core is not registered for this client; the fix is `register` or
 `setup` (below), not another profile.
 
-Without a profile argument, the server starts as **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only, even with `ASC_READ_ONLY=false`. It lists no write tools and can start and list tools without credentials; live account reads still need credentials. Its instructions and `asc__status` explain this default read-only set. For full use, tell the user to run `npx -y @erayendes/asc-mcp@beta setup` in a terminal and pick profiles. An unknown or retired profile name still serves only `asc__profile_unknown`; no old name is mapped to a new one.
+Without a profile argument, the server starts as **ASC-Default**: `core` + `general` + `analytics` in one process, forced read-only, even with `ASC_READ_ONLY=false`. It lists no write tools and can start and list tools without credentials; live account reads still need credentials. Its instructions and `asc__status` explain this default read-only set. For full use, tell the user to run `npx -y @erayendes/asc-mcp setup` in a terminal and pick profiles. An unknown or retired profile name still serves only `asc__profile_unknown`; no old name is mapped to a new one.
 
 ## The credential boundary
 
-For local installation problems, run `npx -y @erayendes/asc-mcp@beta doctor`. It is read-only: it reports Node and package versions, release channel, client registrations and profiles, ASC-Core coverage, and credential availability without reading key contents or making network calls. It does not start client CLIs. Relay the next step it prints; restart the client after registration changes. `doctor` checks only local availability; use `asc__status` for the live connection check. If credentials are missing, the user runs `setup` in a real terminal. Do not inspect the key yourself.
+For local installation problems, run `npx -y @erayendes/asc-mcp doctor`. It is read-only: it reports Node and package versions, release channel, client registrations and profiles, ASC-Core coverage, and credential availability without reading key contents or making network calls. It does not start client CLIs. Relay the next step it prints; restart the client after registration changes. `doctor` checks only local availability; use `asc__status` for the live connection check. If credentials are missing, the user runs `setup` in a real terminal. Do not inspect the key yourself.
 
 Going after the API key is the single most common way a session goes wrong: in
 recorded runs, of the sessions that left the tools behind, the largest group
@@ -94,7 +94,7 @@ user did not open, usually more than the one you are talking through, and the
 command has no prompt of its own:
 
 ```bash
-npx -y @erayendes/asc-mcp@beta register monetization:subscription,subscription-offers analytics
+npx -y @erayendes/asc-mcp register monetization:subscription,subscription-offers analytics
 ```
 
 `--clients=claude,codex` limits which configs it touches (ids: `claude`,
@@ -137,7 +137,7 @@ Relay that reason; do not add ASC-Core by hand to get around it.
 **2. Send the user to `setup`.**
 
 ```bash
-npx -y @erayendes/asc-mcp@beta setup
+npx -y @erayendes/asc-mcp setup
 ```
 
 **Never run this yourself, and never ask for the `.p8`.** It is an App Store
@@ -249,7 +249,7 @@ the report, where the raw chain ends holding a link.
   "read-only" answer) does not list any tool that can change something; asking
   for a write there is asking for a tool that is not loaded, not a permission
   problem. To change how careful every profile is, run
-  `npx -y @erayendes/asc-mcp@beta register --read-only` (or `--confirm`,
+  `npx -y @erayendes/asc-mcp register --read-only` (or `--confirm`,
   `--confirm-risky`) after the user says yes, then ask them to restart the
   client.
 - A tool that is not in this session's list may still belong to this account.
@@ -271,5 +271,5 @@ the report, where the raw chain ends holding a link.
   does not help. On a server started with only some of its sub-profiles, reads
   from the rest work at once through `asc__call`. For the tools themselves, run
   the `register` command the server's reply names — for example
-  `npx -y @erayendes/asc-mcp@beta register testflight:groups,testers` — once the user
+  `npx -y @erayendes/asc-mcp register testflight:groups,testers` — once the user
   says yes, then ask them to restart their MCP client.

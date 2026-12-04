@@ -10,6 +10,14 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.5.0] — 2026-12-04
+
+> ⚠️ **474 tool names changed.** Antigravity and Cursor put the server's name in front of each tool name and silently turned off any tool whose full name came to more than 64 characters. Heimdall's tool names are now short enough for every app (`app_store_version` became `asv`, `localization` became `loc`, `game_center` became `gc`). If you allow Heimdall tools by name in an app's permission settings, or name them in your own prompts or scripts, update those names. The old names still work in `asc__call` and `asc__describe`, and `asc__search_tools` finds the new ones. Thanks to [@jihongboo](https://github.com/jihongboo) for reporting it (#241).
+
+- **Heimdall only in the projects you pick.** Setup first asks where Heimdall goes: in every project, as before, or in chosen projects. For chosen projects the browser setup lists your projects, lets you pick profiles for each one and writes Heimdall into each project's own folder, so it shows up only there. Unticking a project that has Heimdall takes it out; the plan shows this before Install. `register --scope=project` does the same from the command line.
+- **A server without a key says how to set one up.** A profile started on a computer with no App Store Connect key used to fail to connect, with the reason only in a log. It now starts with one tool, `asc__setup_needed`, that tells the AI to have you run `setup`, or to turn the server off if it came with a shared project you don't use it in.
+- **Copy a prompt and get started.** The setup's done screen has prompts to copy and tips for asking in plain words, approving risky changes and finding a missing tool.
+
 ### [3.5.0-beta.2] — 2026-11-30
 
 - **Each project gets its own profiles.** The browser setup now has four steps: choose projects, pick profiles for each, add your key, then review the plan and choose AI apps and change safety. Apps are chosen once for every selected project; nothing is written before Install.
@@ -310,7 +318,7 @@ The window asks what will happen in one sentence: "Remove a screenshot from the 
 The 185 old operations Apple has deprecated are no longer in the package, and `--include-deprecated` is gone.
 
 **What to do when you switch**
-Run `npx -y @erayendes/asc-mcp@beta setup` once and pick your profiles again.
+Run `npx -y @erayendes/asc-mcp setup` once and pick your profiles again.
 
 Setup clears out the entries whose profile no longer exists and adds `ASC-Core`.
 
@@ -579,6 +587,14 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.5.0] — 2026-12-04
+
+> ⚠️ **474 aracın adı değişti.** Antigravity ve Cursor araç adının önüne sunucunun adını ekliyor, tam adı 64 karakteri aşan aracı da habersizce kapatıyordu. Heimdall'ın araç adları artık her uygulamaya sığacak kadar kısa (`app_store_version` → `asv`, `localization` → `loc`, `game_center` → `gc`). Bir uygulamanın izin ayarlarında Heimdall araçlarına adıyla izin verdiyseniz ya da kendi istemlerinizde, betiklerinizde araç adı geçiyorsa o adları güncelleyin. Eski adlar `asc__call` ve `asc__describe` ile çalışmaya devam ediyor; `asc__search_tools` yeni adları buluyor. Sorunu bildiren [@jihongboo](https://github.com/jihongboo)'ya teşekkürler (#241).
+
+- **Heimdall yalnızca seçtiğiniz projelerde.** Kurulum önce Heimdall'ın nereye kurulacağını soruyor: eskisi gibi her projede ya da seçilen projelerde. Seçilen projelerde tarayıcı kurulumu projelerinizi listeliyor, her proje için ayrı profil seçtiriyor ve Heimdall'ı o projenin kendi klasörüne yazıyor; Heimdall yalnızca orada görünüyor. Heimdall kurulu bir projenin işaretini kaldırırsanız Heimdall oradan çıkarılıyor; plan bunu Install'dan önce gösteriyor. Aynısını komut satırında `register --scope=project` yapıyor.
+- **Anahtarı olmayan sunucu, nasıl kurulacağını söylüyor.** App Store Connect anahtarı olmayan bir bilgisayarda başlayan profil önceden bağlanamıyordu; nedeni yalnızca bir log'da kalıyordu. Artık tek araçla, `asc__setup_needed` ile başlıyor: yapay zekâya sizden `setup`'ı çalıştırmanızı istemesini ya da sunucu, kullanmadığınız ortak bir projeyle geldiyse onu kapatmasını söylüyor.
+- **Bir istemi kopyalayıp başlayın.** Kurulumun tamamlanma ekranında kopyalanacak istemler ve ipuçları var: günlük dille istekte bulunma, riskli değişiklikleri onaylama, eksik bir aracı bulma.
 
 ### [3.5.0-beta.2] — 2026-11-30
 
@@ -880,7 +896,7 @@ Pencere ne olacağını tek cümleyle soruyor: "Remove a screenshot from the App
 Apple'ın kullanımdan kaldırdığı 185 eski işlem artık pakette yok; `--include-deprecated` de kalktı.
 
 **Geçerken yapmanız gerekenler**
-`npx -y @erayendes/asc-mcp@beta setup` komutunu bir kez çalıştırıp profillerinizi yeniden seçin.
+`npx -y @erayendes/asc-mcp setup` komutunu bir kez çalıştırıp profillerinizi yeniden seçin.
 
 Setup, artık var olmayan profillerin kayıtlarını temizliyor ve `ASC-Core`'u ekliyor.
 

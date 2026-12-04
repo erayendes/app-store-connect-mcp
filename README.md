@@ -83,7 +83,7 @@ More in [Security](.github/SECURITY.md).
 One command:
 
 ```bash
-npx -y @erayendes/asc-mcp@beta setup
+npx -y @erayendes/asc-mcp setup
 ```
 
 It asks whether to continue in your browser or the terminal. I recommend the browser.
@@ -101,9 +101,9 @@ Your AI can do the second half for you with `register`; the key is always yours 
 
 Want your AI to install it for you, or to use it in [Xcode 27](docs/SETUP_en.md#using-heimdall-in-xcode-27)? Everything else is in [Setup](docs/SETUP_en.md).
 
-If something isn't working, run `npx -y @erayendes/asc-mcp@beta doctor`; it checks your setup without changing anything and tells you the next step.
+If something isn't working, run `npx -y @erayendes/asc-mcp doctor`; it checks your setup without changing anything and tells you the next step.
 
-To see what Heimdall changed, and whether you or the AI approved it, run `npx -y @erayendes/asc-mcp@beta audit`: it opens the write log as a page in your browser.
+To see what Heimdall changed, and whether you or the AI approved it, run `npx -y @erayendes/asc-mcp audit`: it opens the write log as a page in your browser.
 
 ### About the name and the project
 In Norse mythology, **Heimdall** keeps watch over Bifröst, **the rainbow bridge that links Asgard to the nine realms**. Here, his job is to guard the road between your App Store Connect account and your machine. That's where the name comes from.
