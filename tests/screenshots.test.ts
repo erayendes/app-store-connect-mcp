@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MEDIA_TOOLS, executeMediaTool, buildMediaPreview, mediaRisk, type MediaContext } from '../src/tools/screenshots.js';
+import { MEDIA_TOOLS, executeMediaTool, buildMediaPreview, mediaRisk, mediaSeriesKey, type MediaContext } from '../src/tools/screenshots.js';
 import { MEDIA_ASSETS, MEDIA_TARGETS, MEDIA_OPS, mediaOperation } from '../src/tools/media-catalog.js';
 import { BODY_SCHEMAS } from '../src/generated/body-schemas.js';
 import { validateBody } from '../src/core/validate.js';
@@ -424,6 +424,12 @@ describe('media resolution, confirmation and file safety', () => {
   it('uses action/target risk and exposes exactly four tools without legacy aliases', async () => {
     expect(MEDIA_TOOLS.map((t) => t.name)).toEqual(['media__list', 'media__upload', 'media__arrange', 'media__delete']);
     expect(mediaRisk('media__upload', { target: 'library' })).toBe('low');
+    // A series allowed for page removals never covers library deletion, archiving or a replace.
+    expect(new Set([
+      mediaSeriesKey('media__delete', { target: 'version' }), mediaSeriesKey('media__delete', { target: 'library' }),
+      mediaSeriesKey('media__arrange', { target: 'version', action: 'remove' }), mediaSeriesKey('media__arrange', { target: 'library', action: 'archive' }),
+      mediaSeriesKey('media__upload', { target: 'version' }), mediaSeriesKey('media__upload', { target: 'app_clip_header_image', replace: true }),
+    ]).size).toBe(6);
     expect(mediaRisk('media__upload', { target: 'version' })).toBe('public');
     for (const action of ['remove', 'archive', 'remove ', 'archive\n']) expect(mediaRisk('media__arrange', { target: 'version', action })).toBe('destructive');
     await expect(executeMediaTool('listing__get_screenshots', pageArgs('version'), context(fakeHttp()))).rejects.toThrow(/Unknown media tool/);

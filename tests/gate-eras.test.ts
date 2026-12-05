@@ -689,6 +689,7 @@ describe.each(['legacy', 'modern'] as const)('deleting library files on a %s con
       title: 'Delete 2 images from the media library?',
       body: 'Test App · media library\n\n01.png (15), 02.png (15)\n\nDeleted files can’t be recovered.',
       action: 'Delete',
+      series: expect.stringMatching(/Don't ask again/),
     });
     expect(res.isError ?? false).toBe(false);
     expect(sent.filter((s) => s.startsWith('DELETE'))).toEqual([
@@ -722,9 +723,9 @@ describe.each(['legacy', 'modern'] as const)('deleting library files on a %s con
 });
 
 describe.each(['legacy', 'modern'] as const)('a series of media writes on a %s connection', (era) => {
-  // ~350 dialogs for 50 languages of screenshots: an upload or rename run takes
-  // one yes, but a removal in the same tool is still asked.
-  it('lets a ticked box carry non-destructive media writes, and still asks for a destructive one', async () => {
+  // ~350 dialogs for 50 languages of screenshots: a run of one action takes one
+  // yes, but the same tool doing something else is asked again.
+  it('lets a ticked box carry one media action, and still asks for another', async () => {
     const sent: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL, init?: RequestInit) => {
       const path = new URL(String(url)).pathname;
@@ -754,7 +755,7 @@ describe.each(['legacy', 'modern'] as const)('a series of media writes on a %s c
 
     const archive: any = await client.callTool({ name: 'media__arrange', arguments: { app: 'Test App', target: 'library', action: 'archive', asset_ids: ['img-1'] } });
     expect(vi.mocked(nativeConfirm)).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(nativeConfirm).mock.calls[1][0].series).toBeUndefined();
+    expect(vi.mocked(nativeConfirm).mock.calls[1][0].series).toMatch(/Don't ask again/);
     expect(archive.isError).toBe(true);
     expect(sent.filter((s) => s.startsWith('PATCH'))).toHaveLength(2);
   });

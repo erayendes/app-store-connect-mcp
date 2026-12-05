@@ -822,11 +822,12 @@ export const SERIES_LABEL = "Don't ask again for this kind of change for 10 minu
 export function createContinuations(ttlMs = PROMPT_TTL_MS) {
   const open = new Map<string, number>();
   return {
-    allowTool(name: string): void {
-      open.set(`tool:${name}`, Date.now() + SERIES_MS);
+    allowTool(series: string): void {
+      open.set(`tool:${series}`, Date.now() + SERIES_MS);
     },
-    covers(name: string, args: unknown): boolean {
-      const tool = open.get(`tool:${name}`);
+    /** `series` is what a ticked box allowed: the tool name, or for a media tool its action. */
+    covers(name: string, args: unknown, series = name): boolean {
+      const tool = open.get(`tool:${series}`);
       if (tool !== undefined && tool >= Date.now()) return true;
       const key = fingerprint(name, args);
       const expiry = open.get(key);

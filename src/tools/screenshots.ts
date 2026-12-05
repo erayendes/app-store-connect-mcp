@@ -754,6 +754,11 @@ function plannedRisk(intent: Intent, writes: Write[]): RiskLevel {
   if (writes.some((w) => w.operation.endsWith('.delete') || Object.hasOwn((w.body as any)?.data?.attributes ?? {}, 'archived')) || intent.action === 'archive') return 'destructive';
   return intentRisk(intent);
 }
+/** What a "don't ask again" box allows: this tool doing this one action. */
+export function mediaSeriesKey(name: string, args: Args): string {
+  const intent = mediaIntent(name, args);
+  return `${name}:${intent.action}${intent.replace ? ':replace' : ''}`;
+}
 export function mediaRisk(name: string, args: Args): RiskLevel {
   return intentRisk(mediaIntent(name, args));
 }

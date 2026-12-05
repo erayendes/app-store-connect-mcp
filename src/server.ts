@@ -36,7 +36,7 @@ import {
   buildPricingPreview,
   pricingDialog,
 } from './tools/pricing.js';
-import { buildMediaPreview, executeMediaTool, MEDIA_TOOL_NAMES, mediaRisk } from './tools/screenshots.js';
+import { buildMediaPreview, executeMediaTool, MEDIA_TOOL_NAMES, mediaRisk, mediaSeriesKey } from './tools/screenshots.js';
 import { PREFLIGHT_TOOL_NAMES, executePreflightTool } from './tools/preflight.js';
 import { METADATA_TOOL_NAMES, executeMetadataTool } from './tools/metadata.js';
 import { ACCOUNT_TOOL_NAMES, executeAccountTool } from './tools/account.js';
@@ -677,11 +677,12 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         const asks =
           (config.confirmWrites !== 'off' || RELEASE_TOOL_NAMES.has(name)) &&
           (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(listed));
-        // Release writes are approved against an item list, so each is asked. A
-        // media upload or placement in a run may skip it (each call still builds
-        // and checks its own plan); a media removal or replacement is asked each time.
-        const series = !RELEASE_TOOL_NAMES.has(name) && !(MEDIA_TOOL_NAMES.has(name) && risk === 'destructive');
-        if (asks && series && continuations.covers(request.params.name, request.params.arguments)) {
+        // Release writes are approved against an item list, so each is asked.
+        const series = !RELEASE_TOOL_NAMES.has(name);
+        // One media tool does several things: a yes to a run of page removals must
+        // not cover deleting files from the library, so a media series is per action.
+        const seriesKey = MEDIA_TOOL_NAMES.has(name) ? mediaSeriesKey(name, args) : name;
+        if (asks && series && continuations.covers(request.params.name, request.params.arguments, seriesKey)) {
           confirmation = 'continued';
         } else if (asks) {
         // Fingerprinted from the request as sent: that is what the client
@@ -803,7 +804,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           }
           confirmation = 'macOS dialog';
           approvedPlanFingerprint = planFingerprint;
-          if (answer === 'approved-series') continuations.allowTool(name);
+          if (answer === 'approved-series') continuations.allowTool(seriesKey);
           // Approved in the dialog: fall through and run the write.
         }
         if (decision && !decision.allowed) {
@@ -824,7 +825,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         }
         if (decision?.allowed) {
           approvedPlanFingerprint = decision.planFingerprint;
-          if (decision.series) continuations.allowTool(name);
+          if (decision.series) continuations.allowTool(seriesKey);
           confirmation = decision.strong ? 'typed CONFIRM' : 'checkbox';
         }
         }
