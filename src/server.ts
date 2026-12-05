@@ -677,8 +677,10 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         const asks =
           (config.confirmWrites !== 'off' || RELEASE_TOOL_NAMES.has(name)) &&
           (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(listed));
-        // Release and media writes are approved against a plan snapshot, so each call is asked.
-        const series = !RELEASE_TOOL_NAMES.has(name) && !MEDIA_TOOL_NAMES.has(name);
+        // Release writes are approved against an item list, so each is asked. A
+        // media upload or placement in a run may skip it (each call still builds
+        // and checks its own plan); a media removal or replacement is asked each time.
+        const series = !RELEASE_TOOL_NAMES.has(name) && !(MEDIA_TOOL_NAMES.has(name) && risk === 'destructive');
         if (asks && series && continuations.covers(request.params.name, request.params.arguments)) {
           confirmation = 'continued';
         } else if (asks) {

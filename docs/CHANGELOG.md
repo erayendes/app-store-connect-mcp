@@ -10,6 +10,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **One yes for a run of screenshot uploads.** Uploading, placing or renaming media now offers "Don't ask again for this kind of change for 10 minutes" too, so fifty languages of screenshots no longer means hundreds of dialogs when Heimdall asks before every change. Removing, deleting, archiving and `replace: true` uploads are still asked each time.
+
 ### [3.5.0] — 2026-12-04
 
 > ⚠️ **474 tool names changed.** Antigravity and Cursor put the server's name in front of each tool name and silently turned off any tool whose full name came to more than 64 characters. Heimdall's tool names are now short enough for every app (`app_store_version` became `asv`, `localization` became `loc`, `game_center` became `gc`). If you allow Heimdall tools by name in an app's permission settings, or name them in your own prompts or scripts, update those names. The old names still work in `asc__call` and `asc__describe`, and `asc__search_tools` finds the new ones. Thanks to [@jihongboo](https://github.com/jihongboo) for reporting it (#241).
@@ -587,6 +589,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+- **Art arda ekran görüntüsü yüklemelerine tek onay.** Medya yükleme, yerleştirme ve yeniden adlandırma da artık "Bu tür değişiklik için 10 dakika tekrar sorma" kutusunu gösteriyor. Heimdall her değişiklikte sorduğunda elli dilin ekran görüntüleri artık yüzlerce pencere demek değil. Kaldırma, silme, arşivleme ve `replace: true` ile yükleme yine her seferinde sorulur.
 
 ### [3.5.0] — 2026-12-04
 
