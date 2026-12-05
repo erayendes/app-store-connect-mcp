@@ -94,7 +94,7 @@ Several questions have a one-call answer that replaces walking a chain of resour
 | group → subscription → version → localizations → availability → price for a new subscription | `pricing__setup_subscription` (`monetization:subscription`) — one confirmation; reuses an existing group without editing it |
 | page → localizations → library placements → images and videos | `media__list` (ASC-Core) — the version page, a custom product page, a product page test, an in-app event, a retention message or the library itself |
 | an owner → its image or file → reserve, upload, commit | `media__list` / `media__upload` / `media__delete` (ASC-Core) with a file `target`: App Clip header and advanced experience images, Game Center achievement, leaderboard, leaderboard set, activity and challenge images, in-app purchase and subscription images and review screenshots, encryption documents, App Review attachments, routing coverage, background asset files, build upload files — the targets and their rules are in [MEDIA_TARGETS_en.md](docs/MEDIA_TARGETS_en.md) |
-| reserving a library image or video, uploading it, then placing it | `media__upload` (ASC-Core) |
+| reserving a library image or video, uploading it, then placing it | `media__upload` (ASC-Core) — `file_paths` takes up to 10 files in order under one confirmation |
 | placing, reordering, removing, archiving or renaming page media | `media__arrange` (ASC-Core) |
 | deleting several files or page placements under one confirmation | `media__delete` (ASC-Core) |
 | request → report → instance → segment → a URL | `analytics__get_report` |

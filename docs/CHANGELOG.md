@@ -11,6 +11,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 ### [Unreleased]
 
 - **One yes for a run of screenshot uploads.** Uploading, placing or renaming media now offers "Don't ask again for this kind of change for 10 minutes" too, so fifty languages of screenshots no longer means hundreds of dialogs when Heimdall asks before every change. Removing, deleting, archiving and `replace: true` uploads are still asked each time.
+- **Up to ten screenshots in one upload.** `media__upload` takes `file_paths`: up to ten files for the library or a page, checked first, then uploaded and placed in that order under one confirmation. If one does not finish, the upload stops there and names the files still to go, so a retry uploads nothing twice.
 
 ### [3.5.0] — 2026-12-04
 
@@ -591,6 +592,7 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ### [Yayımlanmamış]
 
 - **Art arda ekran görüntüsü yüklemelerine tek onay.** Medya yükleme, yerleştirme ve yeniden adlandırma da artık "Bu tür değişiklik için 10 dakika tekrar sorma" kutusunu gösteriyor. Heimdall her değişiklikte sorduğunda elli dilin ekran görüntüleri artık yüzlerce pencere demek değil. Kaldırma, silme, arşivleme ve `replace: true` ile yükleme yine her seferinde sorulur.
+- **Tek yüklemede on ekran görüntüsüne kadar.** `media__upload` artık `file_paths` alıyor: kütüphaneye ya da bir sayfaya en fazla on dosya önce denetlenir, sonra tek onayla bu sırayla yüklenip yerleştirilir. Biri tamamlanmazsa yükleme orada durur ve kalan dosyaları söyler; böylece yeniden denemede hiçbir dosya iki kez yüklenmez.
 
 ### [3.5.0] — 2026-12-04
 

@@ -20,7 +20,9 @@ import { measureServers } from '../scripts/measure-tokens.js';
 // Keep 12 tokens of headroom.
 // Spec 4.6: retentionMessages in the apps field enums of apps__get and
 // apps__list (+14), and the retention page target on media__* (+48): 8,479.
-const CORE_CEILING = 8_491;
+// 3.6: file_paths on media__upload (+39), so a run of screenshots is one
+// confirmation instead of one per file: 8,518.
+const CORE_CEILING = 8_530;
 
 describe('what ASC-Core costs every session', () => {
   it(`stays under ${CORE_CEILING} definition tokens`, async () => {

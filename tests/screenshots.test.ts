@@ -345,6 +345,54 @@ describe('media resolution, confirmation and file safety', () => {
     expect(placed).toMatchObject({ ok: false, placed: false, placementState: 'FAILED' });
     expect(placed.review).toBeUndefined();
   });
+  describe('several files in one call', () => {
+    const batch = async (n: number) => {
+      const paths = [];
+      for (let i = 1; i <= n; i++) { const path = join(dir, `0${i}.png`); await fs.writeFile(path, PNG); paths.push(path); }
+      const { file_path: _file, ...rest } = uploadArgs();
+      return { ...rest, file_paths: paths };
+    };
+    it('shows one preview naming every file, and uploads and places them in order', async () => {
+      const args = await batch(3);
+      const preview: any = await buildMediaPreview('media__upload', args, fakeHttp() as any);
+      expect(preview.dialog.title).toBe('Upload 3 screenshots?');
+      expect(preview.dialog.body).toMatch(/01\.png.*02\.png.*03\.png/);
+      expect(preview.strong).toBe(false);
+      const http = fakeHttp();
+      const result: any = await executeMediaTool('media__upload', args, context(http, { approvedPlanFingerprint: preview.planFingerprint }));
+      expect(result).toMatchObject({ ok: true, risk: 'public' });
+      expect(result.files.map((f: any) => f.fileName)).toEqual(['01.png', '02.png', '03.png']);
+      expect(http.post.mock.calls.filter(([path]) => path === '/v1/appAssetLibraryPlacements')).toHaveLength(3);
+      expect(http.get.mock.calls.filter(([path]) => path === '/v1/apps')).toHaveLength(1);
+    });
+    it('stops at the first file that does not finish and names the rest', async () => {
+      const args = await batch(3);
+      const http = fakeHttp(); let calls = 0;
+      http.uploadAssetPart.mockImplementation(async () => { if (++calls === 2) throw new Error('Upload failed'); });
+      const result: any = await executeMediaTool('media__upload', args, context(http));
+      expect(result).toMatchObject({ ok: false, remainingFilePaths: [args.file_paths[2]] });
+      expect(result.files).toHaveLength(2);
+      expect(result.files[1]).toMatchObject({ ok: false, fileName: '02.png', failedPhase: 'upload' });
+    });
+    it('refuses a run whose files changed after it was approved', async () => {
+      const args = await batch(2);
+      const preview: any = await buildMediaPreview('media__upload', args, fakeHttp() as any);
+      await fs.writeFile(args.file_paths[1], Buffer.concat([PNG, Buffer.from('x')]));
+      const http = fakeHttp();
+      await expect(executeMediaTool('media__upload', args, context(http, { approvedPlanFingerprint: preview.planFingerprint }))).rejects.toThrow(/changed since confirmation/);
+      expect(http.post).not.toHaveBeenCalled();
+    });
+    it.each([
+      ['both path fields', { file_path: '/tmp/a.png' }, /not both/],
+      ['eleven files', { file_paths: Array.from({ length: 11 }, (_, i) => `/tmp/${i}.png`) }, /1–10/],
+      ['a repeated file', { file_paths: ['/tmp/a.png', '/tmp/a.png'] }, /twice/],
+      ['one name for many files', { reference_name: 'Hero' }, /one file/],
+    ])('refuses %s before reading a file', async (_label, extra, error) => {
+      const http = fakeHttp();
+      await expect(executeMediaTool('media__upload', { ...(await batch(2)), ...extra }, context(http))).rejects.toThrow(error);
+      expect(http.get).not.toHaveBeenCalled();
+    });
+  });
   it('reports a reserved ID when byte transfer fails', async () => {
     const http = fakeHttp(); http.uploadAssetPart.mockRejectedValue(new Error('Upload failed'));
     const result: any = await executeMediaTool('media__upload', uploadArgs(), context(http));
