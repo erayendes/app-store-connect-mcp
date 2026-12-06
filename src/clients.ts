@@ -838,7 +838,7 @@ export function readRegistrations(client: McpClient, localOnly = false): Registr
  * Hide TOML strings and comments while retaining offsets and line breaks.
  * Table-looking text inside a multiline instruction must not become a server.
  */
-function tomlStructure(raw: string): string {
+function tomlStructure(raw: string, keepInlineStrings = false): string {
   let masked = '';
   for (let i = 0; i < raw.length;) {
     const start = i;
@@ -854,6 +854,10 @@ function tomlStructure(raw: string): string {
       }
       if (i >= raw.length) throw new Error('Unterminated TOML string');
       i += delimiter.length;
+      if (keepInlineStrings && delimiter.length === 1) {
+        masked += raw.slice(start, i);
+        continue;
+      }
     } else {
       masked += raw[i++];
       continue;
@@ -870,8 +874,9 @@ function tomlStructure(raw: string): string {
  */
 function readLocalToml(target: Target, path: string): Registration[] {
   if (!existsSync(path)) return [];
+  let raw = '';
   try {
-    const raw = readFileSync(path, 'utf8');
+    raw = readFileSync(path, 'utf8');
     const structure = tomlStructure(raw);
     const found: Registration[] = [];
     const tables = [...structure.matchAll(/^[ \t]*\[([^\]\n]+)\][ \t]*$/gm)];
@@ -908,13 +913,25 @@ function readLocalToml(target: Target, path: string): Registration[] {
       }
       found.push({ name, target, ...(parsed ? entryParts({ args: parsed }) : {}) });
     }
-    // A table we cannot understand must not turn into "nothing registered".
-    if (/mcp_servers/.test(raw) && !found.length) return [{ name: '*', target }];
+    // A Heimdall table we cannot understand must not turn into "nothing
+    // registered"; other MCP servers alone are no reason to doubt the file.
+    // Only the mcp_servers tables count: a [projects."…/asc-mcp"] path is not
+    // an entry, and comments and multiline strings (instructions) are not evidence.
+    if (!found.length) {
+      const inline = tomlStructure(raw, true);
+      const servers = tables
+        .filter((t) => /^\s*mcp_servers\b/.test(t[1]))
+        .map((t) => inline.slice(t.index!, tables[tables.indexOf(t) + 1]?.index ?? raw.length));
+      if (servers.some((text) => HEIMDALL_HINT.test(text))) return [{ name: '*', target }];
+    }
     return found;
   } catch {
-    return [{ name: '*', target }];
+    return HEIMDALL_HINT.test(raw) ? [{ name: '*', target }] : [];
   }
 }
+
+/** The package name, or a server name in Heimdall's `ASC-` shape. */
+const HEIMDALL_HINT = /asc-mcp|(?<![\w-])ASC-[A-Za-z]/;
 
 /** Existing callers that only need profile names still get the parsed spec. */
 export function listRegistered(client: McpClient, stale?: Set<string>): Map<string, string> {

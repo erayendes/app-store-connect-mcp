@@ -62,7 +62,7 @@ npx -y @erayendes/asc-mcp@beta setup
 
 Ask the user to restart their MCP client, then to say *"check the App Store Connect connection"* — that calls `asc__status`, which verifies the credentials with one lightweight request.
 
-For local installation problems, run `npx -y @erayendes/asc-mcp@beta doctor`. It is read-only: it reports Node and package versions, release channel, client registrations and profiles, ASC-Core coverage, and credential availability without reading key contents or making network calls. It does not start client CLIs. Relay the next step it prints; restart the client after registration changes. `doctor` checks only local availability; use `asc__status` for the live connection check. If credentials are missing, the user runs `setup` in a real terminal. Do not inspect the key yourself.
+For local installation problems, run `npx -y @erayendes/asc-mcp@beta doctor`. It is read-only: it reports Node and package versions, release channel, client and per-project registrations and profiles, ASC-Core coverage, and credential availability without reading key contents or making network calls. It does not start client CLIs. Relay the next step it prints; restart the client after registration changes. `doctor` checks only local availability; use `asc__status` for the live connection check. If credentials are missing, the user runs `setup` in a real terminal. Do not inspect the key yourself.
 
 If the user would rather do the whole thing themselves, `setup` alone covers both steps: it collects the credentials *and* registers with every client it finds, ASC-Core included. In the browser it first asks whether to set Heimdall up in every project or in chosen projects, and for chosen projects it writes the project files itself.
 

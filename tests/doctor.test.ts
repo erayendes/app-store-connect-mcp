@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // Any client CLI or accidental credential-loading subprocess fails this suite.
@@ -93,6 +93,47 @@ describe('doctor local report', () => {
     writeFileSync(path, `instructions = '''\n[mcp_servers.ASC-Fake]\nargs = ["-y", "${PACKAGE}", "app-info"]\n'''\n[mcp_servers.ASC-General] # actual entry\nargs = ["-y", "${PACKAGE}", "general", "--flag=with]bracket"]\n`);
     const c: McpClient = { id: 'codex', label: 'Codex', targets: [{ kind: 'cli', bin: 'absent-cli', where: 'config.toml', localFile: path, add: () => [] }] };
     expect(readRegistrations(c, true).map((r) => [r.name, r.spec])).toEqual([['ASC-General', 'general']]);
+  });
+
+  it('does not doubt a Codex config that only holds other MCP servers', () => {
+    const path = join(dir, 'config.toml');
+    writeFileSync(path, `model = "gpt"\ninstructions = '''\nuse asc-mcp when asked\n'''\n# ASC-General was removed\n[projects."/Users/me/Development/asc-mcp"]\ntrust_level = "trusted"\n[mcp_servers.node_repl]\ncommand = "node"\nargs = ["repl.js"]\n[mcp_servers.computer-use]\ncommand = "cu"\n[mcp_servers.computer-use.env]\nX = "1"\n`);
+    const c: McpClient = { id: 'codex', label: 'Codex', targets: [{ kind: 'cli', bin: 'absent-cli', where: 'config.toml', localFile: path, add: () => [] }] };
+    expect(readRegistrations(c, true)).toEqual([]);
+    const report = doctorReport([c], env);
+    expect(report).not.toContain('could not be read');
+    expect(report).toContain('No Heimdall entries');
+    // A Heimdall-looking table that cannot be understood still is not "nothing registered".
+    writeFileSync(path, `[mcp_servers]\n"ASC-General" = { command = "npx", args = ["-y", "${PACKAGE}", "general"] }\n`);
+    expect(doctorReport([c], env)).toContain('Config could not be read in full');
+    writeFileSync(path, `[mcp_servers.heimdall]\ncommand = "npx"\nargs = ["-y", "${PACKAGE}", "general"]\n`);
+    expect(doctorReport([c], env)).toContain('Config could not be read in full');
+  });
+
+  it('lists project-level registrations and does not ask a per-project install to run setup', () => {
+    const project = join(dir, 'app');
+    mkdirSync(join(project, '.codex'), { recursive: true });
+    writeFileSync(join(project, '.mcp.json'), JSON.stringify({ mcpServers: { 'ASC-General': entry('general'), 'ASC-Core': entry('core') } }));
+    writeFileSync(join(project, '.codex', 'config.toml'), `[mcp_servers.ASC-Monetization]\ncommand = "npx"\nargs = ["-y", "${PACKAGE}", "monetization:subscription"]\n`);
+    const empty = join(dir, 'other');
+    mkdirSync(empty);
+    writeFileSync(join(empty, '.mcp.json'), JSON.stringify({ mcpServers: { other: { command: 'x' } } }));
+    const global = client({});
+    global.id = 'claude';
+    global.label = 'Claude Code';
+    const report = doctorReport([global], env, [project, empty]);
+    expect(report).toContain('Projects:');
+    expect(report).toContain(`${project}:`);
+    expect(report).not.toContain(`${empty}:`);
+    expect(report).toContain('.mcp.json (Claude Code):');
+    expect(report).toContain('ASC-General: general');
+    expect(report).toContain('ASC-Core: registered');
+    expect(report).toContain('.codex/config.toml (Codex):');
+    expect(report).toContain('ASC-Monetization: monetization:subscription');
+    expect(report).toContain('--clients=codex --scope=project');
+    expect(report).toContain('No global Heimdall entries (Heimdall is set up per project; see Projects below).');
+    expect(report).not.toContain('setup in a real terminal and choose this client');
+    expect(execFileSync).not.toHaveBeenCalled();
   });
 });
 

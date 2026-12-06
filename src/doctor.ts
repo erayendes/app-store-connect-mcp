@@ -1,9 +1,11 @@
 /** Local, read-only diagnostics. This module must never loadConfig or mint a JWT. */
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { sep } from 'node:path';
 import {
   CLIENTS, PACKAGE, VERSION, isCurrent, presentTargets, readRegistrations, coreDecision,
-  isDead, type McpClient,
+  isDead, knownProjects, projectClients, projectRoot, type McpClient, type Registration,
 } from './clients.js';
 import { readSharedConfig } from './core/shared-config.js';
 import { installChannel, newerVersion } from './core/update-check.js';
@@ -62,8 +64,98 @@ function updateLine(env: NodeJS.ProcessEnv): string[] {
   return next ? [`Update: ${next} is out. Next: restart your AI apps; npx starts the new version on its own.`] : [];
 }
 
+/** `~/…` for paths under the home folder, so the report stays short. */
+const tilde = (path: string, home = homedir()): string =>
+  path === home ? '~' : path.startsWith(home + sep) ? `~${path.slice(home.length)}` : path;
+
+/** The projects whose own files may hold Heimdall: the ones the AI apps know, and the current one. */
+export function localProjects(cwd = process.cwd()): string[] {
+  const roots = new Set(knownProjects().map((p) => p.path));
+  const here = projectRoot(cwd);
+  if (here !== homedir() && projectClients(here).some((c) => c.targets.some((t) =>
+    existsSync(t.kind === 'cli' ? t.localFile ?? '' : t.path)))) roots.add(here);
+  return [...roots].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The per-entry checks for one config file. `project` is the folder a
+ * project-level file belongs to; its remedies write back into that project.
+ */
+function targetLines(client: McpClient, here: Registration[], env: NodeJS.ProcessEnv, indent: string, project?: string): string[] {
+  const lines: string[] = [];
+  const push = (line: string) => lines.push(indent + line);
+  const where = project ? ` --scope=project (run in ${tilde(project)})` : '';
+  const register = (specs: string) => `register ${specs} --clients=${client.id}${where}`;
+  for (const reg of here) {
+    if (reg.name === '*') {
+      push('Config could not be read in full. Next: review the client MCP settings, then run doctor again.');
+      continue;
+    }
+    push(`${reg.name}: ${reg.spec ?? 'profile could not be determined'}${reg.pkg ? ` (${reg.pkg})` : ''}`);
+    if (isDead(reg)) {
+      push(`Unknown profile. Next: run npx -y ${PACKAGE} setup in a real terminal and choose a current profile.`);
+    }
+    if (!reg.spec) push('Next: review this entry in the client MCP settings.');
+    if (reg.pkg && reg.pkg !== PACKAGE) {
+      const spec = isDead(reg) ? undefined : reg.spec;
+      push(`Package/channel differs from this doctor. Next: run npx -y ${PACKAGE} ${spec ? register(spec) : 'setup in a real terminal'}, then restart the client.`);
+    } else if (reg.pkg && !isCurrent(reg)) {
+      const spec = isDead(reg) ? undefined : reg.spec;
+      push(`Starts by asking npm, so it cannot start without a network. Next: run npx -y ${PACKAGE} ${spec ? register(spec) : 'setup in a real terminal'}, then restart the client.`);
+    }
+    if (!reg.entry) {
+      push('Credential overrides could not be inspected. Next: review this entry in the client MCP settings, then call asc__status in that client.');
+    } else if ('envFile' in reg.entry) {
+      push('Credentials: envFile not inspected. Next: check its credential references locally, then run asc__status in the client.');
+    } else if (reg.entry?.env && typeof reg.entry.env === 'object') {
+      const own = reg.entry.env as NodeJS.ProcessEnv;
+      if (Object.keys(own).some((k) => k === 'ASC_CONFIG_DIR' || k === 'ASC_KEY_ID' || k === 'ASC_ISSUER_ID' || k.startsWith('ASC_PRIVATE_KEY'))) {
+        push(`Credentials for this entry: ${credentialPresence({ ...env, ...own })}`);
+      }
+    }
+  }
+  const profiles = here.filter((r) => r.name !== '*' && r.spec !== 'core' && !isDead(r));
+  if (profiles.length) {
+    const core = here.some((r) => r.spec === 'core');
+    const embedded = profiles.every((r) => Array.isArray(r.entry?.args) && r.entry.args.includes('--with-core'));
+    push(`ASC-Core: ${core ? 'registered' : embedded ? 'included with --with-core' : 'missing or could not be determined'}.`);
+    if (!core && !embedded) {
+      const decision = coreDecision(here);
+      push(decision.add
+        ? `Next: run npx -y ${PACKAGE} ${register(profiles.map((r) => r.spec).filter(Boolean).join(' ') || 'general')}, then restart the client.`
+        : `ASC-Core needs review: ${decision.reason}. Next: run setup in a real terminal and read the plan; do not add ASC-Core by hand.`);
+    }
+    push('Next: restart the client if registration changed; ask it to call asc__status for the live connection check.');
+  }
+  return lines;
+}
+
+/** Each project's files that hold Heimdall entries, keyed by client id. */
+function projectSection(projects: string[], env: NodeJS.ProcessEnv): { lines: string[]; clients: Set<string> } {
+  const lines: string[] = [];
+  const clients = new Set<string>();
+  for (const root of projects) {
+    const block: string[] = [];
+    for (const client of projectClients(root)) {
+      const regs = readRegistrations(client, true);
+      for (const target of client.targets) {
+        const here = regs.filter((r) => r.target === target);
+        if (!here.length) continue;
+        clients.add(client.id);
+        block.push(`  ${target.where} (${client.label}):`, ...targetLines(client, here, env, '    ', root));
+      }
+    }
+    if (block.length) lines.push(`${tilde(root)}:`, ...block);
+  }
+  return { lines, clients };
+}
+
 /** No client CLI is run, including when a config cannot be interpreted. */
-export function doctorReport(clients: McpClient[] = CLIENTS, env: NodeJS.ProcessEnv = process.env): string {
+export function doctorReport(
+  clients: McpClient[] = CLIENTS,
+  env: NodeJS.ProcessEnv = process.env,
+  projects: string[] = clients === CLIENTS ? localProjects() : [],
+): string {
   const lines = [
     'Heimdall doctor',
     `Node: ${process.version}`,
@@ -73,6 +165,7 @@ export function doctorReport(clients: McpClient[] = CLIENTS, env: NodeJS.Process
     `Credentials: ${credentialPresence(env)}`,
     '',
   ];
+  const perProject = projectSection(projects, env);
   let found = false;
   for (const client of clients) {
     const targets = presentTargets(client, true);
@@ -83,52 +176,16 @@ export function doctorReport(clients: McpClient[] = CLIENTS, env: NodeJS.Process
     for (const target of targets) {
       const here = regs.filter((r) => r.target === target);
       lines.push(`  ${target.label ?? target.where}:`);
-      for (const reg of here) {
-        if (reg.name === '*') {
-          lines.push('    Config could not be read in full. Next: review the client MCP settings, then run doctor again.');
-          continue;
-        }
-        lines.push(`    ${reg.name}: ${reg.spec ?? 'profile could not be determined'}${reg.pkg ? ` (${reg.pkg})` : ''}`);
-        if (isDead(reg)) {
-          lines.push(`    Unknown profile. Next: run npx -y ${PACKAGE} setup in a real terminal and choose a current profile.`);
-        }
-        if (!reg.spec) lines.push('    Next: review this entry in the client MCP settings.');
-        if (reg.pkg && reg.pkg !== PACKAGE) {
-          const spec = isDead(reg) ? undefined : reg.spec;
-          lines.push(`    Package/channel differs from this doctor. Next: run npx -y ${PACKAGE} ${spec ? `register ${spec} --clients=${client.id}` : 'setup in a real terminal'}, then restart the client.`);
-        } else if (reg.pkg && !isCurrent(reg)) {
-          const spec = isDead(reg) ? undefined : reg.spec;
-          lines.push(`    Starts by asking npm, so it cannot start without a network. Next: run npx -y ${PACKAGE} ${spec ? `register ${spec} --clients=${client.id}` : 'setup in a real terminal'}, then restart the client.`);
-        }
-        if (!reg.entry) {
-          lines.push('    Credential overrides could not be inspected. Next: review this entry in the client MCP settings, then call asc__status in that client.');
-        } else if ('envFile' in reg.entry) {
-          lines.push('    Credentials: envFile not inspected. Next: check its credential references locally, then run asc__status in the client.');
-        } else if (reg.entry?.env && typeof reg.entry.env === 'object') {
-          const own = reg.entry.env as NodeJS.ProcessEnv;
-          if (Object.keys(own).some((k) => k === 'ASC_CONFIG_DIR' || k === 'ASC_KEY_ID' || k === 'ASC_ISSUER_ID' || k.startsWith('ASC_PRIVATE_KEY'))) {
-            lines.push(`    Credentials for this entry: ${credentialPresence({ ...env, ...own })}`);
-          }
-        }
-      }
-      const profiles = here.filter((r) => r.name !== '*' && r.spec !== 'core' && !isDead(r));
-      if (profiles.length) {
-        const core = here.some((r) => r.spec === 'core');
-        const embedded = profiles.every((r) => Array.isArray(r.entry?.args) && r.entry.args.includes('--with-core'));
-        lines.push(`    ASC-Core: ${core ? 'registered' : embedded ? 'included with --with-core' : 'missing or could not be determined'}.`);
-        if (!core && !embedded) {
-          const decision = coreDecision(here);
-          lines.push(decision.add
-            ? `    Next: run npx -y ${PACKAGE} register ${profiles.map((r) => r.spec).filter(Boolean).join(' ') || 'general'} --clients=${client.id}, then restart the client.`
-            : `    ASC-Core needs review: ${decision.reason}. Next: run setup in a real terminal and read the plan; do not add ASC-Core by hand.`);
-        }
-        lines.push('    Next: restart the client if registration changed; ask it to call asc__status for the live connection check.');
-      } else if (!here.length) {
-        lines.push(`    No Heimdall entries. Next: run npx -y ${PACKAGE} setup in a real terminal and choose this client.`);
-      }
+      lines.push(...targetLines(client, here, env, '    '));
+      if (here.length) continue;
+      // Claude Desktop shares Claude Code's client id but reads no project file.
+      lines.push(perProject.clients.has(client.id) && target.label !== 'Claude Desktop'
+        ? '    No global Heimdall entries (Heimdall is set up per project; see Projects below).'
+        : `    No Heimdall entries. Next: run npx -y ${PACKAGE} setup in a real terminal and choose this client.`);
     }
   }
-  if (!found) lines.push(`No MCP clients found. Next: run npx -y ${PACKAGE} setup in a real terminal; choose your client or copy the manual config.`);
+  if (!found && !perProject.lines.length) lines.push(`No MCP clients found. Next: run npx -y ${PACKAGE} setup in a real terminal; choose your client or copy the manual config.`);
+  if (perProject.lines.length) lines.push('', 'Projects:', ...perProject.lines.map((l) => `  ${l}`));
   lines.push('', 'Local checks only. Credentials were not verified with Apple. For the live check, ask your MCP client to call asc__status.');
   return lines.join('\n');
 }

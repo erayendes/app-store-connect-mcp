@@ -10,6 +10,9 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **`doctor` sees Heimdall set up per project.** If you added Heimdall to each project's own files (`.mcp.json`, `.codex/config.toml` and the like), `doctor` said "No Heimdall entries, run setup" for every app. It now lists those projects under "Projects:" with the same checks as the global settings, and an app with only project entries no longer tells you to run setup.
+- **No false "Config could not be read in full" for Codex.** A Codex config that only held other MCP servers was reported as unreadable. `doctor` now says that only when the file looks like it holds a Heimdall entry it cannot read.
+
 ### [3.6.0-beta.1] — 2026-12-06
 
 - **One yes for a run of screenshot changes.** The media tools now offer "Don't ask again for this kind of change for 10 minutes" too, so taking the old screenshots off fifty languages and uploading the new ones no longer means hundreds of dialogs. The box covers one action of one tool: a yes to removing screenshots from pages does not cover deleting files from the library, archiving them or a `replace: true` upload, which are asked on their own.
@@ -592,6 +595,9 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+- **`doctor` proje bazında kurulan Heimdall'ı görüyor.** Heimdall'ı her projenin kendi dosyalarına (`.mcp.json`, `.codex/config.toml` gibi) eklediyseniz `doctor` her uygulama için "Heimdall kaydı yok, setup çalıştırın" diyordu. Artık bu projeleri "Projects:" başlığı altında, genel ayarlardaki denetimlerle birlikte listeliyor. Yalnızca proje kaydı olan bir uygulama için de artık setup çalıştırmanızı istemiyor.
+- **Codex için yersiz "Config could not be read in full" uyarısı kalktı.** Yalnızca başka MCP sunucuları bulunan bir Codex ayar dosyası okunamıyor diye gösteriliyordu. `doctor` bu uyarıyı artık yalnızca dosyada okuyamadığı bir Heimdall kaydı varmış gibi göründüğünde veriyor.
 
 ### [3.6.0-beta.1] — 2026-12-06
 

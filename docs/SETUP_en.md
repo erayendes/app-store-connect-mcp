@@ -165,7 +165,7 @@ Start with the local report:
 npx -y @erayendes/asc-mcp@beta doctor
 ```
 
-`doctor` reports your Node and package versions, stable or beta release channel, each MCP client found, and its Heimdall entries and profile selections. It checks ASC-Core separately for each settings file and reports credential availability from the environment or shared config: whether a Keychain item is present or a key file is readable. It reports a next step for each problem.
+`doctor` reports your Node and package versions, stable or beta release channel, each MCP client found, and its Heimdall entries and profile selections, then the projects whose own files (such as `.mcp.json`) hold Heimdall entries. It checks ASC-Core separately for each settings file and reports credential availability from the environment or shared config: whether a Keychain item is present or a key file is readable. It reports a next step for each problem.
 
 The command reads local settings and checks key references. It leaves files unchanged, makes no network calls and never reads key file contents or retrieves the Keychain password. Client environment overrides that cannot be inspected are reported as unknown. It does not start client CLIs. Restart your MCP client after registration changes, then ask it to call `asc__status` to verify the connection with Apple. If credentials are missing, run `setup` yourself in a real terminal.
 
