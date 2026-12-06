@@ -39,8 +39,8 @@ Make sure `npm run typecheck` and `npm test` pass before you open a pull request
 ### Branches and releases
 
 - `main` is the only long-lived branch. It always holds the latest stable release.
-- Each beta has its own branch, `release/X.Y.Z-beta.N`, and is published by its tag `vX.Y.Z-beta.N`. Work for the next release goes into the open beta branch.
-- When a beta is published, the next beta branch is opened from its tip and the previous one is deleted on GitHub. The tags stay.
+- Each beta is built on its own local branch, `release/X.Y.Z-beta.N`, which is not pushed. Only its tag `vX.Y.Z-beta.N` goes to GitHub, and the tag publishes it.
+- When a beta is published, the next beta branch is opened from its tip and the previous one is deleted. The tags stay.
 - A stable release merges the last beta branch into `main` with a merge commit, never a squash, and is published by the tag `vX.Y.Z` on `main`. That release's beta branches are then deleted.
 - Your pull request goes to `main`. If a beta is open, `main` is merged into the beta branch, so your change ships with it.
 
@@ -90,8 +90,8 @@ Pull request açmadan önce `npm run typecheck` ve `npm test`'in geçtiğinden e
 ### Dallar ve sürümler
 
 - Kalıcı tek dal `main`. Her zaman son kararlı sürümü taşır.
-- Her betanın kendi dalı var: `release/X.Y.Z-beta.N`. `vX.Y.Z-beta.N` etiketiyle yayımlanır. Sıradaki sürümün işleri açık beta dalına girer.
-- Bir beta yayımlanınca sıradaki beta dalı onun ucundan açılır, bir öncekinin dalı GitHub'dan silinir. Etiketler kalır.
+- Her beta yerelde kendi dalında hazırlanır: `release/X.Y.Z-beta.N`. Dal GitHub'a itilmez; yalnızca `vX.Y.Z-beta.N` etiketi gider ve betayı o yayımlar.
+- Bir beta yayımlanınca sıradaki beta dalı onun ucundan açılır, bir öncekinin dalı silinir. Etiketler kalır.
 - Kararlı sürümde son beta dalı `main`'e merge commit'iyle alınır, asla squash ile değil; `main` üzerindeki `vX.Y.Z` etiketiyle yayımlanır. Ardından o sürümün beta dalları silinir.
 - Pull request'iniz `main`'e açılır. Açık bir beta varsa `main` beta dalına merge edilir ve değişikliğiniz onunla birlikte çıkar.
 
