@@ -2,13 +2,13 @@
 
 🇬🇧 [English](CONFIGURATION_en.md) · 🇹🇷 Türkçe
 
-Profil argümanı vermediğinizde Heimdall, **ASC-Default** adıyla `core` + `general` + `analytics` profillerini tek süreçte, zorunlu salt okunur olarak başlatır. `ASC_READ_ONLY=false` olsa bile yazma araçları listelenmez. Kimlik bilgileri olmadan araçları listeleyebilirsiniz; hesabınızdaki verileri okumak için kimlik bilgileri gerekir. Tam kullanım için bir terminalde `npx -y @erayendes/asc-mcp setup` komutunu çalıştırın ve profillerinizi seçin. Bilinmeyen veya kaldırılmış bir profil adı hâlâ yalnızca `asc__profile_unknown` bildirimini gösterir.
+Profil argümanı vermediğinizde Heimdall, **ASC-Default** adıyla `core` + `general` + `analytics` profillerini tek süreçte, zorunlu salt okunur olarak başlatır. `ASC_READ_ONLY=false` olsa bile yazma araçları listelenmez. Kimlik bilgileri olmadan araçları listeleyebilirsiniz; hesabınızdaki verileri okumak için kimlik bilgileri gerekir. Tam kullanım için bir terminalde `npx -y @erayendes/asc-mcp@beta setup` komutunu çalıştırın ve profillerinizi seçin. Bilinmeyen veya kaldırılmış bir profil adı hâlâ yalnızca `asc__profile_unknown` bildirimini gösterir.
 
 Çoğu kişinin bu sayfaya hiç ihtiyacı olmaz: [setup](SETUP_tr.md), Heimdall'ın ihtiyaç duyduğu her şeyi kaydeder. Yapay zekânın değişiklik yapmasını tamamen engellemek, bir değişikliği yapmadan denemek, ikinci bir App Store Connect hesabı kullanmak ya da Heimdall'ı setup olmadan (örneğin CI'da) çalıştırmak istiyorsanız okumaya devam edin.
 
 **Setup en çok isteyeceğiniz iki ayarı kendisi sorar** ve cevapları anahtarınızın yanına kaydeder; böylece her profil onları okur, hiçbir uygulamanın ayarına dokunulmaz:
 
-- **Heimdall değişikliklerde ne kadar dikkatli olsun:** riskli değişikliklerden önce sorsun (varsayılan), her değişiklikten önce sorsun ya da salt okunur olsun. `npx -y @erayendes/asc-mcp register --read-only` (ya da `--confirm`, `--confirm-risky`) aynı cevabı anahtar olmadan kaydeder; yapay zekâ uygulamanız bunu sizin için yapabilir. Aşağıdaki bayraklar ve ortam değişkenleri yine önceliklidir ve ayarı yalnızca daha sıkı yapabilir.
+- **Heimdall değişikliklerde ne kadar dikkatli olsun:** riskli değişikliklerden önce sorsun (varsayılan), her değişiklikten önce sorsun ya da salt okunur olsun. `npx -y @erayendes/asc-mcp@beta register --read-only` (ya da `--confirm`, `--confirm-risky`) aynı cevabı anahtar olmadan kaydeder; yapay zekâ uygulamanız bunu sizin için yapabilir. Aşağıdaki bayraklar ve ortam değişkenleri yine önceliklidir ve ayarı yalnızca daha sıkı yapabilir.
 - **Yorum yanıtlarının üslubu**, yorum yanıtlarını seçtiğinizde terminaldeki kurulumda sorulur: marka sesi, yanıtta asla geçmemesi gereken ifadeler ve destek adresi. Tarayıcıdaki kurulum bunu sormaz; yanıtların nasıl olacağını yapay zekâ uygulamanıza söyleyin. Aşağıdaki `ASC_REVIEWS_*` değişkenleri yine önceliklidir.
 
 Geçerli modu `asc__status` gösterir. Değiştirdikten sonra yapay zekâ uygulamanızı yeniden başlatın.
@@ -144,7 +144,7 @@ Anahtarı yalnızca bir yoldan verin. Birden fazlası girilmişse önce `ASC_PRI
 - **Ayrı bir ayar klasörü.** İkinci hesap için setup'ı kendi klasörüyle bir kez çalıştırın:
 
   ```bash
-  ASC_CONFIG_DIR=~/.config/asc-clientB npx -y @erayendes/asc-mcp setup
+  ASC_CONFIG_DIR=~/.config/asc-clientB npx -y @erayendes/asc-mcp@beta setup
   ```
 
   Setup, işaretini kaldırdığınız her uygulamadan Heimdall'ı siler; bu yüzden işaretleri kaldırmayın. Sorduğunda terminali seçin ve *Apply these changes?* sorusuna **n** deyin: anahtar o noktada kaydedilmiştir ve ilk hesabınızın sunucuları olduğu gibi kalır. Sonra aynı `ASC_CONFIG_DIR`'ı ikinci sunucunun `env` bloğuna yazın. Her klasör kendi anahtarını, Vendor number'ını ve Bundle ID'sini tutar.

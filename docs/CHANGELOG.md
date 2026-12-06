@@ -10,6 +10,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.6.0-beta.1] — 2026-12-06
+
 - **One yes for a run of screenshot changes.** The media tools now offer "Don't ask again for this kind of change for 10 minutes" too, so taking the old screenshots off fifty languages and uploading the new ones no longer means hundreds of dialogs. The box covers one action of one tool: a yes to removing screenshots from pages does not cover deleting files from the library, archiving them or a `replace: true` upload, which are asked on their own.
 - **Up to ten screenshots in one upload.** `media__upload` takes `file_paths`: up to ten files for the library or a page, checked first, then uploaded and placed in that order under one confirmation. If one does not finish, the upload stops there and names the files still to go, so a retry uploads nothing twice.
 
@@ -590,6 +592,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.6.0-beta.1] — 2026-12-06
 
 - **Art arda ekran görüntüsü değişikliklerine tek onay.** Medya araçları da artık "Bu tür değişiklik için 10 dakika tekrar sorma" kutusunu gösteriyor; elli dilde eski ekran görüntülerini kaldırıp yenilerini yüklemek artık yüzlerce pencere demek değil. Kutu bir aracın tek bir eylemini kapsar: sayfalardan ekran görüntüsü kaldırmaya verilen izin, kütüphaneden dosya silmeyi, arşivlemeyi ya da `replace: true` ile yüklemeyi kapsamaz; onlar ayrıca sorulur.
 - **Tek yüklemede on ekran görüntüsüne kadar.** `media__upload` artık `file_paths` alıyor: kütüphaneye ya da bir sayfaya en fazla on dosya önce denetlenir, sonra tek onayla bu sırayla yüklenip yerleştirilir. Biri tamamlanmazsa yükleme orada durur ve kalan dosyaları söyler; böylece yeniden denemede hiçbir dosya iki kez yüklenmez.
