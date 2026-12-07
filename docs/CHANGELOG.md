@@ -10,6 +10,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **Review triage and the daily briefing point to replies.** Both now say they help you decide which reviews to answer first, and point to Mogut, when it is installed, for review trends over weeks and competitor comparison.
 - **`doctor` sees Heimdall set up per project.** If you added Heimdall to each project's own files (`.mcp.json`, `.codex/config.toml` and the like), `doctor` said "No Heimdall entries, run setup" for every app. It now lists those projects under "Projects:" with the same checks as the global settings, and an app with only project entries no longer tells you to run setup.
 - **No false "Config could not be read in full" for Codex.** A Codex config that only held other MCP servers was reported as unreadable. `doctor` now says that only when the file looks like it holds a Heimdall entry it cannot read.
 
