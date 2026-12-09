@@ -63,3 +63,18 @@ describe('linkMogut', () => {
     expect(readFileSync(env.MOGUT_CONFIG!, 'utf8')).toBe('{not json');
   });
 });
+
+describe('mogutLinkLine', () => {
+  it("names Mogut's config as the file that now points to Heimdall's", async () => {
+    const { mogutLinkLine } = await import('../src/setup.js');
+    process.env.MOGUT_CONFIG = env.MOGUT_CONFIG;
+    try {
+      expect(mogutLinkLine('/h/config.json')).toBe(
+        `✓ Mogut now uses this key too: ${env.MOGUT_CONFIG} points to Heimdall's config. Mogut's own copy stays unused; "mogut unlink" goes back to it.`
+      );
+      expect(JSON.parse(readFileSync(env.MOGUT_CONFIG!, 'utf8')).ascLinkedConfig).toBe('/h/config.json');
+    } finally {
+      delete process.env.MOGUT_CONFIG;
+    }
+  });
+});

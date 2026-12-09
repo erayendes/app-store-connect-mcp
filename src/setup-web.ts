@@ -429,7 +429,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
         const brand = body.brand === true ? { reviewsBrand: Object.keys(asked).length ? asked : undefined } : {};
         if (!reuse && verified) {
           const kept = body.brand === true ? brand : { reviewsBrand: readSharedConfig()?.reviewsBrand };
-          const saved = saveCredentials({ keyId: verified.keyId, issuerId: verified.issuerId, vendorNumber: text('vendorNumber'), writeMode, ...kept }, verified.pem, verified.mogut?.path);
+          const saved = saveCredentials({ keyId: verified.keyId, issuerId: verified.issuerId, vendorNumber: text('vendorNumber'), writeMode, ...kept }, verified.pem, verified.mogut?.path, console.log, !verified.mogut);
           if (verified.mogut) log(mogutLinkLine(saved));
           verified = undefined;
         } else if (reuse) {

@@ -608,7 +608,7 @@ export const MOGUT_ROLE_HINT =
 /** Link Mogut to the config just written and say how it went. */
 export function mogutLinkLine(heimdallConfig: string): string {
   return linkMogut(heimdallConfig)
-    ? `✓ Mogut now reads this key from Heimdall's config (${mogutConfigPath()}). Its own copy stays unused; "mogut unlink" goes back to it.`
+    ? `✓ Mogut now uses this key too: ${mogutConfigPath()} points to Heimdall's config. Mogut's own copy stays unused; "mogut unlink" goes back to it.`
     : `⚠️  Couldn't update Mogut's config at ${mogutConfigPath()}. Run "mogut link-heimdall" so both use this key.`;
 }
 
@@ -705,7 +705,9 @@ export function saveCredentials(
   fields: Omit<SharedConfig, 'privateKeyKeychain' | 'privateKeyPath'>,
   pem: string,
   resolvedPath: string | undefined,
-  log: (line: string) => void = console.log
+  log: (line: string) => void = console.log,
+  // False when the key came from Mogut: the user handed over no .p8 to archive.
+  fromP8 = true
 ): string {
   const shared: SharedConfig = { ...fields };
   if (process.platform === 'darwin') {
@@ -713,7 +715,7 @@ export function saveCredentials(
     writeKeychainPassword(KEYCHAIN_SERVICE, account, pem);
     shared.privateKeyKeychain = `${KEYCHAIN_SERVICE}/${account}`;
     log(`\n✓ Private key stored in the macOS Keychain (${KEYCHAIN_SERVICE}/${account}).`);
-    log('  The .p8 file is no longer needed at runtime — archive it somewhere safe.');
+    if (fromP8) log('  The .p8 file is no longer needed at runtime — archive it somewhere safe.');
   } else if (resolvedPath) {
     shared.privateKeyPath = resolvedPath;
     log(`\n✓ Using the .p8 at ${resolvedPath} (keep the file in place).`);
@@ -998,12 +1000,15 @@ export async function runSetup(): Promise<void> {
       : credentials && existing?.reviewsBrand ? { reviewsBrand: existing.reviewsBrand } : {};
 
     if (credentials) {
+      const fromMogut = mogut !== undefined && credentials.keyId === mogut.keyId;
       const saved = saveCredentials(
         { keyId: credentials.keyId, issuerId: credentials.issuerId, vendorNumber, writeMode, ...brand },
         credentials.pem,
-        credentials.resolvedPath
+        credentials.resolvedPath,
+        console.log,
+        !fromMogut
       );
-      if (mogut && credentials.keyId === mogut.keyId) console.log(mogutLinkLine(saved));
+      if (fromMogut) console.log(mogutLinkLine(saved));
     } else {
       const updated = updateSharedConfig({ ...(vendorNumber ? { vendorNumber } : {}), writeMode, ...brand });
       if (updated) console.log(`\n✓ Shared config updated at ${updated}.`);
