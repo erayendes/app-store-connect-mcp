@@ -12,7 +12,6 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 - **Review triage and the daily briefing point to replies.** Both now say they help you decide which reviews to answer first, and point to Mogut, when it is installed, for review trends over weeks and competitor comparison.
 - **`doctor` sees Heimdall set up per project.** If you added Heimdall to each project's own files (`.mcp.json`, `.codex/config.toml` and the like), `doctor` said "No Heimdall entries, run setup" for every app. It now lists those projects under "Projects:" with the same checks as the global settings, and an app with only project entries no longer tells you to run setup.
-- **A Buy Me a Coffee link.** `doctor` and `setup` end with one line asking for support if Heimdall saves you time, and the README has a badge. Nothing is added to tool replies or dialogs.
 - **No false "Config could not be read in full" for Codex.** A Codex config that only held other MCP servers was reported as unreadable. `doctor` now says that only when the file looks like it holds a Heimdall entry it cannot read.
 
 ### [3.6.0-beta.1] — 2026-12-06
@@ -598,8 +597,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 
 ### [Yayımlanmamış]
 
+- **Yorum sıralaması ve günlük özet yanıtlara odaklanıyor.** İkisi de artık hangi yorumu önce yanıtlayacağınızı seçmenize yardım ediyor. Haftalar boyunca yorum trendleri ve rakip karşılaştırması için, kuruluysa Mogut'u öneriyor.
 - **`doctor` proje bazında kurulan Heimdall'ı görüyor.** Heimdall'ı her projenin kendi dosyalarına (`.mcp.json`, `.codex/config.toml` gibi) eklediyseniz `doctor` her uygulama için "Heimdall kaydı yok, setup çalıştırın" diyordu. Artık bu projeleri "Projects:" başlığı altında, genel ayarlardaki denetimlerle birlikte listeliyor. Yalnızca proje kaydı olan bir uygulama için de artık setup çalıştırmanızı istemiyor.
-- **Buy Me a Coffee bağlantısı.** `doctor` ve `setup` sonunda, Heimdall işinize yarıyorsa destek isteyen tek bir satır var; README'ye de bir rozet eklendi. Araç yanıtlarına ve pencerelere hiçbir şey eklenmedi.
 - **Codex için yersiz "Config could not be read in full" uyarısı kalktı.** Yalnızca başka MCP sunucuları bulunan bir Codex ayar dosyası okunamıyor diye gösteriliyordu. `doctor` bu uyarıyı artık yalnızca dosyada okuyamadığı bir Heimdall kaydı varmış gibi göründüğünde veriyor.
 
 ### [3.6.0-beta.1] — 2026-12-06
