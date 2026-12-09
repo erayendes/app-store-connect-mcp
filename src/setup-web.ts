@@ -67,6 +67,8 @@ import {
   updateSharedConfig,
   selectionToSpecs,
   verifyCredentials,
+  MOGUT_ROLE_HINT,
+  mogutLinkLine,
   adminRequestMessage,
   neededRole,
   leafRows,
@@ -75,6 +77,7 @@ import {
   type ClientPlan,
 } from './setup.js';
 import { SETUP_PAGE } from './setup-page.js';
+import { findMogutKey } from './core/mogut-key.js';
 import { examplePrompts, formatExamplePrompts, registeredProfileSpecs } from './activation.js';
 
 export interface WebSetupOptions {
@@ -211,7 +214,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
   const dryRun = Boolean(options.dryRun);
   const all = [...CLIENTS, OTHER_CLIENT];
   /** Credentials Apple accepted, kept here so the key crosses the wire once. */
-  let verified: { keyId: string; issuerId: string; pem: string } | undefined;
+  let verified: { keyId: string; issuerId: string; pem: string; mogut?: { path?: string } } | undefined;
 
 
   const chosenClients = (ids: unknown) => {
@@ -271,6 +274,11 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
           keyId: existing.keyId, issuerId: existing.issuerId, vendorNumber: existing.vendorNumber ?? '',
           writeMode: existing.writeMode ?? 'strong', reviewsBrand: existing.reviewsBrand ?? null,
         } : null,
+        // Only the Key ID reaches the page; the key itself stays here until verify reads it again.
+        mogut: (() => {
+          const key = existing ? undefined : findMogutKey();
+          return key ? { keyId: key.keyId, hint: MOGUT_ROLE_HINT } : null;
+        })(),
         writeModes: WRITE_MODES,
         clients: all.map((c) => ({
           id: c.id,
@@ -318,6 +326,13 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
     },
 
     async verify(body) {
+      if (body.mogut === true) {
+        const key = findMogutKey();
+        if (!key) return { verdict: 'bad-key-file' };
+        const verdict = dryRun ? 'skipped' : await verifyCredentials(key.keyId, key.issuerId, key.pem);
+        verified = verdict === 'invalid' ? undefined : { keyId: key.keyId, issuerId: key.issuerId, pem: key.pem, mogut: { path: key.path } };
+        return { verdict, keyId: key.keyId, issuerId: key.issuerId };
+      }
       const keyId = String(body.keyId ?? '').trim();
       const issuerId = String(body.issuerId ?? '').trim();
       const pem = String(body.pem ?? '').trim();
@@ -414,7 +429,8 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
         const brand = body.brand === true ? { reviewsBrand: Object.keys(asked).length ? asked : undefined } : {};
         if (!reuse && verified) {
           const kept = body.brand === true ? brand : { reviewsBrand: readSharedConfig()?.reviewsBrand };
-          saveCredentials({ keyId: verified.keyId, issuerId: verified.issuerId, vendorNumber: text('vendorNumber'), writeMode, ...kept }, verified.pem, undefined);
+          const saved = saveCredentials({ keyId: verified.keyId, issuerId: verified.issuerId, vendorNumber: text('vendorNumber'), writeMode, ...kept }, verified.pem, verified.mogut?.path);
+          if (verified.mogut) log(mogutLinkLine(saved));
           verified = undefined;
         } else if (reuse) {
           // Keeping the saved key does not mean keeping it incomplete: what was

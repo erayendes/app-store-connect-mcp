@@ -211,6 +211,11 @@ a { color: var(--fg); }
         </div>
       </div>
       <div id="keyBox" class="saved hidden">
+        <div id="mogutBox" class="hidden">
+          <div>Mogut already has a key: <span class="mono" id="mogutKey"></span></div>
+          <p id="mogutHint" class="msg"></p>
+          <div class="row reuse-actions"><button class="btn btn-secondary" id="useMogut">Use Mogut’s key</button></div>
+        </div>
         <div class="field-row">
           <label class="field" for="keyId">Key ID</label>
           <button type="button" class="help-link" data-help="how">How do I create a key?</button>
@@ -423,13 +428,14 @@ a { color: var(--fg); }
     'bad-issuer-id': ['An Issuer ID looks like 57246e4f-1a2b-4c3d-9e8f-0123456789ab.', 'bad'],
     'bad-key-file': ['Add the .p8 key file first.', 'bad']
   };
-  $('verify').onclick = function () {
-    var btn = this; btn.disabled = true; setMsg('vmsg', 'Checking with Apple…');
-    call('verify', { keyId: $('keyId').value, issuerId: $('issuerId').value, pem: pem || $('pem').value })
+  function verifyKey(btn, body) {
+    btn.disabled = true; setMsg('vmsg', 'Checking with Apple…');
+    call('verify', body)
       .then(function (r) {
         if (finished) return;
         var v = verdicts[r.verdict] || [r.verdict, 'bad']; setMsg('vmsg', v[0], v[1]);
         if (r.verdict === 'ok' || r.verdict === 'unreachable' || r.verdict === 'skipped') {
+          if (body.mogut) { $('keyId').value = r.keyId; $('issuerId').value = r.issuerId; $('drop').className = 'drop has'; $('drop').textContent = '✓ Mogut’s key'; $('useMogut').disabled = true; $('verify').disabled = true; }
           // The checked key is the one saved: no other file may be dropped in after it.
           ['keyId', 'issuerId', 'pem', 'file'].forEach(function (id) { $(id).disabled = true; });
           $('drop').classList.add('locked');
@@ -439,7 +445,9 @@ a { color: var(--fg); }
         } else btn.disabled = false;
       })
       .catch(function (e) { if (!finished) setMsg('vmsg', e.message, 'bad'); btn.disabled = false; });
-  };
+  }
+  $('verify').onclick = function () { verifyKey(this, { keyId: $('keyId').value, issuerId: $('issuerId').value, pem: pem || $('pem').value }); };
+  $('useMogut').onclick = function () { verifyKey(this, { mogut: true }); };
 
   const applePlatforms = ['iOS', 'macOS', 'tvOS', 'watchOS', 'visionOS'];
   const platformFilters = new Set();
@@ -1072,7 +1080,11 @@ a { color: var(--fg); }
       checkAdmin(true);
     } else {
       $('keyBox').classList.remove('hidden');
-      $('how').classList.remove('hidden');
+      if (s.mogut) {
+        $('mogutKey').textContent = s.mogut.keyId;
+        setMsg('mogutHint', s.mogut.hint);
+        $('mogutBox').classList.remove('hidden');
+      } else $('how').classList.remove('hidden');
     }
 
     commonPick = new Set(s.preselected);

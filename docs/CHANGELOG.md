@@ -10,6 +10,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **Setup uses the key Mogut already has.** If Mogut is set up and Heimdall is not, `setup` offers Mogut's key instead of asking for the `.p8` again, checks it with Apple and says whether its role fits the profiles you picked. Mogut then reads the key from Heimdall's config, so both use one key. Mogut only reads, so its key may have a limited role. If the key cannot make changes, set Heimdall to read-only or create a new key.
 - **Review triage and the daily briefing point to replies.** Both now say they help you decide which reviews to answer first, and point to Mogut, when it is installed, for review trends over weeks and competitor comparison.
 - **`doctor` sees Heimdall set up per project.** If you added Heimdall to each project's own files (`.mcp.json`, `.codex/config.toml` and the like), `doctor` said "No Heimdall entries, run setup" for every app. It now lists those projects under "Projects:" with the same checks as the global settings, and an app with only project entries no longer tells you to run setup.
 - **No false "Config could not be read in full" for Codex.** A Codex config that only held other MCP servers was reported as unreadable. `doctor` now says that only when the file looks like it holds a Heimdall entry it cannot read.
@@ -597,6 +598,7 @@ A safety release. Every change is now checked on your machine, shown to you befo
 
 ### [Yayımlanmamış]
 
+- **Setup, Mogut'taki anahtarı kullanıyor.** Mogut kuruluysa ve Heimdall kurulu değilse `setup`, `.p8` dosyasını yeniden istemek yerine Mogut'un anahtarını öneriyor, Apple'da deniyor ve rolünün seçtiğiniz profillere yetip yetmediğini söylüyor. Ardından Mogut anahtarı Heimdall'ın ayarlarından okuyor; iki araç tek anahtarla çalışıyor. Mogut yalnızca okuma yaptığı için anahtarının rolü sınırlı olabilir. Bu anahtarla değişiklik yapılamıyorsa Heimdall'ı salt okunur kurun ya da yeni bir anahtar oluşturun.
 - **Yorum sıralaması ve günlük özet yanıtlara odaklanıyor.** İkisi de artık hangi yorumu önce yanıtlayacağınızı seçmenize yardım ediyor. Haftalar boyunca yorum trendleri ve rakip karşılaştırması için, kuruluysa Mogut'u öneriyor.
 - **`doctor` proje bazında kurulan Heimdall'ı görüyor.** Heimdall'ı her projenin kendi dosyalarına (`.mcp.json`, `.codex/config.toml` gibi) eklediyseniz `doctor` her uygulama için "Heimdall kaydı yok, setup çalıştırın" diyordu. Artık bu projeleri "Projects:" başlığı altında, genel ayarlardaki denetimlerle birlikte listeliyor. Yalnızca proje kaydı olan bir uygulama için de artık setup çalıştırmanızı istemiyor.
 - **Codex için yersiz "Config could not be read in full" uyarısı kalktı.** Yalnızca başka MCP sunucuları bulunan bir Codex ayar dosyası okunamıyor diye gösteriliyordu. `doctor` bu uyarıyı artık yalnızca dosyada okuyamadığı bir Heimdall kaydı varmış gibi göründüğünde veriyor.

@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync, chmodSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeKeychainPassword } from './core/keychain.js';
+import { findMogutKey, linkMogut, mogutConfigPath } from './core/mogut-key.js';
 import {
   readSharedConfig,
   writeSharedConfig,
@@ -600,6 +601,17 @@ async function selectProfiles(
 const KEYCHAIN_SERVICE = 'asc-mcp';
 
 /** Where the Key ID, Issuer ID and .p8 come from. */
+/** Mogut only reads, so its key may have been made with a narrow role. */
+export const MOGUT_ROLE_HINT =
+  "Mogut only reads, so this key may have a limited role. If Heimdall can't make a change with it, set Heimdall to read-only or create a new key.";
+
+/** Link Mogut to the config just written and say how it went. */
+export function mogutLinkLine(heimdallConfig: string): string {
+  return linkMogut(heimdallConfig)
+    ? `✓ Mogut now reads this key from Heimdall's config (${mogutConfigPath()}). Its own copy stays unused; "mogut unlink" goes back to it.`
+    : `⚠️  Couldn't update Mogut's config at ${mogutConfigPath()}. Run "mogut link-heimdall" so both use this key.`;
+}
+
 export const KEYS_URL = 'https://appstoreconnect.apple.com/access/integrations/api';
 
 /** A message to copy, never sent by setup. The role comes from the selected work. */
@@ -897,8 +909,26 @@ export async function runSetup(): Promise<void> {
       reuse = !/^n/i.test(await ask('Use it? [Y/n]: ', false));
     }
 
-    let credentials: { keyId: string; issuerId: string; pem: string; resolvedPath: string } | undefined;
-    if (!reuse) {
+    let credentials: { keyId: string; issuerId: string; pem: string; resolvedPath?: string } | undefined;
+    // No key of Heimdall's own yet, but Mogut has one: offer it before asking for the .p8 again.
+    const mogut = existing ? undefined : findMogutKey();
+    if (mogut) {
+      console.log(`\nFound the key Mogut uses: ${mogut.keyId}.`);
+      console.log('⏳ Checking it with Apple…');
+      const verdict = await verifyCredentials(mogut.keyId, mogut.issuerId, mogut.pem);
+      if (verdict === 'invalid') {
+        console.log("✗ Apple rejected Mogut's key, so it can't be used here.");
+      } else {
+        if (verdict === 'unreachable') console.log("⚠️  Couldn't reach Apple to check it (offline?).");
+        const fit = keyFit(await keyIsAdmin({ keyId: mogut.keyId, issuerId: mogut.issuerId, privateKey: mogut.pem }), role);
+        if (fit) console.log(fit);
+        console.log(MOGUT_ROLE_HINT);
+        if (!/^n/i.test(await ask('Use it? [Y/n]: ', false))) {
+          credentials = { keyId: mogut.keyId, issuerId: mogut.issuerId, pem: mogut.pem, resolvedPath: mogut.path };
+        }
+      }
+    }
+    if (!reuse && !credentials) {
       console.log(`\nCreate a key with the ${role} role at:\n  ${KEYS_URL}`);
       console.log("Only the Account Holder or an Admin can create keys; if that isn't you, ask one of them for it.");
       const open = (await ask('Open that page in your browser now? [y/N]: ', false)).trim();
@@ -968,11 +998,12 @@ export async function runSetup(): Promise<void> {
       : credentials && existing?.reviewsBrand ? { reviewsBrand: existing.reviewsBrand } : {};
 
     if (credentials) {
-      saveCredentials(
+      const saved = saveCredentials(
         { keyId: credentials.keyId, issuerId: credentials.issuerId, vendorNumber, writeMode, ...brand },
         credentials.pem,
         credentials.resolvedPath
       );
+      if (mogut && credentials.keyId === mogut.keyId) console.log(mogutLinkLine(saved));
     } else {
       const updated = updateSharedConfig({ ...(vendorNumber ? { vendorNumber } : {}), writeMode, ...brand });
       if (updated) console.log(`\n✓ Shared config updated at ${updated}.`);
