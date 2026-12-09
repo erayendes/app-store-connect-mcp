@@ -1,6 +1,6 @@
 /** Self-contained page served by setup --web. The token stays in memory after load. */
 import { DESIGN_TOKENS } from './setup-tokens.js';
-import { PACKAGE } from './clients.js';
+import { PACKAGE, SUPPORT_URL } from './clients.js';
 
 export const SETUP_PAGE = `<!doctype html>
 <html lang="en">
@@ -285,6 +285,7 @@ a { color: var(--fg); }
     </div>
     <div class="next"><b>What’s next</b><ol id="nextSteps"></ol></div>
     <div class="next tips"><b>Tips</b><ul id="tips"></ul></div>
+    <p class="hint">♥ Heimdall is free and built by one person. If it saves you time, <a href="${SUPPORT_URL}" target="_blank" rel="noreferrer">buy me a coffee</a>.</p>
     <p class="hint">You can close this tab.</p>
   </section>
 </main>

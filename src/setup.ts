@@ -70,6 +70,7 @@ import {
   isCurrent,
   isNpxOption,
   writableTargets,
+  SUPPORT_LINE,
 } from './clients.js';
 
 type Ask = (q: string, required?: boolean) => Promise<string>;
@@ -1548,7 +1549,7 @@ export async function reconcileRegistration(
     return;
   }
   const next = applyPlan(plan);
-  if (next) console.log(`\n${next}`);
+  if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}`);
 }
 
 const indent = (text: string): string =>
@@ -1675,7 +1676,7 @@ function registerWith(clients: McpClient[], specs: string[], project = false): b
   }
   printPlan(plan);
   const next = applyPlan(plan, console.log, !project);
-  if (next) console.log(`\n${next}`);
+  if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}`);
 
   // Registration and credentials are separate steps on purpose: this one has no
   // secret in it, which is why an agent may run it. Say so, or the user is left

@@ -48,6 +48,9 @@ export const SERVER_COMMAND = 'npx';
  */
 export const VERSION = createRequire(import.meta.url)('../package.json').version as string;
 export const PACKAGE = VERSION.includes('-') ? '@erayendes/asc-mcp@beta' : '@erayendes/asc-mcp';
+export const SUPPORT_URL = 'https://buymeacoffee.com/erayendes';
+/** Printed only after a command the user ran themselves, never in a tool reply. */
+export const SUPPORT_LINE = `Heimdall is free and built by one person. If it saves you time: ${SUPPORT_URL}`;
 /**
  * npx asks npm for the newest version on every start, and with no network it
  * waits a minute or more before failing — longer than any client waits. From

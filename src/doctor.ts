@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { sep } from 'node:path';
 import {
-  CLIENTS, PACKAGE, VERSION, isCurrent, presentTargets, readRegistrations, coreDecision,
+  CLIENTS, PACKAGE, SUPPORT_LINE, VERSION, isCurrent, presentTargets, readRegistrations, coreDecision,
   isDead, knownProjects, projectClients, projectRoot, type McpClient, type Registration,
 } from './clients.js';
 import { readSharedConfig } from './core/shared-config.js';
@@ -186,6 +186,6 @@ export function doctorReport(
   }
   if (!found && !perProject.lines.length) lines.push(`No MCP clients found. Next: run npx -y ${PACKAGE} setup in a real terminal; choose your client or copy the manual config.`);
   if (perProject.lines.length) lines.push('', 'Projects:', ...perProject.lines.map((l) => `  ${l}`));
-  lines.push('', 'Local checks only. Credentials were not verified with Apple. For the live check, ask your MCP client to call asc__status.');
+  lines.push('', 'Local checks only. Credentials were not verified with Apple. For the live check, ask your MCP client to call asc__status.', '', SUPPORT_LINE);
   return lines.join('\n');
 }
