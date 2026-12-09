@@ -108,7 +108,7 @@ Bir şey yolunda gitmiyorsa `npx -y @erayendes/asc-mcp@beta doctor` çalıştır
 
 Heimdall'ın neyi değiştirdiğini ve onu sizin mi yapay zekânın mı onayladığını görmek için `npx -y @erayendes/asc-mcp@beta audit` çalıştırın: yazma kaydını tarayıcınızda bir sayfa olarak açar.
 
-### Heimdall'ın destekçisi Mogut
+### Heimdall'ın yanında Mogut
 Heimdall, App Store Connect hesabınızın içinde çalışır. App Store büyüme aracım [Mogut](https://github.com/erayendes/mogut) ise uygulamanızın çevresindeki pazara bakar: anahtar kelime araştırması, rakip raporları, haftalar boyunca yorum trendleri ve ülkelerin satın alma gücüne göre fiyatlar. Yalnızca okur ve Heimdall'ın anahtarını kullanır; yeni bir anahtar gerekmez:
 
 ```
