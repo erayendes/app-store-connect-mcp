@@ -51,6 +51,7 @@ import { PACKAGE, serverName } from './clients.js';
 import { ASK_BY_DEFAULT, STRONG_CONFIRM_LEVELS, riskByBody, type RiskLevel } from './core/risk.js';
 import { logFailure, logWrite, type Confirmation } from './core/audit-log.js';
 import { dailyUpdateNotice, installChannel } from './core/update-check.js';
+import { createSupport } from './core/support.js';
 import { withAlpha3 } from './core/territory-names.js';
 import {
   CORE_PROFILE,
@@ -326,6 +327,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
 
   const gate = createWriteGate();
   const continuations = createContinuations();
+  // A support alert now and then, after something went well (core/support.ts).
+  const support = createSupport({ enabled: !config.readOnly && config.nativeConfirm === true && nativeConfirmAvailable() });
 
   const server = new Server(
     { name: serverName(selection.profile.name), version: VERSION },
@@ -973,11 +976,15 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       if (audited) {
         // A macro that stops partway answers { ok: false, error, requestId } instead of throwing.
         const failed = (result as any)?.ok === false;
+        if (failed) support.failed();
         const text = (v: unknown) => (failed && typeof v === 'string' ? v : undefined);
         logWrite({ tool: name, risk: auditRisk, confirmation, outcome: failed ? 'error' : 'ok', args,
           error: text((result as any)?.error), appleRequestId: text((result as any)?.requestId) });
         if (confirmation !== 'not asked') continuations.record(request.params.name, request.params.arguments, result);
       }
+      const supportOp = registry.get(name)?.name;
+      support.record({ tool: name, op: supportOp, profiles: supportOp ? profilesForOperation(supportOp) : undefined,
+        args, result: uncapped ?? result, write: audited });
       // Images a macro attached go out as image content, never as base64 in the text.
       const images = ((result as any)?.[IMAGE_CONTENT] ?? []) as ImageContent[];
       // The SDK validates structuredContent and refuses a symbol key.
@@ -1037,6 +1044,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         logFailure({ tool: name, status: err.status, appleRequestId: err.requestId, error: message });
       }
       if (audited) {
+        support.failed();
         logWrite({
           tool: name, risk: auditRisk, confirmation, outcome: 'error', args, error: message,
           appleRequestId: err instanceof AscApiError ? err.requestId : undefined,

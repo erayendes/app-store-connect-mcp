@@ -88,6 +88,7 @@ Anahtarı yalnızca bir yoldan verin. Birden fazlası girilmişse önce `ASC_PRI
 | `ASC_MAX_RESPONSE_CHARS` | Yapay zekâya gönderilen en uzun cevap, karakter olarak (varsayılan 100000). Daha uzun bir liste bir notla kesilir; tam cevap yapay zekâdan geçmeden uygulamanızda kalır. |
 | `ASC_REDACT_PII` | `1`, test kullanıcılarının adlarını ve e-posta adreslerini yapay zekâdan gizler; e-postanın alan adı kalır. Paylaşılan konuşma kayıtları için işe yarar. Varsayılan olarak kapalı, çünkü "build'i kim henüz kurmadı?" sorusunun cevabı test kullanıcılarını listelemekten geçer. |
 | `ASC_NO_UPDATE_CHECK` | `1`, npm'e günde bir kez sorulan "yeni sürüm var mı?" sorusunu ve günün ilk cevabındaki güncelleme notunu kapatır. |
+| `ASC_NO_FUNDING` | `1`, ilk sürüm gönderimi gibi bir iş iyi gittikten sonra ara sıra destek isteyen macOS penceresini kapatır. |
 | `ASC_KEEP_RAW_RESPONSES` | `1`, Apple'ın cevaplarını olduğu gibi geçirir. Varsayılan olarak link kalabalığı temizlenir; listeler yaklaşık %85 küçülür. |
 
 **Yorum yanıtı taslakları** (`reviews_ai__draft_response`). Bunları setup da sorar; burada ayarlanan değişken setup'taki cevabın önüne geçer.

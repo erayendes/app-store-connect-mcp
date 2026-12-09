@@ -30,6 +30,7 @@ All of it stays on your machine, in `~/.config/asc-mcp` (or the folder `ASC_CONF
 - **Failure log (`failures.jsonl`):** calls Apple refused, with Apple's request id, for support.
 - **Report cache:** sales and finance reports for periods that have closed, so they are not downloaded twice.
 - **Update check (`update-check.json`):** the latest version numbers npm reported, when it was asked, and the day the update note was last shown.
+- **Support alert (`support.json`):** how many releases, uploads and other changes went through, which thank-you alerts were already shown, and when. It holds no app names and no account data. `ASC_NO_FUNDING=1` turns the alert off.
 
 You can delete these files at any time; Heimdall recreates what it needs. Uninstalling the package and removing the folder removes everything Heimdall stored.
 

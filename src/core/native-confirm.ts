@@ -332,11 +332,16 @@ const MAX_LINE = 200;
 /** Whether an alert can be tried at all; checked before the preview's lookups are spent. */
 export const nativeConfirmAvailable = (): boolean => process.platform === 'darwin';
 
+let open = 0;
+/** Whether a confirmation is on screen, so nothing else opens over it. */
+export const dialogOpen = (): boolean => open > 0;
+
 export function nativeConfirm(text: DialogText, signal?: AbortSignal): Promise<NativeAnswer> {
   if (!nativeConfirmAvailable()) return Promise.resolve('unavailable');
   if (!nativeConfirmFits(text)) return Promise.resolve('unavailable');
   const body = text.body;
-  return new Promise((resolve) => {
+  open++;
+  return new Promise<NativeAnswer>((resolve) => {
     // A cancelled tool call takes its alert with it, so a late click cannot
     // run a write the agent was already told failed.
     const buttons = text.action ? [text.action, 'Cancel'] : ['Allow', 'Don’t Allow'];
@@ -345,5 +350,5 @@ export function nativeConfirm(text: DialogText, signal?: AbortSignal): Promise<N
       if (!error) return resolve(out === 'approved' || out === 'approved-series' ? out : 'cancelled');
       resolve(signal?.aborted ? 'cancelled' : 'unavailable');
     });
-  });
+  }).finally(() => { open--; });
 }
