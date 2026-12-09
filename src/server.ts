@@ -52,6 +52,7 @@ import { ASK_BY_DEFAULT, STRONG_CONFIRM_LEVELS, riskByBody, type RiskLevel } fro
 import { logFailure, logWrite, type Confirmation } from './core/audit-log.js';
 import { dailyUpdateNotice, installChannel } from './core/update-check.js';
 import { createSupport } from './core/support.js';
+import { createMogutHints } from './core/mogut-hint.js';
 import { withAlpha3 } from './core/territory-names.js';
 import {
   CORE_PROFILE,
@@ -328,6 +329,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
   const gate = createWriteGate();
   const continuations = createContinuations();
   // A support alert now and then, after something went well (core/support.ts).
+  const mogutHint = createMogutHints();
   const support = createSupport({ enabled: !config.readOnly && config.nativeConfirm === true && nativeConfirmAvailable() });
 
   const server = new Server(
@@ -985,6 +987,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       const supportOp = registry.get(name)?.name;
       support.record({ tool: name, op: supportOp, profiles: supportOp ? profilesForOperation(supportOp) : undefined,
         args, result: uncapped ?? result, write: audited });
+      const mogut = (result as any)?.ok === false ? undefined : mogutHint(name, supportOp, args);
       // Images a macro attached go out as image content, never as base64 in the text.
       const images = ((result as any)?.[IMAGE_CONTENT] ?? []) as ImageContent[];
       // The SDK validates structuredContent and refuses a symbol key.
@@ -1030,6 +1033,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
             { type: 'text' as const, text: image.caption },
             { type: 'image' as const, data: image.data, mimeType: image.mimeType },
           ]),
+          ...(mogut ? [{ type: 'text' as const, text: mogut }] : []),
           ...(updateNotice ? [{ type: 'text' as const, text: updateNotice }] : []),
         ],
         // The text block stays either way: a client that ignores structured

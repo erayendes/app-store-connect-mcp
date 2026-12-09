@@ -1,4 +1,5 @@
 /** Local, read-only diagnostics. This module must never loadConfig or mint a JWT. */
+import { MOGUT_LINE, mogutInstalled } from './core/mogut-hint.js';
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -187,5 +188,6 @@ export function doctorReport(
   if (!found && !perProject.lines.length) lines.push(`No MCP clients found. Next: run npx -y ${PACKAGE} setup in a real terminal; choose your client or copy the manual config.`);
   if (perProject.lines.length) lines.push('', 'Projects:', ...perProject.lines.map((l) => `  ${l}`));
   lines.push('', 'Local checks only. Credentials were not verified with Apple. For the live check, ask your MCP client to call asc__status.', '', SUPPORT_LINE);
+  if (!mogutInstalled(env)) lines.push('', MOGUT_LINE);
   return lines.join('\n');
 }

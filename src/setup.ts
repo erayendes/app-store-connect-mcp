@@ -12,6 +12,7 @@ import { readFileSync, realpathSync, writeFileSync, chmodSync, mkdirSync, exists
 import { join } from 'node:path';
 import { writeKeychainPassword } from './core/keychain.js';
 import { findMogutKey, linkMogut, mogutConfigPath } from './core/mogut-key.js';
+import { MOGUT_LINE, MOGUT_SETUP, mogutInstalled } from './core/mogut-hint.js';
 import {
   readSharedConfig,
   writeSharedConfig,
@@ -601,6 +602,20 @@ async function selectProfiles(
 const KEYCHAIN_SERVICE = 'asc-mcp';
 
 /** Where the Key ID, Issuer ID and .p8 come from. */
+/** setup's offer, asked once Heimdall is in place; unticked by default. */
+export const MOGUT_OFFER =
+  "Also set up Mogut, Eray's App Store growth tool? It adds keyword research, competitor reports, " +
+  'review trends and prices by purchasing power, and uses this key, so no new key is needed.';
+
+/** Run Mogut's own setup; on failure, say the command to run by hand. */
+export function runMogutSetup(extra: string[] = []): void {
+  try {
+    execFileSync('npx', ['-y', 'mogut', 'setup', ...extra], { stdio: 'inherit', shell: process.platform === 'win32' });
+  } catch {
+    console.log(`\nMogut setup did not finish. Run it any time with: ${MOGUT_SETUP}`);
+  }
+}
+
 /** Mogut only reads, so its key may have been made with a narrow role. */
 export const MOGUT_ROLE_HINT =
   "Mogut only reads, so this key may have a limited role. If Heimdall can't make a change with it, set Heimdall to read-only or create a new key.";
@@ -850,6 +865,7 @@ export async function runSetup(): Promise<void> {
     }
   };
 
+  let setUpMogut = false;
   try {
     // Needs first, then the key: what was picked decides which role the key
     // should have, and that is worth knowing before creating one.
@@ -1028,12 +1044,14 @@ export async function runSetup(): Promise<void> {
     console.log(`\n${formatExamplePrompts(clients.some((c) => c.id === 'other')
       ? [...registeredProfileSpecs(reachable), ...chosen]
       : registeredProfileSpecs(reachable))}`);
+    if (!mogutInstalled()) setUpMogut = /^y/i.test(await ask(`\n${MOGUT_OFFER} [y/N]: `, false));
   } finally {
     rl.close();
     // The picker leaves stdin flowing so later prompts work; release it now so
     // the process can exit instead of hanging on an open TTY handle.
     if (process.stdin.isTTY) process.stdin.pause();
-  }
+  }  // After the prompts are closed: Mogut's setup asks its own questions on the same terminal.
+  if (setUpMogut) runMogutSetup(['--terminal']);
 }
 
 /** One client's share of a registration run. */
@@ -1712,7 +1730,7 @@ function registerWith(clients: McpClient[], specs: string[], project = false): b
   }
   printPlan(plan);
   const next = applyPlan(plan, console.log, !project);
-  if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}`);
+  if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}${mogutInstalled() ? '' : `\n\n${MOGUT_LINE}`}`);
 
   // Registration and credentials are separate steps on purpose: this one has no
   // secret in it, which is why an agent may run it. Say so, or the user is left

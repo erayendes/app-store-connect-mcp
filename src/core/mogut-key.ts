@@ -29,7 +29,7 @@ export interface MogutKey {
 const SERVICE = 'com.milowda.credentials';
 
 export const mogutConfigPath = (env: NodeJS.ProcessEnv = process.env): string =>
-  env.MOGUT_CONFIG ?? join(homedir(), '.mogut', 'config.json');
+  env.MOGUT_CONFIG ?? join(env.HOME || homedir(), '.mogut', 'config.json');
 
 function readJson(path: string): MogutConfig | undefined {
   try {

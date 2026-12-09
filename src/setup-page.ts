@@ -136,7 +136,7 @@ textarea.input { height: auto; min-height: calc(var(--sp-6) * 3); padding: var(-
 .opt:first-child { border-top: 0; }
 .opt .t { font-weight: 500; }
 .opt .h { color: var(--fg-muted); font-size: var(--fs-ui); }
-.opt input[type=radio] { accent-color: var(--accent); margin: var(--sp-1) 0 0; flex: none; }
+.opt input[type=radio], .opt input[type=checkbox] { accent-color: var(--accent); margin: var(--sp-1) 0 0; flex: none; }
 .found { font-size: var(--fs-micro); color: var(--green); margin-left: var(--sp-2); }
 .hint { font-size: var(--fs-ui); color: var(--fg-secondary); margin: var(--sp-3) 0 0; white-space: pre-line; }
 .hint:empty { display: none; }
@@ -278,6 +278,11 @@ a { color: var(--fg); }
       <p class="help">When Heimdall stops to ask you before it changes something in App Store Connect.</p>
       <div id="modes"></div>
     </div>
+    <div class="panel hidden" id="mogutPanel">
+      <label class="opt"><input type="checkbox" id="mogutSetup"><div>
+        <div class="t">Also set up Mogut</div>
+        <div class="h">Eray’s App Store growth tool: keyword research, competitor reports, review trends and prices by purchasing power. It uses this key, so no new key is needed.</div></div></label>
+    </div>
     <div class="row nav"><button class="btn btn-primary" id="apply" disabled>Install</button></div>
   </section>
 
@@ -291,6 +296,7 @@ a { color: var(--fg); }
     <div class="next"><b>What’s next</b><ol id="nextSteps"></ol></div>
     <div class="next tips"><b>Tips</b><ul id="tips"></ul></div>
     <p class="hint">♥ Heimdall is free and built by one person. If it saves you time, <a href="${SUPPORT_URL}" target="_blank" rel="noreferrer">buy me a coffee</a>.</p>
+    <p class="hint hidden" id="mogutDone">Mogut, Eray’s App Store growth tool: keyword research, competitor reports, review trends and prices by purchasing power. It uses Heimdall’s key, so no new key is needed. Set it up with <code>npx -y mogut setup</code></p>
     <p class="hint">You can close this tab.</p>
   </section>
 </main>
@@ -1007,6 +1013,7 @@ a { color: var(--fg); }
     const body = selection();
     body.reuse = reuse;
     body.vendorNumber = $('vendor').value;
+    body.mogut = $('mogutSetup').checked;
     applying = true;
     clearTimeout(planTimer);
     planSeq++;
@@ -1024,6 +1031,7 @@ a { color: var(--fg); }
       $('cancel').classList.add('hidden');
       say('');
       showDone(r, body.scope);
+      $('mogutDone').classList.toggle('hidden', state.mogutInstalled || body.mogut);
       go(5);
     }).catch(function (e) {
       applying = false;
@@ -1071,6 +1079,7 @@ a { color: var(--fg); }
     };
     $('desktopNote').textContent = notes[s.desktop] || '';
     $('keysLink').href = s.keysUrl;
+    $('mogutPanel').classList.toggle('hidden', s.mogutInstalled);
     if (s.existing) {
       $('savedKey').textContent = s.existing.keyId;
       $('reuseBox').classList.remove('hidden');

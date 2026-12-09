@@ -108,6 +108,15 @@ Bir şey yolunda gitmiyorsa `npx -y @erayendes/asc-mcp@beta doctor` çalıştır
 
 Heimdall'ın neyi değiştirdiğini ve onu sizin mi yapay zekânın mı onayladığını görmek için `npx -y @erayendes/asc-mcp@beta audit` çalıştırın: yazma kaydını tarayıcınızda bir sayfa olarak açar.
 
+### Heimdall'ın destekçisi Mogut
+Heimdall, App Store Connect hesabınızın içinde çalışır. App Store büyüme aracım [Mogut](https://github.com/erayendes/mogut) ise uygulamanızın çevresindeki pazara bakar: anahtar kelime araştırması, rakip raporları, haftalar boyunca yorum trendleri ve ülkelerin satın alma gücüne göre fiyatlar. Yalnızca okur ve Heimdall'ın anahtarını kullanır; yeni bir anahtar gerekmez:
+
+```
+npx -y mogut setup
+```
+
+Heimdall'dan yalnızca Mogut'un yapabildiği bir şey istediğinizde Heimdall bunu söyler. Mogut kuruluysa hangi Mogut aracını kullanacağınızı söyler.
+
 ### İsim ve proje hakkında
 **Heimdall**, İskandinav mitolojisinde Asgard ile **dokuz diyarı birbirine bağlayan gökkuşağı köprüsü** Bifröst'ün bekçisidir. Bu projedeki görevi, App Store Connect hesabınızı makinenize bağlayan yolları tutmak. Adını oradan alıyor.
 

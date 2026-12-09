@@ -17,7 +17,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { basename, isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -78,6 +78,7 @@ import {
 } from './setup.js';
 import { SETUP_PAGE } from './setup-page.js';
 import { findMogutKey } from './core/mogut-key.js';
+import { mogutInstalled } from './core/mogut-hint.js';
 import { examplePrompts, formatExamplePrompts, registeredProfileSpecs } from './activation.js';
 
 export interface WebSetupOptions {
@@ -279,6 +280,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
           const key = existing ? undefined : findMogutKey();
           return key ? { keyId: key.keyId, hint: MOGUT_ROLE_HINT } : null;
         })(),
+        mogutInstalled: mogutInstalled(),
         writeModes: WRITE_MODES,
         clients: all.map((c) => ({
           id: c.id,
@@ -454,6 +456,9 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
             'A teammate without one sees a single tool that says how to set it up.');
         }
       }
+      // Mogut's own setup opens its own page; it finds the key just saved.
+      const setUpMogut = body.mogut === true && !mogutInstalled();
+      if (setUpMogut) log(dryRun ? 'Dry run: Mogut setup would open next.' : "✓ Mogut setup opens in a new tab. It finds Heimdall's key, so no new key is needed.");
       for (const line of lines) console.log(line);
       if (next) console.log(`\n${next}`);
       const specs = dryRun || body.scope === 'project' || chosenClients(body.clients).some((c) => c.id === 'other')
@@ -461,6 +466,11 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
       const prompts = examplePrompts(specs);
       console.log(`\n${formatExamplePrompts(specs)}`);
       setImmediate(finish);
+      if (setUpMogut && !dryRun) {
+        spawn('npx', ['-y', 'mogut', 'setup'], { detached: true, stdio: 'ignore', shell: process.platform === 'win32' })
+          .on('error', () => console.log('Mogut setup did not start. Run it any time with: npx -y mogut setup'))
+          .unref();
+      }
       return { lines, next, prompts };
     },
 

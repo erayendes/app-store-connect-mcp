@@ -105,6 +105,15 @@ If something isn't working, run `npx -y @erayendes/asc-mcp@beta doctor`; it chec
 
 To see what Heimdall changed, and whether you or the AI approved it, run `npx -y @erayendes/asc-mcp@beta audit`: it opens the write log as a page in your browser.
 
+### Mogut, Heimdall's companion
+Heimdall works inside your App Store Connect account. [Mogut](https://github.com/erayendes/mogut) is my App Store growth tool. It looks at the market around your app: keyword research, competitor reports, review trends over the weeks, and prices by each country's purchasing power. It only reads, and it uses Heimdall's key, so no new key is needed:
+
+```
+npx -y mogut setup
+```
+
+When you ask Heimdall for something only Mogut does, Heimdall says so. Once Mogut is installed, Heimdall names the Mogut tool to use instead.
+
 ### About the name and the project
 In Norse mythology, **Heimdall** keeps watch over Bifröst, **the rainbow bridge that links Asgard to the nine realms**. Here, his job is to guard the road between your App Store Connect account and your machine. That's where the name comes from.
 
