@@ -10,6 +10,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.6.0-beta.2] — 2026-12-09
+
 - **Heimdall points to Mogut.** Mogut is my App Store growth tool, and it uses Heimdall's key. Some replies now end with one line about Mogut. It comes after review triage, a price change, an analytics report, or a search for something Heimdall does not do, such as competitors, keyword research or Apple Ads. Each topic gets the line once per session. If Mogut is not installed, the line says how to set it up; if it is, the line names the Mogut tool to use. `doctor` and `register` also mention it, and `setup` has a box to set up Mogut along with Heimdall.
 - **Setup uses the key Mogut already has.** If Mogut is set up and Heimdall is not, `setup` offers Mogut's key instead of asking for the `.p8` again, checks it with Apple and says whether its role fits the profiles you picked. Mogut then reads the key from Heimdall's config, so both use one key. Mogut only reads, so its key may have a limited role. If the key cannot make changes, set Heimdall to read-only or create a new key.
 - **Review triage and the daily briefing point to replies.** Both now say they help you decide which reviews to answer first, and point to Mogut, when it is installed, for review trends over weeks and competitor comparison.
@@ -598,6 +600,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.6.0-beta.2] — 2026-12-09
 
 - **Heimdall, Mogut'u öneriyor.** Mogut, App Store büyüme aracım; Heimdall'ın anahtarını kullanıyor. Bazı yanıtların sonunda artık Mogut hakkında bir satır var. Bu satır yorumları ayıkladıktan, bir fiyatı değiştirdikten ya da bir analiz raporu okuduktan sonra çıkıyor; Heimdall'ın yapmadığı bir işi (rakipler, anahtar kelime araştırması, Apple Ads) aradığınızda da. Her konu için oturumda bir kez gösteriliyor. Mogut kurulu değilse satır nasıl kurulacağını, kuruluysa hangi Mogut aracının kullanılacağını söylüyor. `doctor` ve `register` da Mogut'tan söz ediyor; `setup`'ta Heimdall ile birlikte Mogut'u da kurmak için bir kutu var.
 - **Setup, Mogut'taki anahtarı kullanıyor.** Mogut kuruluysa ve Heimdall kurulu değilse `setup`, `.p8` dosyasını yeniden istemek yerine Mogut'un anahtarını öneriyor, Apple'da deniyor ve rolünün seçtiğiniz profillere yetip yetmediğini söylüyor. Ardından Mogut anahtarı Heimdall'ın ayarlarından okuyor; iki araç tek anahtarla çalışıyor. Mogut yalnızca okuma yaptığı için anahtarının rolü sınırlı olabilir. Bu anahtarla değişiklik yapılamıyorsa Heimdall'ı salt okunur kurun ya da yeni bir anahtar oluşturun.
