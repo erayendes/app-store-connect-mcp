@@ -187,6 +187,12 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain('r.prompts');
     expect(SETUP_PAGE).toContain("call('admin-help', selection())");
   });
+
+  it('preselects no scope, so the Desktop note waits for "All projects"', () => {
+    expect(SETUP_PAGE).not.toMatch(/name="scope"[^>]*checked/);
+    expect(SETUP_PAGE).toContain("scope() !== 'user'");
+    expect(SETUP_PAGE).toContain("'Choose where Heimdall should go.'");
+  });
 });
 
 describe('setup --web, registration confirmation', () => {

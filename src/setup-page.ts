@@ -163,7 +163,7 @@ a { color: var(--fg); }
   <section id="s1">
     <h2><span class="n">1/4</span>Where should Heimdall go?</h2>
     <div id="scopes">
-      <label class="opt"><input type="radio" name="scope" value="user" checked><div>
+      <label class="opt"><input type="radio" name="scope" value="user"><div>
         <div class="t">All projects</div>
         <div class="h">Heimdall is there in every project you open, now and later.</div></div></label>
       <label class="opt"><input type="radio" name="scope" value="project"><div>
@@ -459,7 +459,7 @@ a { color: var(--fg); }
   const platformFilters = new Set();
   let commonPick, tab, projectAppsEdited = false;
 
-  function scope() { return document.querySelector('input[name=scope]:checked').value; }
+  function scope() { const checked = document.querySelector('input[name=scope]:checked'); return checked ? checked.value : ''; }
   function chosenProjects() { return state.projects.filter(function (p) { return p.selected; }); }
   function initProject(p) {
     p.platforms = applePlatforms.filter(function (platform) { return p.platforms.includes(platform); });
@@ -472,10 +472,14 @@ a { color: var(--fg); }
       return Boolean(b.installed.length) - Boolean(a.installed.length) || Boolean(b.platforms.length) - Boolean(a.platforms.length);
     });
   }
+  // Only an install into every project writes Claude Desktop's own settings.
+  function showDesktopNote() {
+    $('desktopNote').classList.toggle('hidden', step === 5 || scope() !== 'user' || !$('desktopNote').textContent);
+  }
   function showScope() {
     const project = scope() === 'project';
     $('projectBox').classList.toggle('hidden', !project);
-    $('desktopNote').classList.toggle('hidden', project || !$('desktopNote').textContent);
+    showDesktopNote();
     stepMessage('');
   }
 
@@ -762,6 +766,7 @@ a { color: var(--fg); }
   }
 
   function whyNot(n) {
+    if (n === 1 && !scope()) return 'Choose where Heimdall should go.';
     if (n === 1 && scope() === 'project' && !chosenProjects().length) return 'Tick at least one project.';
     if (n === 2) {
       if (scope() === 'user' && !leaves(commonPick).length) return 'Pick at least one thing Heimdall should help with.';
@@ -792,7 +797,7 @@ a { color: var(--fg); }
     if (n === 2) prepareEditor();
     if (n === 3) updateKeyNeeds();
     if (n === 4) showAppOptions();
-    if (n === 5) $('desktopNote').classList.add('hidden');
+    showDesktopNote();
     invalidatePlan();
     window.scrollTo(0, 0);
   }
