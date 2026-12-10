@@ -36,7 +36,7 @@ import {
   buildPricingPreview,
   pricingDialog,
 } from './tools/pricing.js';
-import { buildMediaPreview, executeMediaTool, MEDIA_TOOL_NAMES, mediaRisk } from './tools/screenshots.js';
+import { buildMediaPreview, executeMediaTool, MEDIA_TOOL_NAMES, mediaRisk, mediaSeriesKey } from './tools/screenshots.js';
 import { PREFLIGHT_TOOL_NAMES, executePreflightTool } from './tools/preflight.js';
 import { METADATA_TOOL_NAMES, executeMetadataTool } from './tools/metadata.js';
 import { ACCOUNT_TOOL_NAMES, executeAccountTool } from './tools/account.js';
@@ -51,6 +51,8 @@ import { PACKAGE, serverName } from './clients.js';
 import { ASK_BY_DEFAULT, STRONG_CONFIRM_LEVELS, riskByBody, type RiskLevel } from './core/risk.js';
 import { logFailure, logWrite, type Confirmation } from './core/audit-log.js';
 import { dailyUpdateNotice, installChannel } from './core/update-check.js';
+import { createSupport } from './core/support.js';
+import { createMogutHints } from './core/mogut-hint.js';
 import { withAlpha3 } from './core/territory-names.js';
 import {
   CORE_PROFILE,
@@ -326,6 +328,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
 
   const gate = createWriteGate();
   const continuations = createContinuations();
+  // A support alert now and then, after something went well (core/support.ts).
+  const mogutHint = createMogutHints();
+  const support = createSupport({ enabled: !config.readOnly && config.nativeConfirm === true && nativeConfirmAvailable() });
 
   const server = new Server(
     { name: serverName(selection.profile.name), version: VERSION },
@@ -677,9 +682,12 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         const asks =
           (config.confirmWrites !== 'off' || RELEASE_TOOL_NAMES.has(name)) &&
           (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(listed));
-        // Release and media writes are approved against a plan snapshot, so each call is asked.
-        const series = !RELEASE_TOOL_NAMES.has(name) && !MEDIA_TOOL_NAMES.has(name);
-        if (asks && series && continuations.covers(request.params.name, request.params.arguments)) {
+        // Release writes are approved against an item list, so each is asked.
+        const series = !RELEASE_TOOL_NAMES.has(name);
+        // One media tool does several things: a yes to a run of page removals must
+        // not cover deleting files from the library, so a media series is per action.
+        const seriesKey = MEDIA_TOOL_NAMES.has(name) ? mediaSeriesKey(name, args) : name;
+        if (asks && series && continuations.covers(request.params.name, request.params.arguments, seriesKey)) {
           confirmation = 'continued';
         } else if (asks) {
         // Fingerprinted from the request as sent: that is what the client
@@ -801,7 +809,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           }
           confirmation = 'macOS dialog';
           approvedPlanFingerprint = planFingerprint;
-          if (answer === 'approved-series') continuations.allowTool(name);
+          if (answer === 'approved-series') continuations.allowTool(seriesKey);
           // Approved in the dialog: fall through and run the write.
         }
         if (decision && !decision.allowed) {
@@ -822,7 +830,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         }
         if (decision?.allowed) {
           approvedPlanFingerprint = decision.planFingerprint;
-          if (decision.series) continuations.allowTool(name);
+          if (decision.series) continuations.allowTool(seriesKey);
           confirmation = decision.strong ? 'typed CONFIRM' : 'checkbox';
         }
         }
@@ -970,11 +978,16 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       if (audited) {
         // A macro that stops partway answers { ok: false, error, requestId } instead of throwing.
         const failed = (result as any)?.ok === false;
+        if (failed) support.failed();
         const text = (v: unknown) => (failed && typeof v === 'string' ? v : undefined);
         logWrite({ tool: name, risk: auditRisk, confirmation, outcome: failed ? 'error' : 'ok', args,
           error: text((result as any)?.error), appleRequestId: text((result as any)?.requestId) });
         if (confirmation !== 'not asked') continuations.record(request.params.name, request.params.arguments, result);
       }
+      const supportOp = registry.get(name)?.name;
+      support.record({ tool: name, op: supportOp, profiles: supportOp ? profilesForOperation(supportOp) : undefined,
+        args, result: uncapped ?? result, write: audited });
+      const mogut = (result as any)?.ok === false ? undefined : mogutHint(name, supportOp, args);
       // Images a macro attached go out as image content, never as base64 in the text.
       const images = ((result as any)?.[IMAGE_CONTENT] ?? []) as ImageContent[];
       // The SDK validates structuredContent and refuses a symbol key.
@@ -1020,6 +1033,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
             { type: 'text' as const, text: image.caption },
             { type: 'image' as const, data: image.data, mimeType: image.mimeType },
           ]),
+          ...(mogut ? [{ type: 'text' as const, text: mogut }] : []),
           ...(updateNotice ? [{ type: 'text' as const, text: updateNotice }] : []),
         ],
         // The text block stays either way: a client that ignores structured
@@ -1034,6 +1048,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         logFailure({ tool: name, status: err.status, appleRequestId: err.requestId, error: message });
       }
       if (audited) {
+        support.failed();
         logWrite({
           tool: name, risk: auditRisk, confirmation, outcome: 'error', args, error: message,
           appleRequestId: err instanceof AscApiError ? err.requestId : undefined,

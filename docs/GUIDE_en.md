@@ -42,7 +42,7 @@ The workflows below turn chains like that into a single step. You don't have to 
 | comparing two versions language by language | `listing__diff_metadata` — only the fields that differ, plus languages added or dropped | `distribution:version` |
 | page → localizations → library placements → images and videos | `media__list` — the version page, a custom product page, a product page test, an in-app event, a retention message or the library itself, with Apple's count and size limits | ASC-Core |
 | an App Clip, Game Center item, in-app purchase or subscription → its image → reserve, upload, commit | `media__list` / `media__upload` / `media__delete` with a file `target` — also review screenshots and attachments, encryption documents, routing coverage, background asset and build upload files; one check of the file and its owner before anything is sent. Every target and its rules: [Media targets](MEDIA_TARGETS_en.md) | ASC-Core |
-| reserving a library image or video, uploading the bytes, then placing it on a page | `media__upload` — into the library, and onto a page if you name one | ASC-Core |
+| reserving a library image or video, uploading the bytes, then placing it on a page | `media__upload` — into the library, and onto a page if you name one; up to 10 files in order under one confirmation | ASC-Core |
 | placing, reordering, removing from a page, setting a video's poster frame, archiving or renaming | `media__arrange` | ASC-Core |
 | deleting several library files, or taking them off a page, under one confirmation | `media__delete` — checks every file belongs to that app and page before it deletes any | ASC-Core |
 | request → report → instance → segment → signed URL | `analytics__get_report` — returns rows, not a link | `analytics` |

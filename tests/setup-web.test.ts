@@ -23,6 +23,8 @@ process.env.HOME = isolatedHome;
 // os.homedir() reads USERPROFILE on Windows, not HOME.
 process.env.USERPROFILE = isolatedHome;
 process.env.PATH = '/nonexistent';
+// No Mogut key from this machine's Keychain may show up on the page.
+process.env.MOGUT_NO_KEYCHAIN = '1';
 const { startWebSetup, planForPage, planProjectSelection } = await import('../src/setup-web.js');
 const { CLIENTS, PACKAGE, readRegistrations } = await import('../src/clients.js');
 const { buildRows, planChanges } = await import('../src/setup.js');
@@ -138,6 +140,27 @@ describe.skipIf(!canListen)('setup --web, a dry run', () => {
     expect(applied.prompts[0]).toContain('analytics');
 
     await expect(setup.done).resolves.toBeUndefined();
+  }, 30_000);
+});
+
+describe.skipIf(!canListen)('setup --web, Mogut already has a key', () => {
+  it("offers Mogut's key by its Key ID and checks it without the page ever holding it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'asc-web-mogut-'));
+    writeFileSync(join(dir, 'AuthKey.p8'), '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----\n');
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({
+      ascKeyId: 'MOGUT12345', ascIssuerId: '57246e4f-1a2b-4c3d-9e8f-0123456789ab', ascPrivateKeyPath: join(dir, 'AuthKey.p8'),
+    }));
+    process.env.MOGUT_CONFIG = join(dir, 'config.json');
+    try {
+      const state = await (await post('state')).json();
+      expect(state.mogut.keyId).toBe('MOGUT12345');
+      expect(JSON.stringify(state)).not.toContain('PRIVATE KEY');
+      const reply = await (await post('verify', { mogut: true })).json();
+      expect(reply).toEqual({ verdict: 'skipped', keyId: 'MOGUT12345', issuerId: '57246e4f-1a2b-4c3d-9e8f-0123456789ab' });
+    } finally {
+      delete process.env.MOGUT_CONFIG;
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 30_000);
 });
 

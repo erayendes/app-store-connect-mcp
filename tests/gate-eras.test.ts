@@ -689,6 +689,7 @@ describe.each(['legacy', 'modern'] as const)('deleting library files on a %s con
       title: 'Delete 2 images from the media library?',
       body: 'Test App · media library\n\n01.png (15), 02.png (15)\n\nDeleted files can’t be recovered.',
       action: 'Delete',
+      series: expect.stringMatching(/Don't ask again/),
     });
     expect(res.isError ?? false).toBe(false);
     expect(sent.filter((s) => s.startsWith('DELETE'))).toEqual([
@@ -718,6 +719,45 @@ describe.each(['legacy', 'modern'] as const)('deleting library files on a %s con
     expect(textOf(result)).toMatch(/too long for the native macOS dialog.*elicitation prompt.*fewer items/);
     expect(vi.mocked(nativeConfirm)).not.toHaveBeenCalled();
     expect(sent.some((entry) => entry.startsWith('DELETE'))).toBe(false);
+  });
+});
+
+describe.each(['legacy', 'modern'] as const)('a series of media writes on a %s connection', (era) => {
+  // ~350 dialogs for 50 languages of screenshots: a run of one action takes one
+  // yes, but the same tool doing something else is asked again.
+  it('lets a ticked box carry one media action, and still asks for another', async () => {
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const path = new URL(String(url)).pathname;
+      const method = init?.method ?? 'GET';
+      sent.push(`${method} ${path}`);
+      const body = path === '/v1/apps'
+        ? { data: [{ type: 'apps', id: 'app-1', attributes: { name: 'Test App', bundleId: 'com.example.test' } }] }
+        : path === '/v1/apps/app-1/assetLibrary'
+          ? { data: { type: 'appAssetLibraries', id: 'lib-1' } }
+          : path.endsWith('/images')
+            ? { data: [{ type: 'appAssetLibraryImages', id: 'img-1', attributes: { referenceName: '01.png' }, relationships: { placements: { data: [] } } }] }
+            : method === 'PATCH'
+              ? { data: { type: 'appAssetLibraryImages', id: 'img-1', attributes: {} } }
+              : { data: [] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    vi.mocked(nativeConfirm).mockResolvedValueOnce('approved-series').mockResolvedValueOnce('cancelled');
+    const { client } = await connect(era, CONFIRM, { noElicitation: true, nativeConfirm: true, profile: 'core', confirmWrites: 'all' });
+    const rename = (name: string) => client.callTool({ name: 'media__arrange', arguments: { app: 'Test App', target: 'library', action: 'rename', asset_ids: ['img-1'], reference_name: name } });
+
+    await rename('Hero');
+    const second: any = await rename('Hero 2');
+    expect(vi.mocked(nativeConfirm)).toHaveBeenCalledOnce();
+    expect(vi.mocked(nativeConfirm).mock.calls[0][0].series).toMatch(/Don't ask again/);
+    expect(second.isError ?? false).toBe(false);
+    expect(sent.filter((s) => s.startsWith('PATCH'))).toHaveLength(2);
+
+    const archive: any = await client.callTool({ name: 'media__arrange', arguments: { app: 'Test App', target: 'library', action: 'archive', asset_ids: ['img-1'] } });
+    expect(vi.mocked(nativeConfirm)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(nativeConfirm).mock.calls[1][0].series).toMatch(/Don't ask again/);
+    expect(archive.isError).toBe(true);
+    expect(sent.filter((s) => s.startsWith('PATCH'))).toHaveLength(2);
   });
 });
 

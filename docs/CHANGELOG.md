@@ -10,6 +10,27 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.6.0] — 2026-12-10
+
+- **Heimdall points to Mogut.** Mogut is my App Store growth tool, and it uses Heimdall's key. Some replies now end with one line about Mogut. It comes after review triage, a price change, an analytics report, or a search for something Heimdall does not do, such as competitors, keyword research or Apple Ads. Each topic gets the line once per session. If Mogut is not installed, the line says how to set it up; if it is, the line names the Mogut tool to use. `doctor` and `register` also mention it, and `setup` has a box to set up Mogut along with Heimdall.
+- **Setup uses the key Mogut already has.** If Mogut is set up and Heimdall is not, `setup` offers Mogut's key instead of asking for the `.p8` again, checks it with Apple and says whether its role fits the profiles you picked. Mogut then reads the key from Heimdall's config, so both use one key.
+- **One yes for a run of screenshot changes.** The media tools now offer "Don't ask again for this kind of change for 10 minutes" too, so taking the old screenshots off fifty languages and uploading the new ones no longer means hundreds of dialogs. The box covers one action of one tool.
+- **Up to ten screenshots in one upload.** `media__upload` takes `file_paths`: up to ten files for the library or a page, checked first, then uploaded and placed in that order under one confirmation.
+- **`doctor` sees Heimdall set up per project.** It now lists projects that have Heimdall in their own files under "Projects:", with the same checks as the global settings.
+
+### [3.6.0-beta.2] — 2026-12-09
+
+- **Heimdall points to Mogut.** Mogut is my App Store growth tool, and it uses Heimdall's key. Some replies now end with one line about Mogut. It comes after review triage, a price change, an analytics report, or a search for something Heimdall does not do, such as competitors, keyword research or Apple Ads. Each topic gets the line once per session. If Mogut is not installed, the line says how to set it up; if it is, the line names the Mogut tool to use. `doctor` and `register` also mention it, and `setup` has a box to set up Mogut along with Heimdall.
+- **Setup uses the key Mogut already has.** If Mogut is set up and Heimdall is not, `setup` offers Mogut's key instead of asking for the `.p8` again, checks it with Apple and says whether its role fits the profiles you picked. Mogut then reads the key from Heimdall's config, so both use one key. Mogut only reads, so its key may have a limited role. If the key cannot make changes, set Heimdall to read-only or create a new key.
+- **Review triage and the daily briefing point to replies.** Both now say they help you decide which reviews to answer first, and point to Mogut, when it is installed, for review trends over weeks and competitor comparison.
+- **`doctor` sees Heimdall set up per project.** If you added Heimdall to each project's own files (`.mcp.json`, `.codex/config.toml` and the like), `doctor` said "No Heimdall entries, run setup" for every app. It now lists those projects under "Projects:" with the same checks as the global settings, and an app with only project entries no longer tells you to run setup.
+- **No false "Config could not be read in full" for Codex.** A Codex config that only held other MCP servers was reported as unreadable. `doctor` now says that only when the file looks like it holds a Heimdall entry it cannot read.
+
+### [3.6.0-beta.1] — 2026-12-06
+
+- **One yes for a run of screenshot changes.** The media tools now offer "Don't ask again for this kind of change for 10 minutes" too, so taking the old screenshots off fifty languages and uploading the new ones no longer means hundreds of dialogs. The box covers one action of one tool: a yes to removing screenshots from pages does not cover deleting files from the library, archiving them or a `replace: true` upload, which are asked on their own.
+- **Up to ten screenshots in one upload.** `media__upload` takes `file_paths`: up to ten files for the library or a page, checked first, then uploaded and placed in that order under one confirmation. If one does not finish, the upload stops there and names the files still to go, so a retry uploads nothing twice.
+
 ### [3.5.0] — 2026-12-04
 
 > ⚠️ **474 tool names changed.** Antigravity and Cursor put the server's name in front of each tool name and silently turned off any tool whose full name came to more than 64 characters. Heimdall's tool names are now short enough for every app (`app_store_version` became `asv`, `localization` became `loc`, `game_center` became `gc`). If you allow Heimdall tools by name in an app's permission settings, or name them in your own prompts or scripts, update those names. The old names still work in `asc__call` and `asc__describe`, and `asc__search_tools` finds the new ones. Thanks to [@jihongboo](https://github.com/jihongboo) for reporting it (#241).
@@ -587,6 +608,27 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.6.0] — 2026-12-10
+
+- **Heimdall, Mogut'u öneriyor.** Mogut, App Store büyüme aracım; Heimdall'ın anahtarını kullanıyor. Bazı yanıtların sonunda artık Mogut hakkında bir satır var. Bu satır yorumları ayıkladıktan, bir fiyatı değiştirdikten ya da bir analiz raporu okuduktan sonra çıkıyor; Heimdall'ın yapmadığı bir işi (rakipler, anahtar kelime araştırması, Apple Ads) aradığınızda da. Her konu için oturumda bir kez gösteriliyor. Mogut kurulu değilse satır nasıl kurulacağını, kuruluysa hangi Mogut aracının kullanılacağını söylüyor. `doctor` ve `register` da Mogut'tan söz ediyor; `setup`'ta Heimdall ile birlikte Mogut'u da kurmak için bir kutu var.
+- **Setup, Mogut'taki anahtarı kullanıyor.** Mogut kuruluysa ve Heimdall kurulu değilse `setup`, `.p8` dosyasını yeniden istemek yerine Mogut'un anahtarını öneriyor, Apple'da deniyor ve rolünün seçtiğiniz profillere yetip yetmediğini söylüyor. Ardından Mogut anahtarı Heimdall'ın ayarlarından okuyor; iki araç tek anahtarla çalışıyor.
+- **Art arda ekran görüntüsü değişikliklerine tek onay.** Medya araçları da artık "Bu tür değişiklik için 10 dakika tekrar sorma" kutusunu gösteriyor; elli dilde eski ekran görüntülerini kaldırıp yenilerini yüklemek artık yüzlerce pencere demek değil. Kutu bir aracın tek bir eylemini kapsar.
+- **Tek yüklemede on ekran görüntüsüne kadar.** `media__upload` artık `file_paths` alıyor: kütüphaneye ya da bir sayfaya en fazla on dosya önce denetlenir, sonra tek onayla bu sırayla yüklenip yerleştirilir.
+- **`doctor` proje bazında kurulan Heimdall'ı görüyor.** Kendi dosyalarında Heimdall bulunan projeleri artık "Projects:" başlığı altında, genel ayarlardaki denetimlerle birlikte listeliyor.
+
+### [3.6.0-beta.2] — 2026-12-09
+
+- **Heimdall, Mogut'u öneriyor.** Mogut, App Store büyüme aracım; Heimdall'ın anahtarını kullanıyor. Bazı yanıtların sonunda artık Mogut hakkında bir satır var. Bu satır yorumları ayıkladıktan, bir fiyatı değiştirdikten ya da bir analiz raporu okuduktan sonra çıkıyor; Heimdall'ın yapmadığı bir işi (rakipler, anahtar kelime araştırması, Apple Ads) aradığınızda da. Her konu için oturumda bir kez gösteriliyor. Mogut kurulu değilse satır nasıl kurulacağını, kuruluysa hangi Mogut aracının kullanılacağını söylüyor. `doctor` ve `register` da Mogut'tan söz ediyor; `setup`'ta Heimdall ile birlikte Mogut'u da kurmak için bir kutu var.
+- **Setup, Mogut'taki anahtarı kullanıyor.** Mogut kuruluysa ve Heimdall kurulu değilse `setup`, `.p8` dosyasını yeniden istemek yerine Mogut'un anahtarını öneriyor, Apple'da deniyor ve rolünün seçtiğiniz profillere yetip yetmediğini söylüyor. Ardından Mogut anahtarı Heimdall'ın ayarlarından okuyor; iki araç tek anahtarla çalışıyor. Mogut yalnızca okuma yaptığı için anahtarının rolü sınırlı olabilir. Bu anahtarla değişiklik yapılamıyorsa Heimdall'ı salt okunur kurun ya da yeni bir anahtar oluşturun.
+- **Yorum sıralaması ve günlük özet yanıtlara odaklanıyor.** İkisi de artık hangi yorumu önce yanıtlayacağınızı seçmenize yardım ediyor. Haftalar boyunca yorum trendleri ve rakip karşılaştırması için, kuruluysa Mogut'u öneriyor.
+- **`doctor` proje bazında kurulan Heimdall'ı görüyor.** Heimdall'ı her projenin kendi dosyalarına (`.mcp.json`, `.codex/config.toml` gibi) eklediyseniz `doctor` her uygulama için "Heimdall kaydı yok, setup çalıştırın" diyordu. Artık bu projeleri "Projects:" başlığı altında, genel ayarlardaki denetimlerle birlikte listeliyor. Yalnızca proje kaydı olan bir uygulama için de artık setup çalıştırmanızı istemiyor.
+- **Codex için yersiz "Config could not be read in full" uyarısı kalktı.** Yalnızca başka MCP sunucuları bulunan bir Codex ayar dosyası okunamıyor diye gösteriliyordu. `doctor` bu uyarıyı artık yalnızca dosyada okuyamadığı bir Heimdall kaydı varmış gibi göründüğünde veriyor.
+
+### [3.6.0-beta.1] — 2026-12-06
+
+- **Art arda ekran görüntüsü değişikliklerine tek onay.** Medya araçları da artık "Bu tür değişiklik için 10 dakika tekrar sorma" kutusunu gösteriyor; elli dilde eski ekran görüntülerini kaldırıp yenilerini yüklemek artık yüzlerce pencere demek değil. Kutu bir aracın tek bir eylemini kapsar: sayfalardan ekran görüntüsü kaldırmaya verilen izin, kütüphaneden dosya silmeyi, arşivlemeyi ya da `replace: true` ile yüklemeyi kapsamaz; onlar ayrıca sorulur.
+- **Tek yüklemede on ekran görüntüsüne kadar.** `media__upload` artık `file_paths` alıyor: kütüphaneye ya da bir sayfaya en fazla on dosya önce denetlenir, sonra tek onayla bu sırayla yüklenip yerleştirilir. Biri tamamlanmazsa yükleme orada durur ve kalan dosyaları söyler; böylece yeniden denemede hiçbir dosya iki kez yüklenmez.
 
 ### [3.5.0] — 2026-12-04
 

@@ -165,7 +165,7 @@ Salt okunur mod, değişiklikleri yapmadan denemek, ikinci bir App Store Connect
 npx -y @erayendes/asc-mcp doctor
 ```
 
-`doctor`, Node ve paket sürümlerinizi, stable veya beta yayın kanalını, bulunan MCP istemcilerini ve her birindeki Heimdall kayıtlarıyla seçilen profilleri gösterir. ASC-Core'u her ayar dosyası için ayrı kontrol eder. Ortam değişkenleri veya ortak yapılandırmadaki kimlik bilgileri için Keychain öğesinin bulunup bulunmadığını ya da anahtar dosyasının okunabilirliğini denetler. Her sorun için bir sonraki adımı belirtir.
+`doctor`, Node ve paket sürümlerinizi, stable veya beta yayın kanalını, bulunan MCP istemcilerini ve her birindeki Heimdall kayıtlarıyla seçilen profilleri, ardından kendi dosyalarında (`.mcp.json` gibi) Heimdall kaydı bulunan projeleri gösterir. ASC-Core'u her ayar dosyası için ayrı kontrol eder. Ortam değişkenleri veya ortak yapılandırmadaki kimlik bilgileri için Keychain öğesinin bulunup bulunmadığını ya da anahtar dosyasının okunabilirliğini denetler. Her sorun için bir sonraki adımı belirtir.
 
 Komut yerel ayarları okur ve anahtar referanslarını kontrol eder. Dosyaları değiştirmez, ağ isteği yapmaz, anahtar dosyasının içeriğini okumaz ve Keychain parolasını almaz. İncelenemeyen istemci ortam ayarları belirsiz olarak raporlanır. İstemci CLI'larını başlatmaz. Kayıt değişikliklerinden sonra MCP istemcinizi yeniden başlatın; Apple bağlantısını doğrulamak için istemcinizden `asc__status` çağırmasını isteyin. Kimlik bilgileri eksikse `setup`'ı gerçek bir terminalde kendiniz çalıştırın.
 

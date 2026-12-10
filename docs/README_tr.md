@@ -2,7 +2,7 @@
 
 **App Store Connect hesabınızın tamamı, tek bir uygulamada.**
 
-[![Yerli üretim](https://img.shields.io/badge/YERL%C4%B0%20%C3%9CRET%C4%B0M-red?style=flat&label=%F0%9F%A4%9D&color=red&link=https%3A%2F%2Fmilowda.com)](https://milowda.com) [![Node.js ≥ 20.19](https://img.shields.io/badge/node-%E2%89%A5%2020.19-brightgreen?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org) [![npm version](https://img.shields.io/npm/v/%40erayendes%2Fasc-mcp.svg)](https://www.npmjs.com/package/@erayendes/asc-mcp) [![GitHub stars](https://img.shields.io/github/stars/erayendes/app-store-connect-mcp?style=flat)](https://github.com/erayendes/app-store-connect-mcp/stargazers) [![npm downloads](https://img.shields.io/npm/dm/%40erayendes%2Fasc-mcp.svg)](https://www.npmjs.com/package/@erayendes/asc-mcp) [![CI](https://github.com/erayendes/app-store-connect-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/erayendes/app-store-connect-mcp/actions/workflows/ci.yml) [![Lisans: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../LICENSE) [![Cursor'a kurun](https://img.shields.io/badge/Cursor-000000?style=flat&logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=ASC-Default&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBlcmF5ZW5kZXMvYXNjLW1jcCJdfQ==) [![VS Code'a kurun](https://img.shields.io/badge/VS_Code-0098FF?style=flat&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=ASC-Default&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40erayendes%2Fasc-mcp%22%5D%7D) [![erayendes/app-store-connect-mcp MCP server](https://glama.ai/mcp/servers/erayendes/app-store-connect-mcp/badges/score.svg)](https://glama.ai/mcp/servers/erayendes/app-store-connect-mcp)
+[![Yerli üretim](https://img.shields.io/badge/YERL%C4%B0%20%C3%9CRET%C4%B0M-red?style=flat&label=%F0%9F%A4%9D&color=red&link=https%3A%2F%2Fmilowda.com)](https://milowda.com) [![Node.js ≥ 20.19](https://img.shields.io/badge/node-%E2%89%A5%2020.19-brightgreen?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org) [![npm version](https://img.shields.io/npm/v/%40erayendes%2Fasc-mcp.svg)](https://www.npmjs.com/package/@erayendes/asc-mcp) [![GitHub stars](https://img.shields.io/github/stars/erayendes/app-store-connect-mcp?style=flat)](https://github.com/erayendes/app-store-connect-mcp/stargazers) [![npm downloads](https://img.shields.io/npm/dm/%40erayendes%2Fasc-mcp.svg)](https://www.npmjs.com/package/@erayendes/asc-mcp) [![CI](https://github.com/erayendes/app-store-connect-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/erayendes/app-store-connect-mcp/actions/workflows/ci.yml) [![Lisans: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../LICENSE) [![Cursor'a kurun](https://img.shields.io/badge/Cursor-000000?style=flat&logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=ASC-Default&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBlcmF5ZW5kZXMvYXNjLW1jcCJdfQ==) [![VS Code'a kurun](https://img.shields.io/badge/VS_Code-0098FF?style=flat&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=ASC-Default&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40erayendes%2Fasc-mcp%22%5D%7D) [![erayendes/app-store-connect-mcp MCP server](https://glama.ai/mcp/servers/erayendes/app-store-connect-mcp/badges/score.svg)](https://glama.ai/mcp/servers/erayendes/app-store-connect-mcp) [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/erayendes)
 
 🇬🇧 [English](../README.md) · 🇹🇷 Türkçe
 
@@ -107,6 +107,15 @@ Heimdall'ı yapay zekânıza kurdurmak ya da [Xcode 27'de kullanmak](SETUP_tr.md
 Bir şey yolunda gitmiyorsa `npx -y @erayendes/asc-mcp doctor` çalıştırın; hiçbir şeyi değiştirmeden kurulumu kontrol eder ve sıradaki adımı söyler.
 
 Heimdall'ın neyi değiştirdiğini ve onu sizin mi yapay zekânın mı onayladığını görmek için `npx -y @erayendes/asc-mcp audit` çalıştırın: yazma kaydını tarayıcınızda bir sayfa olarak açar.
+
+### Heimdall'ın yanında Mogut
+Heimdall, App Store Connect hesabınızın içinde çalışır. App Store büyüme aracım [Mogut](https://github.com/erayendes/mogut) ise uygulamanızın çevresindeki pazara bakar: anahtar kelime araştırması, rakip raporları, haftalar boyunca yorum trendleri ve ülkelerin satın alma gücüne göre fiyatlar. Yalnızca okur ve Heimdall'ın anahtarını kullanır; yeni bir anahtar gerekmez:
+
+```
+npx -y mogut setup
+```
+
+Heimdall'dan yalnızca Mogut'un yapabildiği bir şey istediğinizde Heimdall bunu söyler. Mogut kuruluysa hangi Mogut aracını kullanacağınızı söyler.
 
 ### İsim ve proje hakkında
 **Heimdall**, İskandinav mitolojisinde Asgard ile **dokuz diyarı birbirine bağlayan gökkuşağı köprüsü** Bifröst'ün bekçisidir. Bu projedeki görevi, App Store Connect hesabınızı makinenize bağlayan yolları tutmak. Adını oradan alıyor.

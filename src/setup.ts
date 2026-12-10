@@ -11,6 +11,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync, chmodSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeKeychainPassword } from './core/keychain.js';
+import { findMogutKey, linkMogut, mogutConfigPath } from './core/mogut-key.js';
+import { MOGUT_LINE, MOGUT_SETUP, mogutInstalled } from './core/mogut-hint.js';
 import {
   readSharedConfig,
   writeSharedConfig,
@@ -70,6 +72,7 @@ import {
   isCurrent,
   isNpxOption,
   writableTargets,
+  SUPPORT_LINE,
 } from './clients.js';
 
 type Ask = (q: string, required?: boolean) => Promise<string>;
@@ -599,6 +602,31 @@ async function selectProfiles(
 const KEYCHAIN_SERVICE = 'asc-mcp';
 
 /** Where the Key ID, Issuer ID and .p8 come from. */
+/** setup's offer, asked once Heimdall is in place; unticked by default. */
+export const MOGUT_OFFER =
+  "Also set up Mogut, Eray's App Store growth tool? It adds keyword research, competitor reports, " +
+  'review trends and prices by purchasing power, and uses this key, so no new key is needed.';
+
+/** Run Mogut's own setup; on failure, say the command to run by hand. */
+export function runMogutSetup(extra: string[] = []): void {
+  try {
+    execFileSync('npx', ['-y', 'mogut', 'setup', ...extra], { stdio: 'inherit', shell: process.platform === 'win32' });
+  } catch {
+    console.log(`\nMogut setup did not finish. Run it any time with: ${MOGUT_SETUP}`);
+  }
+}
+
+/** Mogut only reads, so its key may have been made with a narrow role. */
+export const MOGUT_ROLE_HINT =
+  "Mogut only reads, so this key may have a limited role. If Heimdall can't make a change with it, set Heimdall to read-only or create a new key.";
+
+/** Link Mogut to the config just written and say how it went. */
+export function mogutLinkLine(heimdallConfig: string): string {
+  return linkMogut(heimdallConfig)
+    ? `✓ Mogut now uses this key too: ${mogutConfigPath()} points to Heimdall's config. Mogut's own copy stays unused; "mogut unlink" goes back to it.`
+    : `⚠️  Couldn't update Mogut's config at ${mogutConfigPath()}. Run "mogut link-heimdall" so both use this key.`;
+}
+
 export const KEYS_URL = 'https://appstoreconnect.apple.com/access/integrations/api';
 
 /** A message to copy, never sent by setup. The role comes from the selected work. */
@@ -692,7 +720,9 @@ export function saveCredentials(
   fields: Omit<SharedConfig, 'privateKeyKeychain' | 'privateKeyPath'>,
   pem: string,
   resolvedPath: string | undefined,
-  log: (line: string) => void = console.log
+  log: (line: string) => void = console.log,
+  // False when the key came from Mogut: the user handed over no .p8 to archive.
+  fromP8 = true
 ): string {
   const shared: SharedConfig = { ...fields };
   if (process.platform === 'darwin') {
@@ -700,7 +730,7 @@ export function saveCredentials(
     writeKeychainPassword(KEYCHAIN_SERVICE, account, pem);
     shared.privateKeyKeychain = `${KEYCHAIN_SERVICE}/${account}`;
     log(`\n✓ Private key stored in the macOS Keychain (${KEYCHAIN_SERVICE}/${account}).`);
-    log('  The .p8 file is no longer needed at runtime — archive it somewhere safe.');
+    if (fromP8) log('  The .p8 file is no longer needed at runtime — archive it somewhere safe.');
   } else if (resolvedPath) {
     shared.privateKeyPath = resolvedPath;
     log(`\n✓ Using the .p8 at ${resolvedPath} (keep the file in place).`);
@@ -835,6 +865,7 @@ export async function runSetup(): Promise<void> {
     }
   };
 
+  let setUpMogut = false;
   try {
     // Needs first, then the key: what was picked decides which role the key
     // should have, and that is worth knowing before creating one.
@@ -896,8 +927,26 @@ export async function runSetup(): Promise<void> {
       reuse = !/^n/i.test(await ask('Use it? [Y/n]: ', false));
     }
 
-    let credentials: { keyId: string; issuerId: string; pem: string; resolvedPath: string } | undefined;
-    if (!reuse) {
+    let credentials: { keyId: string; issuerId: string; pem: string; resolvedPath?: string } | undefined;
+    // No key of Heimdall's own yet, but Mogut has one: offer it before asking for the .p8 again.
+    const mogut = existing ? undefined : findMogutKey();
+    if (mogut) {
+      console.log(`\nFound the key Mogut uses: ${mogut.keyId}.`);
+      console.log('⏳ Checking it with Apple…');
+      const verdict = await verifyCredentials(mogut.keyId, mogut.issuerId, mogut.pem);
+      if (verdict === 'invalid') {
+        console.log("✗ Apple rejected Mogut's key, so it can't be used here.");
+      } else {
+        if (verdict === 'unreachable') console.log("⚠️  Couldn't reach Apple to check it (offline?).");
+        const fit = keyFit(await keyIsAdmin({ keyId: mogut.keyId, issuerId: mogut.issuerId, privateKey: mogut.pem }), role);
+        if (fit) console.log(fit);
+        console.log(MOGUT_ROLE_HINT);
+        if (!/^n/i.test(await ask('Use it? [Y/n]: ', false))) {
+          credentials = { keyId: mogut.keyId, issuerId: mogut.issuerId, pem: mogut.pem, resolvedPath: mogut.path };
+        }
+      }
+    }
+    if (!reuse && !credentials) {
       console.log(`\nCreate a key with the ${role} role at:\n  ${KEYS_URL}`);
       console.log("Only the Account Holder or an Admin can create keys; if that isn't you, ask one of them for it.");
       const open = (await ask('Open that page in your browser now? [y/N]: ', false)).trim();
@@ -967,11 +1016,15 @@ export async function runSetup(): Promise<void> {
       : credentials && existing?.reviewsBrand ? { reviewsBrand: existing.reviewsBrand } : {};
 
     if (credentials) {
-      saveCredentials(
+      const fromMogut = mogut !== undefined && credentials.keyId === mogut.keyId;
+      const saved = saveCredentials(
         { keyId: credentials.keyId, issuerId: credentials.issuerId, vendorNumber, writeMode, ...brand },
         credentials.pem,
-        credentials.resolvedPath
+        credentials.resolvedPath,
+        console.log,
+        !fromMogut
       );
+      if (fromMogut) console.log(mogutLinkLine(saved));
     } else {
       const updated = updateSharedConfig({ ...(vendorNumber ? { vendorNumber } : {}), writeMode, ...brand });
       if (updated) console.log(`\n✓ Shared config updated at ${updated}.`);
@@ -991,12 +1044,14 @@ export async function runSetup(): Promise<void> {
     console.log(`\n${formatExamplePrompts(clients.some((c) => c.id === 'other')
       ? [...registeredProfileSpecs(reachable), ...chosen]
       : registeredProfileSpecs(reachable))}`);
+    if (!mogutInstalled()) setUpMogut = /^y/i.test(await ask(`\n${MOGUT_OFFER} [y/N]: `, false));
   } finally {
     rl.close();
     // The picker leaves stdin flowing so later prompts work; release it now so
     // the process can exit instead of hanging on an open TTY handle.
     if (process.stdin.isTTY) process.stdin.pause();
-  }
+  }  // After the prompts are closed: Mogut's setup asks its own questions on the same terminal.
+  if (setUpMogut) runMogutSetup(['--terminal']);
 }
 
 /** One client's share of a registration run. */
@@ -1548,7 +1603,7 @@ export async function reconcileRegistration(
     return;
   }
   const next = applyPlan(plan);
-  if (next) console.log(`\n${next}`);
+  if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}`);
 }
 
 const indent = (text: string): string =>
@@ -1675,7 +1730,7 @@ function registerWith(clients: McpClient[], specs: string[], project = false): b
   }
   printPlan(plan);
   const next = applyPlan(plan, console.log, !project);
-  if (next) console.log(`\n${next}`);
+  if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}${mogutInstalled() ? '' : `\n\n${MOGUT_LINE}`}`);
 
   // Registration and credentials are separate steps on purpose: this one has no
   // secret in it, which is why an agent may run it. Say so, or the user is left

@@ -1,6 +1,6 @@
 /** Self-contained page served by setup --web. The token stays in memory after load. */
 import { DESIGN_TOKENS } from './setup-tokens.js';
-import { PACKAGE } from './clients.js';
+import { PACKAGE, SUPPORT_URL } from './clients.js';
 
 export const SETUP_PAGE = `<!doctype html>
 <html lang="en">
@@ -136,7 +136,7 @@ textarea.input { height: auto; min-height: calc(var(--sp-6) * 3); padding: var(-
 .opt:first-child { border-top: 0; }
 .opt .t { font-weight: 500; }
 .opt .h { color: var(--fg-muted); font-size: var(--fs-ui); }
-.opt input[type=radio] { accent-color: var(--accent); margin: var(--sp-1) 0 0; flex: none; }
+.opt input[type=radio], .opt input[type=checkbox] { accent-color: var(--accent); margin: var(--sp-1) 0 0; flex: none; }
 .found { font-size: var(--fs-micro); color: var(--green); margin-left: var(--sp-2); }
 .hint { font-size: var(--fs-ui); color: var(--fg-secondary); margin: var(--sp-3) 0 0; white-space: pre-line; }
 .hint:empty { display: none; }
@@ -211,6 +211,11 @@ a { color: var(--fg); }
         </div>
       </div>
       <div id="keyBox" class="saved hidden">
+        <div id="mogutBox" class="hidden">
+          <div>Mogut already has a key: <span class="mono" id="mogutKey"></span></div>
+          <p id="mogutHint" class="msg"></p>
+          <div class="row reuse-actions"><button class="btn btn-secondary" id="useMogut">Use Mogut’s key</button></div>
+        </div>
         <div class="field-row">
           <label class="field" for="keyId">Key ID</label>
           <button type="button" class="help-link" data-help="how">How do I create a key?</button>
@@ -273,6 +278,11 @@ a { color: var(--fg); }
       <p class="help">When Heimdall stops to ask you before it changes something in App Store Connect.</p>
       <div id="modes"></div>
     </div>
+    <div class="panel hidden" id="mogutPanel">
+      <label class="opt"><input type="checkbox" id="mogutSetup"><div>
+        <div class="t">Also set up Mogut</div>
+        <div class="h">Eray’s App Store growth tool: keyword research, competitor reports, review trends and prices by purchasing power. It uses this key, so no new key is needed.</div></div></label>
+    </div>
     <div class="row nav"><button class="btn btn-primary" id="apply" disabled>Install</button></div>
   </section>
 
@@ -285,6 +295,8 @@ a { color: var(--fg); }
     </div>
     <div class="next"><b>What’s next</b><ol id="nextSteps"></ol></div>
     <div class="next tips"><b>Tips</b><ul id="tips"></ul></div>
+    <p class="hint">♥ Heimdall is free and built by one person. If it saves you time, <a href="${SUPPORT_URL}" target="_blank" rel="noreferrer">buy me a coffee</a>.</p>
+    <p class="hint hidden" id="mogutDone">Mogut, Eray’s App Store growth tool: keyword research, competitor reports, review trends and prices by purchasing power. It uses Heimdall’s key, so no new key is needed. Set it up with <code>npx -y mogut setup</code></p>
     <p class="hint">You can close this tab.</p>
   </section>
 </main>
@@ -422,13 +434,14 @@ a { color: var(--fg); }
     'bad-issuer-id': ['An Issuer ID looks like 57246e4f-1a2b-4c3d-9e8f-0123456789ab.', 'bad'],
     'bad-key-file': ['Add the .p8 key file first.', 'bad']
   };
-  $('verify').onclick = function () {
-    var btn = this; btn.disabled = true; setMsg('vmsg', 'Checking with Apple…');
-    call('verify', { keyId: $('keyId').value, issuerId: $('issuerId').value, pem: pem || $('pem').value })
+  function verifyKey(btn, body) {
+    btn.disabled = true; setMsg('vmsg', 'Checking with Apple…');
+    call('verify', body)
       .then(function (r) {
         if (finished) return;
         var v = verdicts[r.verdict] || [r.verdict, 'bad']; setMsg('vmsg', v[0], v[1]);
         if (r.verdict === 'ok' || r.verdict === 'unreachable' || r.verdict === 'skipped') {
+          if (body.mogut) { $('keyId').value = r.keyId; $('issuerId').value = r.issuerId; $('drop').className = 'drop has'; $('drop').textContent = '✓ Mogut’s key'; $('useMogut').disabled = true; $('verify').disabled = true; }
           // The checked key is the one saved: no other file may be dropped in after it.
           ['keyId', 'issuerId', 'pem', 'file'].forEach(function (id) { $(id).disabled = true; });
           $('drop').classList.add('locked');
@@ -438,7 +451,9 @@ a { color: var(--fg); }
         } else btn.disabled = false;
       })
       .catch(function (e) { if (!finished) setMsg('vmsg', e.message, 'bad'); btn.disabled = false; });
-  };
+  }
+  $('verify').onclick = function () { verifyKey(this, { keyId: $('keyId').value, issuerId: $('issuerId').value, pem: pem || $('pem').value }); };
+  $('useMogut').onclick = function () { verifyKey(this, { mogut: true }); };
 
   const applePlatforms = ['iOS', 'macOS', 'tvOS', 'watchOS', 'visionOS'];
   const platformFilters = new Set();
@@ -998,6 +1013,7 @@ a { color: var(--fg); }
     const body = selection();
     body.reuse = reuse;
     body.vendorNumber = $('vendor').value;
+    body.mogut = $('mogutSetup').checked;
     applying = true;
     clearTimeout(planTimer);
     planSeq++;
@@ -1015,6 +1031,7 @@ a { color: var(--fg); }
       $('cancel').classList.add('hidden');
       say('');
       showDone(r, body.scope);
+      $('mogutDone').classList.toggle('hidden', state.mogutInstalled || body.mogut);
       go(5);
     }).catch(function (e) {
       applying = false;
@@ -1062,6 +1079,7 @@ a { color: var(--fg); }
     };
     $('desktopNote').textContent = notes[s.desktop] || '';
     $('keysLink').href = s.keysUrl;
+    $('mogutPanel').classList.toggle('hidden', s.mogutInstalled);
     if (s.existing) {
       $('savedKey').textContent = s.existing.keyId;
       $('reuseBox').classList.remove('hidden');
@@ -1071,7 +1089,11 @@ a { color: var(--fg); }
       checkAdmin(true);
     } else {
       $('keyBox').classList.remove('hidden');
-      $('how').classList.remove('hidden');
+      if (s.mogut) {
+        $('mogutKey').textContent = s.mogut.keyId;
+        setMsg('mogutHint', s.mogut.hint);
+        $('mogutBox').classList.remove('hidden');
+      } else $('how').classList.remove('hidden');
     }
 
     commonPick = new Set(s.preselected);

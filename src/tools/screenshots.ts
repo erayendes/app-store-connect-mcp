@@ -17,6 +17,8 @@ import {
 } from './media-catalog.js';
 
 const MAX_ITEMS = 50;
+/** One screenshot set: Apple holds at most ten per device group. */
+const MAX_BATCH = 10;
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const MAX_GEOJSON_BYTES = 4 * 1024 * 1024;
@@ -90,6 +92,7 @@ export const MEDIA_TOOLS: McpToolDefinition[] = [
     inputSchema: { type: 'object', properties: {
       ...targetFields, ...placementFields,
       file_path: { ...textField, description: 'Absolute local regular file. Images ≤50 MiB, GeoJSON ≤4 MiB, others ≤500 MiB.' },
+      file_paths: { type: 'array', items: textField, maxItems: MAX_BATCH, description: `Instead of file_path, library/page: ≤${MAX_BATCH} files in order, one confirmation.` },
       category: { type: 'string', enum: MEDIA_CATEGORIES }, reference_name: textField,
       preview_frame_time_code: { ...textField, description: 'Video poster frame, e.g. 00:00:05:00.' },
       asset_type: { type: 'string', enum: MEDIA_FILE_ASSET_TYPES, description: 'ASSET_SPI: build only.' },
@@ -97,7 +100,7 @@ export const MEDIA_TOOLS: McpToolDefinition[] = [
       build_version: { ...textField, description: 'New build upload: CFBundleVersion.' },
       build_short_version: { ...textField, description: 'New build upload: CFBundleShortVersionString.' },
       replace: { type: 'boolean', description: 'Delete the one existing file first (DESTRUCTIVE).' },
-    }, required: ['app', 'target', 'file_path'] },
+    }, required: ['app', 'target'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   },
   {
@@ -648,6 +651,7 @@ async function prepareFileWrite(name: string, args: Args, http: AscHttpClient): 
   if ((newBuild || standalone) && (args.locale !== undefined || args.version !== undefined)) fail(newBuild ? 'A new build upload uses build_version, build_short_version and platform.' : 'An unattached image takes no version or locale.');
   if (standalone && args.platform !== undefined) fail('An unattached image takes no platform.');
   const uti = str(args, 'uti');
+  if (args.file_paths !== undefined) fail(`${target} takes one file_path; file_paths is for library and page targets.`);
   const upload = name === MEDIA_NAMES.upload ? await readUpload(str(args, 'file_path', true)!, adapter.format, uti) : undefined;
   try {
     if (upload && singleFile(adapter) && !adapter.delete && !adapter.attach && upload.size > MAX_PART_BYTES)
@@ -750,6 +754,11 @@ function plannedRisk(intent: Intent, writes: Write[]): RiskLevel {
   if (writes.some((w) => w.operation.endsWith('.delete') || Object.hasOwn((w.body as any)?.data?.attributes ?? {}, 'archived')) || intent.action === 'archive') return 'destructive';
   return intentRisk(intent);
 }
+/** What a "don't ask again" box allows: this tool doing this one action. */
+export function mediaSeriesKey(name: string, args: Args): string {
+  const intent = mediaIntent(name, args);
+  return `${name}:${intent.action}${intent.replace ? ':replace' : ''}`;
+}
 export function mediaRisk(name: string, args: Args): RiskLevel {
   return intentRisk(mediaIntent(name, args));
 }
@@ -826,8 +835,35 @@ async function prepareWrite(name: string, args: Args, http: AscHttpClient): Prom
   const upload = name === MEDIA_NAMES.upload ? await readUpload(str(args, 'file_path', true)!) : undefined;
   try { return await planWrite(name, args, http, intent, upload); } catch (err) { await closeUpload(upload); throw err; }
 }
-async function planWrite(name: string, args: Args, http: AscHttpClient, intent: Intent, upload: UploadSource | undefined): Promise<Plan> {
-  const target = await resolveTarget(args, http, true);
+
+/** The paths of a several-file upload, checked; undefined for a one-file call. */
+function batchPaths(name: string, args: Args): string[] | undefined {
+  if (name !== MEDIA_NAMES.upload || args.file_paths === undefined) return undefined;
+  if (args.file_path !== undefined) fail('Give file_path or file_paths, not both.');
+  const paths: unknown[] = Array.isArray(args.file_paths) ? args.file_paths : [];
+  if (!paths.length || paths.length > MAX_BATCH || paths.some((p) => typeof p !== 'string' || !p)) fail(`file_paths takes 1–${MAX_BATCH} absolute paths.`);
+  if (new Set(paths).size !== paths.length) fail('file_paths lists the same file twice.');
+  if (args.reference_name !== undefined || args.preview_frame_time_code !== undefined) fail('reference_name and preview_frame_time_code describe one file; upload it with file_path.');
+  return paths as string[];
+}
+/** One plan per file against one resolved target, so a run of screenshots is one confirmation. */
+async function prepareBatch(name: string, args: Args, http: AscHttpClient, paths: string[]): Promise<Plan[]> {
+  const intent = mediaIntent(name, args);
+  for (const key of FILE_ONLY_KEYS) if (args[key] !== undefined) fail(`${key} is not supported for ${intent.target}.`);
+  const uploads: UploadSource[] = [];
+  try {
+    // Every file is checked before any network request or reservation.
+    for (const path of paths) uploads.push(await readUpload(path));
+    const target = await resolveTarget(args, http, true);
+    const plans: Plan[] = [];
+    for (const upload of uploads) plans.push(await planWrite(name, args, http, intent, upload, target));
+    return plans;
+  } catch (err) { await Promise.all(uploads.map(closeUpload)); throw err; }
+}
+const batchFingerprint = (plans: Plan[]): string => createHash('sha256').update(plans.map((p) => p.fingerprint).join('\n')).digest('hex');
+
+async function planWrite(name: string, args: Args, http: AscHttpClient, intent: Intent, upload: UploadSource | undefined, resolved?: Target): Promise<Plan> {
+  const target = resolved ?? await resolveTarget(args, http, true);
   const writes: Write[] = [];
   let files: File[] = [];
   if (upload) {
@@ -1009,6 +1045,12 @@ export async function buildMediaPreview(name: string, args: Args, http: AscHttpC
       STRONG_CONFIRM_LEVELS.has(plan.risk) ? 'Type CONFIRM in the field below to proceed.' : 'Confirm to proceed.',
     ].join('\n') };
   }
+  const paths = batchPaths(name, args);
+  if (paths) {
+    const plans = await prepareBatch(name, args, http, paths);
+    await Promise.all(plans.map((p) => closeUpload(p.upload)));
+    return batchPreview(plans);
+  }
   const plan = await prepareWrite(name, args, http);
   await closeUpload(plan.upload);
   const strong = STRONG_CONFIRM_LEVELS.has(plan.risk);
@@ -1038,6 +1080,43 @@ export async function buildMediaPreview(name: string, args: Args, http: AscHttpC
     `Risk:       ${plan.risk} — ${REVERSIBILITY[plan.risk]}`, '',
     strong ? 'Type CONFIRM in the field below to proceed.' : 'Confirm to proceed.',
   ].join('\n') };
+}
+
+function batchPreview(plans: Plan[]) {
+  const { target, risk } = plans[0];
+  const page = target.pages[0];
+  const uploads = plans.map((p) => p.upload!);
+  const strong = STRONG_CONFIRM_LEVELS.has(risk);
+  const names = uploads.map((u) => `${u.fileName} (${sizeText(u.size)})`);
+  const dialog: DialogText = {
+    title: `Upload ${mediaNoun(uploads.map((u) => u.kind), page)}?`,
+    body: [pageWhere(target.app.name, page), '', `${listNames(names)} go${uploads.length === 1 ? 'es' : ''} into the media library${page ? ` and onto the ${PAGE_NAMES[page.target]}, in this order` : ''}.`, '', REVERSIBILITY[risk]].join('\n'),
+  };
+  dialog.action = actionFor(dialog.title);
+  return { planFingerprint: batchFingerprint(plans), strong, dialog, message: [
+    `Heimdall is about to upload ${uploads.length} files — a ${risk.toUpperCase()}-level write.`, '',
+    `App:        ${target.app.name}`,
+    `Target:     ${target.target === 'library' ? `asset library (${target.libraryId})` : `${page.label} (${page.id})`}`,
+    `Files (${uploads.length}), in order:`, ...uploads.map((u) => `- ${u.fileName} (new ${u.kind}, ${u.size} bytes)`),
+    `Risk:       ${risk} — ${REVERSIBILITY[risk]}`, '',
+    strong ? 'Type CONFIRM in the field below to proceed.' : 'Confirm to proceed.',
+  ].join('\n') };
+}
+
+/** Uploads in order and stops at the first file that does not finish, so no
+ * file is uploaded twice by a retry of the rest. */
+async function runBatch(name: string, args: Args, ctx: MediaContext, plans: Plan[], paths: string[]): Promise<unknown> {
+  if (ctx.approvedPlanFingerprint && batchFingerprint(plans) !== ctx.approvedPlanFingerprint) fail('Media target or files changed since confirmation; retry and approve the current plan. Nothing was changed.');
+  const { app, target, libraryId, pages } = plans[0].target;
+  const summary = { app: `${app.name} (${app.id})`, target, libraryId, pages, risk: plans[0].risk };
+  const files: unknown[] = [];
+  for (const [i, plan] of plans.entries()) {
+    const { app: _a, target: _t, libraryId: _l, pages: _p, risk: _r, ...result } = (await runWrite(name, args, { ...ctx, approvedPlanFingerprint: undefined }, plan)) as Record<string, unknown>;
+    files.push(result);
+    if (result.ok === false) return { ...summary, ok: false, files, remainingFilePaths: paths.slice(i + 1),
+      note: `Stopped at ${plan.upload!.fileName}; the files before it are done. Follow that file's note, then upload remainingFilePaths with file_paths.` };
+  }
+  return { ...summary, ok: true, files, ...(ctx.dryRun ? { dryRun: true } : {}) };
 }
 
 async function applyWrite(http: AscHttpClient, write: Write): Promise<any> {
@@ -1158,6 +1237,11 @@ export async function executeMediaTool(name: string, args: Args, ctx: MediaConte
   if (!MEDIA_TOOL_NAMES.has(name)) throw new Error(`Unknown media tool: ${name}`);
   if (name === MEDIA_NAMES.list) return listMedia(args, ctx.http);
   if (Object.hasOwn(FILE_TARGETS, str(args, 'target', true)!)) return executeFileWrite(name, args, ctx);
+  const paths = batchPaths(name, args);
+  if (paths) {
+    const plans = await prepareBatch(name, args, ctx.http, paths);
+    try { return await runBatch(name, args, ctx, plans, paths); } finally { await Promise.all(plans.map((p) => closeUpload(p.upload))); }
+  }
   const plan = await prepareWrite(name, args, ctx.http);
   try { return await runWrite(name, args, ctx, plan); } finally { await closeUpload(plan.upload); }
 }
