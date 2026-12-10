@@ -53,7 +53,7 @@ describe('linkMogut', () => {
     writeFileSync(env.MOGUT_CONFIG!, JSON.stringify({ ascVendorNumber: '123' }));
     expect(linkMogut('/h/config.json', env)).toBe(true);
     expect(JSON.parse(readFileSync(env.MOGUT_CONFIG!, 'utf8'))).toEqual({ ascVendorNumber: '123', ascLinkedConfig: '/h/config.json' });
-    expect(statSync(env.MOGUT_CONFIG!).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(statSync(env.MOGUT_CONFIG!).mode & 0o777).toBe(0o600);
   });
 
   it('creates a missing config, and leaves a corrupt one alone', () => {
