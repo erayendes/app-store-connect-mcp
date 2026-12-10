@@ -6,7 +6,7 @@
         "--prefer-offline",
         "--no-audit",
         "-y",
-        "@erayendes/asc-mcp@3.6.0-beta.2",
+        "@erayendes/asc-mcp@3.6.0",
         "testflight",
         "--with-core"
       ]

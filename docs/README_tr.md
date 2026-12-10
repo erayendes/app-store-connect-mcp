@@ -86,7 +86,7 @@ Detaylar için → [Güvenlik](../.github/SECURITY.md#türkçe).
 Tek komut.
 
 ```bash
-npx -y @erayendes/asc-mcp@beta setup
+npx -y @erayendes/asc-mcp setup
 ```
 
 Komut size tarayıcıda mı terminalde mi devam etmek istediğinizi sorar. En iyi deneyim için tarayıcıyı öneririm.
@@ -104,9 +104,9 @@ Setup iki iş yapar: anahtarınızı kaydeder ve seçtiğiniz profilleri, yine s
 
 Heimdall'ı yapay zekânıza kurdurmak ya da [Xcode 27'de kullanmak](SETUP_tr.md#xcode-27de-heimdall-kullanmak) için diğer tüm kurulum detayları [Kurulum](SETUP_tr.md) dokümanında.
 
-Bir şey yolunda gitmiyorsa `npx -y @erayendes/asc-mcp@beta doctor` çalıştırın; hiçbir şeyi değiştirmeden kurulumu kontrol eder ve sıradaki adımı söyler.
+Bir şey yolunda gitmiyorsa `npx -y @erayendes/asc-mcp doctor` çalıştırın; hiçbir şeyi değiştirmeden kurulumu kontrol eder ve sıradaki adımı söyler.
 
-Heimdall'ın neyi değiştirdiğini ve onu sizin mi yapay zekânın mı onayladığını görmek için `npx -y @erayendes/asc-mcp@beta audit` çalıştırın: yazma kaydını tarayıcınızda bir sayfa olarak açar.
+Heimdall'ın neyi değiştirdiğini ve onu sizin mi yapay zekânın mı onayladığını görmek için `npx -y @erayendes/asc-mcp audit` çalıştırın: yazma kaydını tarayıcınızda bir sayfa olarak açar.
 
 ### Heimdall'ın yanında Mogut
 Heimdall, App Store Connect hesabınızın içinde çalışır. App Store büyüme aracım [Mogut](https://github.com/erayendes/mogut) ise uygulamanızın çevresindeki pazara bakar: anahtar kelime araştırması, rakip raporları, haftalar boyunca yorum trendleri ve ülkelerin satın alma gücüne göre fiyatlar. Yalnızca okur ve Heimdall'ın anahtarını kullanır; yeni bir anahtar gerekmez:

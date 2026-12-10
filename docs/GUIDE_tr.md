@@ -2,7 +2,7 @@
 
 🇬🇧 [English](GUIDE_en.md) · 🇹🇷 Türkçe
 
-Profil argümanı vermediğinizde Heimdall, **ASC-Default** adıyla `core` + `general` + `analytics` profillerini tek süreçte, zorunlu salt okunur olarak başlatır. `ASC_READ_ONLY=false` olsa bile yazma araçları listelenmez. Kimlik bilgileri olmadan araçları listeleyebilirsiniz; hesabınızdaki verileri okumak için kimlik bilgileri gerekir. Tam kullanım için bir terminalde `npx -y @erayendes/asc-mcp@beta setup` komutunu çalıştırın ve profillerinizi seçin. Bilinmeyen veya kaldırılmış bir profil adı hâlâ yalnızca `asc__profile_unknown` bildirimini gösterir.
+Profil argümanı vermediğinizde Heimdall, **ASC-Default** adıyla `core` + `general` + `analytics` profillerini tek süreçte, zorunlu salt okunur olarak başlatır. `ASC_READ_ONLY=false` olsa bile yazma araçları listelenmez. Kimlik bilgileri olmadan araçları listeleyebilirsiniz; hesabınızdaki verileri okumak için kimlik bilgileri gerekir. Tam kullanım için bir terminalde `npx -y @erayendes/asc-mcp setup` komutunu çalıştırın ve profillerinizi seçin. Bilinmeyen veya kaldırılmış bir profil adı hâlâ yalnızca `asc__profile_unknown` bildirimini gösterir.
 
 Apple'ın API'sinde hata yerine doğru görünen bir cevap döndüren tuzaklar var: üç harfli ülke kodları, 403'ün iki anlamı, incelemeye birlikte gitmesi gerekenler. Hepsi [Apple API'sinin söylemedikleri](PITFALLS_tr.md) sayfasında.
 
@@ -90,7 +90,7 @@ Bir prompt yalnızca kullandığı araçların hepsi yüklüyse görünür. Her 
 
 > **Siz:** Uygulama içi etkinlikleri yönetecek bir araç var mı? *(`marketing`'i yüklememişsiniz)*
 >
-> **Yapay zekâ:** *(`asc__search_tools` çağırır)* Evet — `app_events__*` araçları, yüklü olmayan `marketing:app-events`'te. Onay verirseniz eklemek için `npx -y @erayendes/asc-mcp@beta register marketing:app-events` komutunu çalıştırabilirim; ardından uygulamanızı yeniden başlatın.
+> **Yapay zekâ:** *(`asc__search_tools` çağırır)* Evet — `app_events__*` araçları, yüklü olmayan `marketing:app-events`'te. Onay verirseniz eklemek için `npx -y @erayendes/asc-mcp register marketing:app-events` komutunu çalıştırabilirim; ardından uygulamanızı yeniden başlatın.
 
 > - 3.2 sürümünü incelemeye gönder, onaylandıktan sonra kademeli yayına başla.
 > - Son bir haftadaki TestFlight crash gönderimlerini cihaz modeline göre grupla göster.
