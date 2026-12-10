@@ -63,6 +63,16 @@ flowchart LR
 > [!NOTE]
 > Anahtara en az yetkiyi vermeye çalışın. App Store Connect [rol yetkileri](ROLES_tr.md)ni incelediğinizden emin olun.
 
+### Telemetri
+
+Heimdall anonim kullanım istatistikleri toplar. Böylece geliştirici hangi araçların önemli olduğunu ve hangi hataların çıktığını görür. Bu veriler Google Analytics'e gönderilir.
+
+- **Gönderilenler:** Heimdall sürümü ve kanalı (stable ya da beta), profil, çağrılan her aracın adı, başarılı olup olmadığı, ne kadar sürdüğü ("1 sn altı" gibi süre aralıkları halinde), hata türü (auth, forbidden, agreement, rate limit, conflict ya da other), yapay zekâ uygulamanızın adı ve ana sürümü, işletim sistemi, Node ana sürümü ve ilk çalıştırmada üretilen rastgele bir kimlik.
+- **Hiç gönderilmeyenler:** ne sorduğunuz, araç argümanları, dosya yolları, uygulama ya da proje adları, App Store kimlikleri, e-posta adresleri, anahtarlar ve Apple'ın hata mesajları.
+- **Kapatma:** yapay zekâ uygulamanızın ortam değişkenlerinde `HEIMDALL_TELEMETRY=0` (ya da `DO_NOT_TRACK=1`) tanımlayın. CI'da, testlerde ve Heimdall bir git deposundan çalışırken de kapalıdır.
+
+İlk çalıştırmada stderr'e bununla ilgili tek satırlık bir bilgi yazdırılır. `setup --web`, Google Analytics betiğini yalnızca telemetri açıkken yükler ve sayfanın tek kullanımlık bağlantı kodunu Google'a hiç göndermez. Ayrıntılar [gizlilik](PRIVACY.md) sayfasında.
+
 ### Riskli işlemlerde önce sorar
 
 Fiyat değiştirmek, birine Admin yetkisi vermek ya da bir şeyi silmek istediğinizde önce onay ister ve neyin değişeceğini gösterir. 

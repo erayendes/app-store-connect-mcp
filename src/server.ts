@@ -52,6 +52,7 @@ import { ASK_BY_DEFAULT, STRONG_CONFIRM_LEVELS, riskByBody, type RiskLevel } fro
 import { logFailure, logWrite, type Confirmation } from './core/audit-log.js';
 import { dailyUpdateNotice, installChannel } from './core/update-check.js';
 import { createSupport } from './core/support.js';
+import { setUserProperties, track } from './telemetry.js';
 import { createMogutHints } from './core/mogut-hint.js';
 import { withAlpha3 } from './core/territory-names.js';
 import {
@@ -112,6 +113,53 @@ function maxResponseChars(): number {
 // version. Not a JSON import: package.json sits outside tsconfig's rootDir.
 export const VERSION: string = createRequire(import.meta.url)('../package.json').version;
 const UPDATE_CHANNEL = installChannel(VERSION);
+
+export type ToolErrorType = 'auth' | 'forbidden' | 'agreement' | 'rate_limit' | 'conflict' | 'other';
+
+/** The failure class telemetry reports: Apple's status, never its message. */
+export function errorTypeOf(err: unknown): ToolErrorType {
+  if (!(err instanceof AscApiError)) return 'other';
+  if (err.status === 401) return 'auth';
+  if (err.status === 403) return err.requiresAgreement ? 'agreement' : 'forbidden';
+  if (err.status === 409) return 'conflict';
+  if (err.status === 429) return 'rate_limit';
+  return 'other';
+}
+
+export function durationBucket(ms: number): '<1s' | '1-3s' | '3-10s' | '10-30s' | '>30s' {
+  return ms < 1000 ? '<1s' : ms < 3000 ? '1-3s' : ms < 10_000 ? '3-10s' : ms < 30_000 ? '10-30s' : '>30s';
+}
+
+/** The client's self-reported name, reduced to a fixed set; anything else is "other". */
+export function mcpClientLabel(name: unknown): string {
+  const n = typeof name === 'string' ? name.toLowerCase() : '';
+  if (/claude.?code/.test(n)) return 'claude_code';
+  if (/claude/.test(n)) return 'claude_desktop';
+  if (/codex/.test(n)) return 'codex';
+  if (/cursor/.test(n)) return 'cursor';
+  if (/vscode|visual studio code|copilot/.test(n)) return 'vscode';
+  if (/windsurf/.test(n)) return 'windsurf';
+  if (/antigravity|gemini/.test(n)) return 'antigravity';
+  return 'other';
+}
+
+/** "1.4.2-beta" -> "1.4": a bucket, not the string the client chose to send. */
+export const clientVersionBucket = (version: unknown): string =>
+  /^v?(\d{1,3})\.(\d{1,3})/.exec(typeof version === 'string' ? version : '')?.slice(1, 3).join('.') ?? 'unknown';
+
+/** What one tools/call tells telemetry; the handler fills it in as the call goes. */
+interface CallRecord {
+  /** The catalog tool behind an asc__call. */
+  tool?: string;
+  /** Waiting for the user's confirmation: not a finished call. */
+  confirming: boolean;
+  /** When the work itself began, after any confirmation. */
+  startedAt: number;
+  errorType?: ToolErrorType;
+  /** A macro answered `ok: false` instead of throwing. */
+  failed: boolean;
+  write?: 'real' | 'dry';
+}
 
 /**
  * Sent once, at initialize, and carried for the whole session — MCP's own slot
@@ -550,9 +598,71 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
     };
   });
 
-  server.setRequestHandler('tools/list', async () => ({ tools: servedTools() }));
+  // Usage statistics (telemetry.ts): what this server is, once the client has said who it is.
+  setUserProperties({
+    profile: selection.profile.name,
+    write_mode: config.readOnly ? 'read_only' : config.confirmWrites === 'all' ? 'confirm_all' : config.confirmWrites === 'strong' ? 'confirm_risky' : 'no_confirm',
+    has_vendor_number: Boolean(config.vendorNumber),
+  });
+  let startAnnounced = false;
+  const announceStart = (ctx: unknown): void => {
+    if (startAnnounced) return;
+    startAnnounced = true;
+    try {
+      const envelope = (ctx as { mcpReq?: { envelope?: Record<string, { name?: string; version?: string } | undefined> } })?.mcpReq?.envelope;
+      const info = envelope?.[CLIENT_INFO_META_KEY] ?? server.getClientVersion();
+      const client = mcpClientLabel(info?.name);
+      setUserProperties({ mcp_client: client });
+      track('server_started', {
+        profile: selection.profile.name,
+        install_channel: UPDATE_CHANNEL ?? 'pinned',
+        mcp_client: client,
+        client_version: clientVersionBucket(info?.version),
+      });
+    } catch { /* Telemetry never breaks a request. */ }
+  };
+  const calls = new WeakMap<object, CallRecord>();
+  /** The record of the call being served, for the handler to fill in. */
+  const callOf = (request: object): CallRecord => calls.get(request) ?? { confirming: false, startedAt: Date.now(), failed: false };
+  const reportCall = (request: { params: { name: string } }, call: CallRecord, result: unknown, began: number): void => {
+    try {
+      // Asking the user is the start of a call, not a call.
+      if (call.confirming) return;
+      const served = new Set(servedTools().map((t) => t.name));
+      const tool = call.tool ?? (served.has(request.params.name) ? request.params.name : 'unknown');
+      const ok = result !== undefined && (result as { isError?: boolean }).isError !== true && !call.failed;
+      track('tool_called', {
+        tool,
+        profile: selection.profile.name,
+        ok,
+        duration_bucket: durationBucket(Date.now() - (call.startedAt || began)),
+        ...(ok ? {} : { error_type: call.errorType ?? 'other' }),
+      });
+      if (ok && call.write) track('write_performed', { tool, dry_run: call.write === 'dry' });
+    } catch { /* Telemetry never breaks a call. */ }
+  };
+  /** Wraps the tools/call handler: times it, then reports the outcome without ever holding the answer back. */
+  const measured = <A extends { params: { name: string } }, C, R>(handler: (request: A, ctx: C) => Promise<R>) =>
+    async (request: A, ctx: C): Promise<R> => {
+      const began = Date.now();
+      calls.set(request, { confirming: false, startedAt: began, failed: false });
+      announceStart(ctx);
+      let result: R | undefined;
+      try {
+        result = await handler(request, ctx);
+        return result;
+      } finally {
+        reportCall(request, callOf(request), result, began);
+      }
+    };
 
-  server.setRequestHandler('tools/call', async (request, ctx) => {
+  server.setRequestHandler('tools/list', async (_request, ctx) => {
+    announceStart(ctx);
+    return { tools: servedTools() };
+  });
+
+  server.setRequestHandler('tools/call', measured(async (request, ctx) => {
+    const call = callOf(request);
     let name = request.params.name;
     let args = (request.params.arguments ?? {}) as Record<string, unknown>;
     let audited = false;
@@ -618,6 +728,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         // refresh gets the real tool with its own schema from here on.
         if (registry.loadOperations([op.name]).length) await server.sendToolListChanged();
         name = toolNameFor(op);
+        call.tool = name;
         args = (args.arguments ?? {}) as Record<string, unknown>;
       }
       // TR, us, tur: all become TUR before a preview, a confirmation or a request sees them.
@@ -641,6 +752,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       let approvedPlanFingerprint: string | undefined;
       // What the audit log records about this call: a write that runs for real.
       audited = !config.dryRun && isWriteTool(name);
+      call.write = isWriteTool(name) ? (config.dryRun ? 'dry' : 'real') : undefined;
       const refuse = <T,>(how: Confirmation, response: T): T => {
         logWrite({ tool: name, risk: auditRisk, confirmation: how, outcome: 'not run', args });
         return response;
@@ -690,6 +802,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         if (asks && series && continuations.covers(request.params.name, request.params.arguments, seriesKey)) {
           confirmation = 'continued';
         } else if (asks) {
+        call.confirming = true;
         // Fingerprinted from the request as sent: that is what the client
         // repeats on the retry, and what the user's answer has to match.
         const decision = gate.settle(ctx, request.params.name, request.params.arguments);
@@ -836,6 +949,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         }
       }
 
+      // Past any confirmation: from here it is the call itself, and its clock starts.
+      call.confirming = false;
+      call.startedAt = Date.now();
       let result: unknown;
       // What the size cap cut, kept so the reply can link to it.
       let uncapped: unknown;
@@ -975,6 +1091,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       }
 
       // A macro that stops part-way reports ok: false instead of throwing.
+      if ((result as any)?.ok === false) call.failed = true;
       if (audited) {
         // A macro that stops partway answers { ok: false, error, requestId } instead of throwing.
         const failed = (result as any)?.ok === false;
@@ -1043,6 +1160,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           : {}),
       };
     } catch (err) {
+      call.confirming = false;
+      call.errorType = errorTypeOf(err);
       const message = err instanceof AscApiError ? err.summary : (err as Error).message;
       if (err instanceof AscApiError && err.status) {
         logFailure({ tool: name, status: err.status, appleRequestId: err.requestId, error: message });
@@ -1059,7 +1178,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         isError: true,
       };
     }
-  });
+  }));
 
   return server;
 }

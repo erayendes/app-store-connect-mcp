@@ -60,6 +60,16 @@ flowchart LR
 > [!NOTE]
 > Give your key the narrowest role that does the job. [Roles](docs/ROLES_en.md) explains what each App Store Connect role can do.
 
+### Telemetry
+
+Heimdall collects anonymous usage data so the maintainer can see which tools matter and which errors happen. That data goes to Google Analytics.
+
+- **Sent:** the Heimdall version and channel (stable or beta), the profile, the name of each tool called, whether it worked, how long it took (in ranges such as "under 1s"), the kind of error (auth, forbidden, agreement, rate limit, conflict or other), your AI app's name and major version, your operating system and Node major version, and a random ID created on first run.
+- **Never sent:** what you asked, tool arguments, file paths, app or project names, App Store IDs, email addresses, keys or Apple's error messages.
+- **Turn it off:** set `HEIMDALL_TELEMETRY=0` (or `DO_NOT_TRACK=1`) in your AI app's environment. It is also off in CI, in tests and when Heimdall runs from a git checkout.
+
+The first run prints a one-line notice to stderr. `setup --web` loads Google's script on the setup page only when telemetry is on, and never sends Google the page's one-time link code. [Privacy](docs/PRIVACY.md) has the details.
+
 ### Asks before risky changes
 
 Before changing a price, giving someone Admin access or deleting something, Heimdall asks you to confirm and shows what will change.

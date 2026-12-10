@@ -39,6 +39,7 @@ import { AscApiError } from './core/errors.js';
 import { formatExamplePrompts, registeredProfileSpecs } from './activation.js';
 import { runChecklist, type ChecklistItem } from './checklist.js';
 import { installSkill, removeSkill } from './skill.js';
+import { track } from './telemetry.js';
 import {
   CLIENTS,
   OTHER_CLIENT,
@@ -1603,9 +1604,11 @@ export async function reconcileRegistration(
   const answer = (await ask('\nApply these changes? [Y/n]: ', false)).trim();
   if (/^n/i.test(answer)) {
     console.log('Left registration unchanged.');
+    track('setup_abandoned', { reason: 'declined' });
     return;
   }
   const next = applyPlan(plan);
+  track('setup_completed', { scope: 'user', profiles_count: chosen.length, clients: clients.map((c) => c.id).sort().join(',') });
   if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}`);
 }
 

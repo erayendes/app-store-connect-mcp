@@ -76,7 +76,8 @@ import {
   planProject,
   type ClientPlan,
 } from './setup.js';
-import { SETUP_PAGE } from './setup-page.js';
+import { SETUP_PAGE, setupPage } from './setup-page.js';
+import { pageConfig, track } from './telemetry.js';
 import { findMogutKey } from './core/mogut-key.js';
 import { mogutInstalled } from './core/mogut-hint.js';
 import { examplePrompts, formatExamplePrompts, registeredProfileSpecs } from './activation.js';
@@ -515,7 +516,9 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
         send(res, 403, 'text/plain; charset=utf-8', 'Open the link printed in your terminal.');
         return;
       }
-      send(res, 200, 'text/html; charset=utf-8', SETUP_PAGE);
+      // The server decides about analytics: with telemetry off, or a dry run, the page has none and the CSP stays shut.
+      const analytics = dryRun ? undefined : pageConfig();
+      send(res, 200, 'text/html; charset=utf-8', analytics ? setupPage(analytics) : SETUP_PAGE, Boolean(analytics));
       return;
     }
 
@@ -529,6 +532,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
 
   const idle = setTimeout(() => {
     console.log('\nThe setup page timed out after 30 minutes without use. Nothing more was changed.');
+    if (!dryRun) track('setup_abandoned', { reason: 'timeout' });
     finish();
   }, IDLE_MS);
 
@@ -570,16 +574,23 @@ export function openBrowser(url: string): void {
   }
 }
 
-function send(res: ServerResponse, status: number, type: string, body: string): void {
+/** The page's policy. With analytics on it may load gtag from Google and report to Google Analytics, and nothing else. */
+export function pageCsp(analytics = false): string {
+  const script = analytics ? " https://www.googletagmanager.com" : '';
+  const connect = analytics ? " https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com" : '';
+  const img = analytics ? " https://www.googletagmanager.com https://*.google-analytics.com" : '';
+  return `default-src 'none'; script-src 'unsafe-inline'${script}; style-src 'unsafe-inline'; connect-src 'self'${connect}; ` +
+    `img-src data:${img}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+}
+
+function send(res: ServerResponse, status: number, type: string, body: string, analytics = false): void {
   res.writeHead(status, {
     'content-type': type,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     // The token is in the URL: never hand it to Apple's page through a Referer.
     'referrer-policy': 'no-referrer',
-    'content-security-policy':
-      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; " +
-      "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'content-security-policy': pageCsp(analytics),
   });
   res.end(body);
 }

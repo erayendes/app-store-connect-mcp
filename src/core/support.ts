@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { stateDir } from './shared-config.js';
 import { dialogOpen } from './native-confirm.js';
 import { SUPPORT_URL } from '../clients.js';
+import { telemetryEnabled, track } from '../telemetry.js';
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -374,13 +375,18 @@ export function createSupport(opts: SupportOptions) {
 
   return {
     record(e: SupportEvent): void {
-      if (!on) return;
-      lastActivity = now();
+      // The counters also feed the milestone statistic, so they run wherever that is on,
+      // and the alert only where it is allowed.
+      if (!on && !telemetryEnabled()) return;
+      if (on) lastActivity = now();
       if (!hits(e).length) return;
       const state = readSupportState(env);
+      const seen = state.used.length;
       const due = advance(state, e, now());
       writeState(state, env);
-      if (due && now() - lastFailure >= 60_000 && !pending) {
+      // Every scenario this call reached, shown or not: the milestone is the moment, not the alert.
+      for (const id of state.used.slice(seen)) track('milestone_reached', { name: id });
+      if (on && due && now() - lastFailure >= 60_000 && !pending) {
         pending = due;
         wait(0);
       }

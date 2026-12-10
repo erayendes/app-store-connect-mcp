@@ -81,6 +81,15 @@ describe.skipIf(!canListen)('setup --web, the doors', () => {
     expect(new URL(setup.url).hostname).toBe('127.0.0.1');
   });
 
+  it('serves a page with no analytics and a shut content policy when telemetry is off', async () => {
+    // Off here twice over: a dry run, and vitest itself.
+    const res = await fetch(`${base}/?t=${token}`);
+    const html = await res.text();
+    expect(html).not.toMatch(/gtag|googletagmanager|google-analytics|dataLayer/);
+    expect(html).not.toContain(token);
+    expect(res.headers.get('content-security-policy')).not.toMatch(/google/);
+  });
+
   it('serves the page only with the token from the terminal', async () => {
     expect((await fetch(`${base}/`)).status).toBe(403);
     expect((await fetch(`${base}/?t=wrong`)).status).toBe(403);
