@@ -2,7 +2,49 @@
 import { DESIGN_TOKENS } from './setup-tokens.js';
 import { PACKAGE, SUPPORT_URL } from './clients.js';
 
-export const SETUP_PAGE = `<!doctype html>
+/** What the page needs to count its visit as the same user as this process; absent when telemetry is off. */
+export interface PageTelemetry {
+  id: string;
+  clientId: string;
+  appVersion: string;
+  releaseChannel: string;
+  debug: boolean;
+}
+
+/**
+ * Google Analytics for the page, started only after the one-time token has
+ * been taken out of the address bar (history.replaceState runs first), with
+ * the page view switched off and the location given by hand. Nothing in this
+ * block reads the token or the query string.
+ */
+const telemetryScript = (ga?: PageTelemetry): string => {
+  if (!ga) return '';
+  const js = (v: string) => JSON.stringify(v).replace(/</g, '\\u003c');
+  return `
+  window.dataLayer = window.dataLayer || [];
+  var gtag = function () { window.dataLayer.push(arguments); };
+  gtag('js', new Date());
+  gtag('config', ${js(ga.id)}, {
+    client_id: ${js(ga.clientId)},
+    send_page_view: false,
+    page_location: location.origin + location.pathname,
+    page_title: 'Heimdall setup',
+    page_referrer: '',
+    client_storage: 'none',
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+    app_version: ${js(ga.appVersion)},
+    release_channel: ${js(ga.releaseChannel)}${ga.debug ? ',\n    debug_mode: true' : ''}
+  });
+  var tag = document.createElement('script');
+  tag.async = true;
+  tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(${js(ga.id)});
+  document.head.appendChild(tag);
+  track = function (name, params) { gtag('event', name, params); };
+`;
+};
+
+export const setupPage = (ga?: PageTelemetry): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -163,7 +205,7 @@ a { color: var(--fg); }
   <section id="s1">
     <h2><span class="n">1/4</span>Where should Heimdall go?</h2>
     <div id="scopes">
-      <label class="opt"><input type="radio" name="scope" value="user" checked><div>
+      <label class="opt"><input type="radio" name="scope" value="user"><div>
         <div class="t">All projects</div>
         <div class="h">Heimdall is there in every project you open, now and later.</div></div></label>
       <label class="opt"><input type="radio" name="scope" value="project"><div>
@@ -305,6 +347,9 @@ a { color: var(--fg); }
 (function () {
   var token = new URLSearchParams(location.search).get('t') || '';
   history.replaceState(null, '', '/');
+  // The token is out of the address bar; only now may anything analytics start.
+  var track = function () {};
+  // telemetry:start${telemetryScript(ga)}  // telemetry:end
   var $ = function (id) { return document.getElementById(id); };
   var state, pem = '', reuse = false, keyReady = false, finished = false, applying = false, role = '', step = 1;
 
@@ -434,12 +479,16 @@ a { color: var(--fg); }
     'bad-issuer-id': ['An Issuer ID looks like 57246e4f-1a2b-4c3d-9e8f-0123456789ab.', 'bad'],
     'bad-key-file': ['Add the .p8 key file first.', 'bad']
   };
+  // What the statistic may say about a check: a fixed set, never the key itself.
+  var verdictResults = { ok: 'ok', skipped: 'skipped', unreachable: 'unreachable', invalid: 'invalid',
+    'bad-key-id': 'bad_input', 'bad-issuer-id': 'bad_input', 'bad-key-file': 'bad_input' };
   function verifyKey(btn, body) {
     btn.disabled = true; setMsg('vmsg', 'Checking with Apple…');
     call('verify', body)
       .then(function (r) {
         if (finished) return;
         var v = verdicts[r.verdict] || [r.verdict, 'bad']; setMsg('vmsg', v[0], v[1]);
+        track('key_verified', { result: verdictResults[r.verdict] || 'other' });
         if (r.verdict === 'ok' || r.verdict === 'unreachable' || r.verdict === 'skipped') {
           if (body.mogut) { $('keyId').value = r.keyId; $('issuerId').value = r.issuerId; $('drop').className = 'drop has'; $('drop').textContent = '✓ Mogut’s key'; $('useMogut').disabled = true; $('verify').disabled = true; }
           // The checked key is the one saved: no other file may be dropped in after it.
@@ -459,7 +508,7 @@ a { color: var(--fg); }
   const platformFilters = new Set();
   let commonPick, tab, projectAppsEdited = false;
 
-  function scope() { return document.querySelector('input[name=scope]:checked').value; }
+  function scope() { const checked = document.querySelector('input[name=scope]:checked'); return checked ? checked.value : ''; }
   function chosenProjects() { return state.projects.filter(function (p) { return p.selected; }); }
   function initProject(p) {
     p.platforms = applePlatforms.filter(function (platform) { return p.platforms.includes(platform); });
@@ -472,10 +521,14 @@ a { color: var(--fg); }
       return Boolean(b.installed.length) - Boolean(a.installed.length) || Boolean(b.platforms.length) - Boolean(a.platforms.length);
     });
   }
+  // Only an install into every project writes Claude Desktop's own settings.
+  function showDesktopNote() {
+    $('desktopNote').classList.toggle('hidden', step === 5 || scope() !== 'user' || !$('desktopNote').textContent);
+  }
   function showScope() {
     const project = scope() === 'project';
     $('projectBox').classList.toggle('hidden', !project);
-    $('desktopNote').classList.toggle('hidden', project || !$('desktopNote').textContent);
+    showDesktopNote();
     stepMessage('');
   }
 
@@ -762,6 +815,7 @@ a { color: var(--fg); }
   }
 
   function whyNot(n) {
+    if (n === 1 && !scope()) return 'Choose where Heimdall should go.';
     if (n === 1 && scope() === 'project' && !chosenProjects().length) return 'Tick at least one project.';
     if (n === 2) {
       if (scope() === 'user' && !leaves(commonPick).length) return 'Pick at least one thing Heimdall should help with.';
@@ -792,9 +846,10 @@ a { color: var(--fg); }
     if (n === 2) prepareEditor();
     if (n === 3) updateKeyNeeds();
     if (n === 4) showAppOptions();
-    if (n === 5) $('desktopNote').classList.add('hidden');
+    showDesktopNote();
     invalidatePlan();
     window.scrollTo(0, 0);
+    track('setup_step_viewed', { step: 's' + n });
   }
   document.querySelectorAll('[data-next]').forEach(function (button) {
     button.onclick = function () {
@@ -1028,6 +1083,9 @@ a { color: var(--fg); }
     say('Applying…');
     call('apply', body).then(function (r) {
       finished = true;
+      const known = state.clients.map(function (c) { return c.id; });
+      const apps = (body.scope === 'project' ? selectedApps('projectApps') : body.clients).filter(function (id) { return known.indexOf(id) !== -1; });
+      track('setup_completed', { scope: body.scope === 'project' ? 'project' : 'user', profiles_count: body.picked.length, clients: apps.sort().join(',') });
       $('cancel').classList.add('hidden');
       say('');
       showDone(r, body.scope);
@@ -1045,6 +1103,7 @@ a { color: var(--fg); }
     this.disabled = true;
     call('admin-help', selection()).then(function (r) {
       finished = true;
+      track('setup_abandoned', { reason: 'admin_help', step: 's' + step });
       const main = document.querySelector('main'), copy = el('button', 'btn btn-secondary', 'Copy message');
       copy.onclick = function () { copyText(copy, r.message); };
       main.replaceChildren(
@@ -1059,6 +1118,7 @@ a { color: var(--fg); }
   };
   $('cancel').onclick = function () {
     finished = true;
+    track('setup_abandoned', { reason: 'cancel', step: 's' + step });
     document.querySelector('main').inert = true;
     function end() {
       document.querySelector('main').textContent = 'Setup cancelled. Nothing was changed. To start again, run ' +
@@ -1122,6 +1182,7 @@ a { color: var(--fg); }
     });
     $('modes').onchange = invalidatePlan;
     $('vendor').oninput = invalidatePlan;
+    track('setup_step_viewed', { step: 's1' });
   }).catch(function (e) {
     if (finished) return;
     document.querySelector('main').textContent = 'This link has expired or is invalid. To start again, run npx -y ${PACKAGE} setup --web in your terminal. (' + e.message + ')';
@@ -1131,3 +1192,6 @@ a { color: var(--fg); }
 </body>
 </html>
 `;
+
+/** The page with analytics off: what a dry run and an opted-out user get. */
+export const SETUP_PAGE = setupPage();

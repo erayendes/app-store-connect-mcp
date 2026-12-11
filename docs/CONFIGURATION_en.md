@@ -89,6 +89,7 @@ Give the key one way only. If more than one is set, `ASC_PRIVATE_KEY` wins, then
 | `ASC_REDACT_PII` | `1` hides testers' names and email addresses from the AI, keeping the email domain. Useful for shared transcripts. Off by default, because listing testers is how you answer "who hasn't installed the build?" |
 | `ASC_NO_UPDATE_CHECK` | `1` stops the once-a-day question to npm about a newer version, and with it the update note on the first answer of the day. |
 | `ASC_NO_FUNDING` | `1` turns off the occasional macOS alert that asks for support after something went well, such as a first release. |
+| `HEIMDALL_TELEMETRY` | `0` turns off anonymous usage data. `DO_NOT_TRACK=1` does the same. See [Privacy](PRIVACY.md). |
 | `ASC_KEEP_RAW_RESPONSES` | `1` passes Apple's answers through untouched. By default link clutter is removed, which makes lists about 85% smaller. |
 
 **Review reply drafts** (`reviews_ai__draft_response`). Setup asks for these too; a variable set here wins over its answer.

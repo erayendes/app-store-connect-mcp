@@ -10,6 +10,12 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.6.1] — 2026-12-11
+
+- **Heimdall now collects anonymous usage data.** It records which tools are called, whether they worked, how long they took (in ranges), the kind of error (auth, forbidden, agreement, rate limit, conflict or other), and a few settings such as the profile and your AI app's name. It never records what you asked, tool arguments, paths, app or project names, IDs or keys. The first run prints a one-line notice. To turn it off, set `HEIMDALL_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is also off in CI and when Heimdall runs from a git checkout. The browser setup loads Google's script only when telemetry is on, and never sends Google the page's link code. [Privacy](https://github.com/erayendes/app-store-connect-mcp/blob/main/docs/PRIVACY.md) has the full list.
+- **Setup no longer picks where Heimdall goes.** The browser setup used to start with "All projects" ticked. Now you choose where to install Heimdall before you continue.
+- **The Claude Desktop warning shows only when it matters.** The page asks you to quit Claude Desktop only when you pick "All projects", because only that choice changes Claude Desktop's settings. The terminal setup asks you to quit it only when you pick Claude in the app list.
+
 ### [3.6.0] — 2026-12-10
 
 - **Heimdall points to Mogut.** Mogut is my App Store growth tool, and it uses Heimdall's key. Some replies now end with one line about Mogut. It comes after review triage, a price change, an analytics report, or a search for something Heimdall does not do, such as competitors, keyword research or Apple Ads. Each topic gets the line once per session. If Mogut is not installed, the line says how to set it up; if it is, the line names the Mogut tool to use. `doctor` and `register` also mention it, and `setup` has a box to set up Mogut along with Heimdall.
@@ -608,6 +614,12 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.6.1] — 2026-12-11
+
+- **Heimdall artık anonim kullanım istatistikleri topluyor.** Hangi araçların çağrıldığını, başarılı olup olmadığını, ne kadar sürdüğünü (süre aralıkları halinde), hata türünü (auth, forbidden, agreement, rate limit, conflict ya da other) ve profil ile yapay zekâ uygulamanızın adı gibi birkaç ayarı kaydeder. Ne sorduğunuzu, araç argümanlarını, dosya yollarını, adları, kimlikleri ve anahtarları hiç kaydetmez. İlk çalıştırmada bununla ilgili tek satırlık bir bilgi yazdırılır. Kapatmak için `HEIMDALL_TELEMETRY=0` ya da `DO_NOT_TRACK=1` tanımlayın; CI'da ve Heimdall bir git deposundan çalışırken de kapalıdır. Tarayıcıdaki kurulum sayfası, Google Analytics betiğini yalnızca telemetri açıkken yükler ve sayfanın tek kullanımlık bağlantı kodunu Google'a hiç göndermez. Ayrıntılar [Gizlilik](https://github.com/erayendes/app-store-connect-mcp/blob/main/docs/PRIVACY.md) sayfasında yer alıyor.
+- **Kurulum yeri artık sizin seçiminiz.** Tarayıcıdaki kurulum "All projects" işaretli başlıyordu. Artık devam etmeden önce Heimdall'ın nereye kurulacağını siz seçersiniz.
+- **Claude Desktop uyarısı yalnızca gerektiğinde çıkıyor.** Sayfa, Claude Desktop'tan çıkmanızı yalnızca "All projects" seçtiğinizde istiyor, çünkü Claude Desktop'un ayarları yalnızca bu seçenekte değişiyor. Terminaldeki kurulum da çıkmanızı yalnızca uygulama listesinde Claude'u seçtiğinizde istiyor.
 
 ### [3.6.0] — 2026-12-10
 

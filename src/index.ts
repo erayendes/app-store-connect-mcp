@@ -22,6 +22,7 @@ import {
 } from './profiles.js';
 import { PACKAGE, serverName } from './clients.js';
 import { installChannel, refreshDistTags } from './core/update-check.js';
+import { flush, track } from './telemetry.js';
 
 /** Exported so a test can prove the profile list here never drifts from the code. */
 export function helpText(): string {
@@ -133,15 +134,24 @@ async function main(): Promise<void> {
     if (argv.some((a) => a === flag || a.startsWith(`${flag}=`))) console.error(`${flag} was removed in 3.0 and is ignored.`);
   }
 
+  // One event per command run; a short-lived command waits for it (at most 1.5 s) before it ends.
+  // A rehearsal (setup --dry-run) writes and sends nothing, this event included.
+  const rehearsal = positional[0] === 'setup' && argv.includes('--dry-run');
+  if (!rehearsal && (positional[0] === 'setup' || positional[0] === 'register' || positional[0] === 'audit' || positional[0] === 'doctor')) {
+    track('cli_command', { command: positional[0] });
+  }
+
   if (positional[0] === 'audit') {
     const { runAudit } = await import('./audit-view.js');
     runAudit({ open: !argv.includes('--no-open') });
+    await flush();
     return;
   }
 
   if (positional[0] === 'doctor') {
     const { doctorReport } = await import('./doctor.js');
     console.log(doctorReport());
+    await flush();
     return;
   }
 
@@ -164,8 +174,10 @@ async function main(): Promise<void> {
       runRegister(positional.slice(1), clients, writeMode, scope);
     } catch (err) {
       console.error(`\n${(err as Error).message}\n`);
+      await flush();
       process.exit(1);
     }
+    await flush();
     return;
   }
 
@@ -175,6 +187,7 @@ async function main(): Promise<void> {
         const { runWebSetup } = await import('./setup-web.js');
         const port = Number(argv.find((a) => a.startsWith('--port='))?.slice('--port='.length)) || undefined;
         await runWebSetup({ dryRun: argv.includes('--dry-run'), open: !argv.includes('--no-open'), port });
+        await flush();
         return;
       }
       const { runSetup } = await import('./setup.js');
@@ -182,8 +195,10 @@ async function main(): Promise<void> {
     } catch (err) {
       // Setup is user-facing: print the message on its own, not a raw stack.
       console.error(`\nSetup failed: ${(err as Error).message}\n`);
+      await flush();
       process.exit(1);
     }
+    await flush();
     return;
   }
 

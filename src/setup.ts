@@ -39,6 +39,7 @@ import { AscApiError } from './core/errors.js';
 import { formatExamplePrompts, registeredProfileSpecs } from './activation.js';
 import { runChecklist, type ChecklistItem } from './checklist.js';
 import { installSkill, removeSkill } from './skill.js';
+import { track } from './telemetry.js';
 import {
   CLIENTS,
   OTHER_CLIENT,
@@ -869,32 +870,6 @@ export async function runSetup(): Promise<void> {
   try {
     // Needs first, then the key: what was picked decides which role the key
     // should have, and that is worth knowing before creating one.
-    // Claude Desktop writes its own settings back while it runs; a change made
-    // while it is open never reaches it. Say so before anything is asked.
-    const desktop = claudeDesktop();
-    // Left out of this run when it cannot be written: reported as a failure
-    // otherwise, beside a Claude Code that took every change.
-    let skipDesktop = desktop === 'inside';
-    if (desktop === 'inside') {
-      console.log(
-        `\n⚠️  This setup is running inside Claude Desktop. Desktop writes its own settings back while it is open,\n` +
-          `   so Claude Desktop itself can't be updated from here. Your other AI apps can.\n` +
-          `   To include Claude Desktop: quit it, open Terminal and run  npx -y ${PACKAGE} setup`
-      );
-      if (/^n/i.test(await ask('Continue for your other AI apps? [Y/n]: ', false))) return;
-    } else if (desktop === 'open') {
-      console.log(
-        `\n⚠️  Claude Desktop is open. It writes its own settings back while it runs, so the change wouldn't reach it.\n` +
-          `   Quit Claude Desktop (⌘Q) before you go on.`
-      );
-      for (;;) {
-        const answer = await ask('Press Enter once it is closed (or type s to skip Claude Desktop): ', false);
-        if (!isRunning('Claude')) break;
-        if (/^s/i.test(answer)) { skipDesktop = true; break; }
-        console.log('   Claude Desktop is still open.');
-      }
-    }
-
     console.log('\n🧩 First, what do you need? You can change this any time, so pick the narrowest set you can.');
     const rows = buildRows();
     const found = CLIENTS.filter((c) => isPresent(c));
@@ -1035,6 +1010,35 @@ export async function runSetup(): Promise<void> {
       console.log('\nApp selection cancelled — registration left unchanged.');
       return;
     }
+    // Claude Desktop writes its own settings back while it runs; a change made
+    // while it is open never reaches it. Asked once Claude is among the apps picked.
+    const desktop = clients.some((c) => c.id === 'claude') ? claudeDesktop() : 'closed';
+    // Left out of this run when it cannot be written: reported as a failure
+    // otherwise, beside a Claude Code that took every change.
+    let skipDesktop = desktop === 'inside';
+    if (desktop === 'inside') {
+      console.log(
+        `\n⚠️  This setup is running inside Claude Desktop. Desktop writes its own settings back while it is open,\n` +
+          `   so Claude Desktop itself can't be updated from here. Your other AI apps can.\n` +
+          `   To include Claude Desktop: quit it, open Terminal and run  npx -y ${PACKAGE} setup`
+      );
+      if (/^n/i.test(await ask('Continue for your other AI apps? [Y/n]: ', false))) {
+        console.log('\nRegistration left unchanged.');
+        return;
+      }
+    } else if (desktop === 'open') {
+      console.log(
+        `\n⚠️  Claude Desktop is open. It writes its own settings back while it runs, so the change wouldn't reach it.\n` +
+          `   Quit Claude Desktop (⌘Q) before you go on.`
+      );
+      for (;;) {
+        const answer = await ask('Press Enter once it is closed (or type s to skip Claude Desktop): ', false);
+        if (!isRunning('Claude')) break;
+        if (/^s/i.test(answer)) { skipDesktop = true; break; }
+        console.log('   Claude Desktop is still open.');
+      }
+    }
+
     const writable = (c: McpClient): McpClient => {
       const kept = skipDesktop ? c.targets.filter((t) => !(t.kind === 'json' && t.heldBy)) : c.targets;
       return kept.length && kept.length < c.targets.length ? { ...c, targets: kept } : c;
@@ -1600,9 +1604,11 @@ export async function reconcileRegistration(
   const answer = (await ask('\nApply these changes? [Y/n]: ', false)).trim();
   if (/^n/i.test(answer)) {
     console.log('Left registration unchanged.');
+    track('setup_abandoned', { reason: 'declined' });
     return;
   }
   const next = applyPlan(plan);
+  track('setup_completed', { scope: 'user', profiles_count: chosen.length, clients: clients.map((c) => c.id).sort().join(',') });
   if (next) console.log(`\n${next}\n\n${SUPPORT_LINE}`);
 }
 

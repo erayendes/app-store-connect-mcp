@@ -27,12 +27,12 @@ Reviewing the code only helps if the package you install is built from that same
 - **Version checks before publishing.** The version must match across `package.json`, `server.json`, `package-lock.json`, `CITATION.cff`, the git tag and the changelog, or the release stops.
 - **Betas only when you ask for one.** A beta goes through the same release pipeline, but only to npm's `beta` channel. `npx @erayendes/asc-mcp` never installs a beta; only `@erayendes/asc-mcp@beta` does.
 
-### What I collect: nothing
+### What I collect: anonymous usage data
 
-Heimdall has **no server of its own and no telemetry**. There is nothing to turn off.
+Heimdall has **no server of its own**. It collects anonymous usage data and sends it to Google Analytics without identifying you. `HEIMDALL_TELEMETRY=0` turns it off.
 
-- No analytics, no crash reports, nothing sent home — not when you install it, not while it runs.
-- Your key and your data never reach me; there is no server of mine in between. Heimdall only talks to Apple's servers.
+- The data includes tool names, whether a call worked and how long it took. It never includes what you asked, tool arguments, app or project names, IDs or keys. [Privacy](../docs/PRIVACY.md#telemetry) lists every value.
+- Your key and your data never reach me; I don't run a server in between. Apart from this usage data, Heimdall only talks to Apple's servers.
 - What Heimdall fetches goes to the AI app you use (Claude, Codex, Cursor…). What happens to it there is governed by that app's own terms.
 - **Review replies** are written by the AI in the app you already use. Heimdall only fetches the reviews; there is no second AI service and no extra API key.
 
@@ -62,8 +62,8 @@ Letting an AI work on a live App Store listing deserves some care.
 - **Read-only mode** removes every tool that can change something. The AI can't see them, so it can't call them. [How to turn it on](../docs/CONFIGURATION_en.md#flags).
 - **Labels on every tool.** Each tool tells the app whether it only reads, or makes a change that's hard to undo (a price, a release, a deletion, access, certificates), so the app can ask for approval where it matters.
 - **Fewer profiles, less risk.** The fewer profiles you install, the fewer things an unexpected instruction can reach.
-- **Apple only.** Every request, including the next page of a list, stays on Apple's servers.
-- **No telemetry.**
+- **Apple only.** Every App Store Connect request, including requests for the next page of a list, goes only to Apple's servers.
+- **Usage data you can turn off.** Sending the anonymous usage data above is the only other network call; `HEIMDALL_TELEMETRY=0` turns it off.
 
 ### Recommendations
 
@@ -102,12 +102,12 @@ Kodu incelemek, ancak kurduğunuz paket aynı koddan üretiliyorsa işe yarar. A
 - **Yayından önce sürüm kontrolü.** Sürüm numarası `package.json`, `server.json`, `package-lock.json`, `CITATION.cff`, git etiketi ve sürüm notları arasında aynı olmak zorunda; değilse yayın durur.
 - **Beta yalnızca siz isterseniz.** Beta da aynı yayın sürecinden geçiyor, ama yalnızca npm'in `beta` kanalına gidiyor. `npx @erayendes/asc-mcp` hiçbir zaman beta kurmaz; bunu yalnızca `@erayendes/asc-mcp@beta` yapar.
 
-### Ne topluyorum: hiçbir şey
+### Hangi verileri topluyorum: anonim kullanım istatistikleri
 
-Heimdall'ın **kendine ait bir sunucusu ve telemetrisi yok**. Kapatmanız gereken bir şey de yok.
+Heimdall'ın **kendine ait bir sunucusu yok**. Anonim kullanım istatistikleri toplar ve bunları Google Analytics'e gönderir. `HEIMDALL_TELEMETRY=0` ile bunu kapatabilirsiniz.
 
-- Analitik yok, çökme raporu yok, arka planda bir yere veri gönderme yok — ne kurulumda ne de çalışırken.
-- Anahtarınız ve verileriniz asla bana ulaşmaz; arada benim bir sunucum yok. Heimdall yalnızca Apple'ın sunucularıyla konuşur.
+- Bu verilerde araç adları, çağrının başarılı olup olmadığı ve ne kadar sürdüğü yer alır. Ne sorduğunuz, araç argümanları, adlar, kimlikler ve anahtarlar hiç gönderilmez. Bütün alanlar [gizlilik](../docs/PRIVACY.md#telemetry) sayfasında listeleniyor.
+- Anahtarınız ve verileriniz bana asla ulaşmaz; arada bana ait bir sunucu yok. Bu kullanım istatistikleri dışında Heimdall yalnızca Apple'ın sunucularıyla iletişim kurar.
 - Heimdall'ın getirdiği veriler kullandığınız yapay zekâ uygulamasına (Claude, Codex, Cursor…) gider. Orada onlarla ne yapıldığı o uygulamanın kendi kurallarına bağlıdır.
 - **Yorum cevaplarını** kullandığınız uygulamadaki yapay zekâ yazar. Heimdall yalnızca yorumları getirir; ikinci bir yapay zekâ servisi ya da ek bir API anahtarı yok.
 
@@ -137,8 +137,8 @@ Canlı bir App Store sayfasında yapay zekâya iş yaptırmak biraz özen ister.
 - **Salt okunur mod**, bir şeyi değiştirebilecek bütün araçları kaldırır. Yapay zekâ onları göremez, dolayısıyla çağıramaz. [Nasıl açılır](../docs/CONFIGURATION_tr.md#bayraklar).
 - **Her araçta etiket.** Her araç uygulamaya yalnızca okuyup okumadığını ya da geri alması zor bir değişiklik yapıp yapmadığını (fiyat, yayın, silme, erişim, sertifika) bildirir; uygulama da gereken yerde onay ister.
 - **Az profil, az risk.** Ne kadar az profil kurarsanız, beklenmedik bir talimatın ulaşabileceği o kadar az şey olur.
-- **Yalnızca Apple.** Bir listenin sonraki sayfası dahil her istek Apple'ın sunucularında kalır.
-- **Telemetri yok.**
+- **Yalnızca Apple.** Listelerin sonraki sayfalarına yapılan istekler dahil her App Store Connect isteği yalnızca Apple'ın sunucularına gider.
+- **Kapatılabilen kullanım istatistikleri.** Bunun dışındaki tek ağ isteği yukarıdaki anonim istatistikler içindir; `HEIMDALL_TELEMETRY=0` ile bunu kapatabilirsiniz.
 
 ### Öneriler
 

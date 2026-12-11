@@ -89,6 +89,7 @@ Anahtarı yalnızca bir yoldan verin. Birden fazlası girilmişse önce `ASC_PRI
 | `ASC_REDACT_PII` | `1`, test kullanıcılarının adlarını ve e-posta adreslerini yapay zekâdan gizler; e-postanın alan adı kalır. Paylaşılan konuşma kayıtları için işe yarar. Varsayılan olarak kapalı, çünkü "build'i kim henüz kurmadı?" sorusunun cevabı test kullanıcılarını listelemekten geçer. |
 | `ASC_NO_UPDATE_CHECK` | `1`, npm'e günde bir kez sorulan "yeni sürüm var mı?" sorusunu ve günün ilk cevabındaki güncelleme notunu kapatır. |
 | `ASC_NO_FUNDING` | `1`, ilk sürüm gönderimi gibi bir iş iyi gittikten sonra ara sıra destek isteyen macOS penceresini kapatır. |
+| `HEIMDALL_TELEMETRY` | `0` değeri anonim kullanım istatistiklerini kapatır. `DO_NOT_TRACK=1` de aynı işi görür. Bkz. [Gizlilik](PRIVACY.md). |
 | `ASC_KEEP_RAW_RESPONSES` | `1`, Apple'ın cevaplarını olduğu gibi geçirir. Varsayılan olarak link kalabalığı temizlenir; listeler yaklaşık %85 küçülür. |
 
 **Yorum yanıtı taslakları** (`reviews_ai__draft_response`). Bunları setup da sorar; burada ayarlanan değişken setup'taki cevabın önüne geçer.
