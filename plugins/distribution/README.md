@@ -7,7 +7,7 @@ This plug-in registers one MCP server, **ASC-Distribution**, from [Heimdall](htt
 ## What it runs
 
 ```
-npx --prefer-offline --no-audit -y @erayendes/asc-mcp@3.6.0 distribution --with-core
+npx --prefer-offline --no-audit -y @erayendes/asc-mcp@3.6.1 distribution --with-core
 ```
 
 The package version is pinned to this plug-in's version, so a new Heimdall release reaches you only through a new version of this plug-in. The server runs locally on your machine and talks to Apple's App Store Connect and App Store Server APIs. The only other call sends anonymous usage data to Google Analytics; `HEIMDALL_TELEMETRY=0` turns it off.
