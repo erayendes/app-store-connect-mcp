@@ -35,3 +35,8 @@ commits = [
   "3a5f0df9308fc80adca7c02baf50f68ff15c8fe4",
   "8c39a1a64757ce671b5279b6f535b8ee38280c14",
 ]
+
+[[allowlists]]
+description = "The GA4 Measurement Protocol secret in src/telemetry.ts ships inside the npm package by design. It can only send events to one data stream and can be rotated in GA."
+regexTarget = "match"
+regexes = ['''GA4_API_SECRET = ''']
