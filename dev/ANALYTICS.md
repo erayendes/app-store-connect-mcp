@@ -7,7 +7,7 @@ Heimdall sends anonymous usage events to Google Analytics 4. The servers and CLI
 - Event and parameter names: snake_case, at most 40 characters, no dots.
 - Values are fixed sets or buckets. Never free text, file paths, project or app names, prompt content, store IDs, e-mail or any personal data. Parameters: at most 25 per event, values at most 100 characters. User properties: values at most 36 characters.
 - Every event carries `app_version` and `release_channel` (`stable` | `beta`; Heimdall has no `testflight` or `internal` build). The Measurement Protocol events also carry `session_id` (one per process), `engagement_time_msec: 1`, `platform` (`darwin` | `linux` | `win32` …) and `os_major`.
-- Off when the user opts out (`HEIMDALL_TELEMETRY=0`, `DO_NOT_TRACK=1`), in CI (`CI` set), under vitest, and when the package runs from a git checkout. On by default otherwise. The first run prints one notice to stderr and remembers it in `telemetry.json`.
+- Off when the user opts out (`HEIMDALL_TELEMETRY=0`, `DO_NOT_TRACK=1`), in CI (`CI` set), under vitest, and when the package runs from a git checkout. On by default otherwise.
 - `HEIMDALL_TELEMETRY_DEBUG=1` posts to `/debug/mp/collect` (records nothing) and prints Google's `validationMessages` to stderr. Debug mode also runs in a checkout, in CI and under vitest; the explicit opt-outs still win.
 - Sending never throws, never delays a tool answer, and times out after 1.5 s. CLI commands wait at most 1.5 s for their pending event before exit.
 - Measurement ID and API secret are the two constants at the top of `src/telemetry.ts` (`GA4_MEASUREMENT_ID`, `GA4_API_SECRET`). The setup page gets the same ID from the server.
