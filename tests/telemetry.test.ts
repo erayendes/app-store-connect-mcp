@@ -200,43 +200,6 @@ describe('telemetry: debug mode', () => {
   });
 });
 
-describe('telemetry: the first-run notice', () => {
-  it('prints once on stderr, then never again for this install', async () => {
-    const first = fixture();
-    first.telemetry.track('a_event');
-    first.telemetry.track('b_event');
-    await first.telemetry.flush();
-    expect(first.lines).toHaveLength(1);
-    expect(first.lines[0]).toContain('anonymous');
-    expect(first.lines[0]).toContain('HEIMDALL_TELEMETRY=0');
-
-    const next = fixture({ dir: first.dir });
-    next.telemetry.track('c_event');
-    await next.telemetry.flush();
-    expect(next.lines).toEqual([]);
-  });
-
-  it('goes to stderr, never stdout, which carries the MCP protocol', async () => {
-    const out: string[] = [];
-    const err: string[] = [];
-    const realOut = process.stdout.write.bind(process.stdout);
-    const realErr = process.stderr.write.bind(process.stderr);
-    process.stdout.write = ((chunk: string) => { out.push(String(chunk)); return true; }) as typeof process.stdout.write;
-    process.stderr.write = ((chunk: string) => { err.push(String(chunk)); return true; }) as typeof process.stderr.write;
-    try {
-      // No stderr override: the default writer.
-      const { telemetry } = fixture({ stderr: undefined });
-      telemetry.track('a_event');
-      await telemetry.flush();
-    } finally {
-      process.stdout.write = realOut;
-      process.stderr.write = realErr;
-    }
-    expect(out.join('')).not.toContain('anonymous');
-    expect(err.join('')).toContain('anonymous');
-  });
-});
-
 describe('telemetry: what the server reports', () => {
   it('maps Apple status to an error type', () => {
     const err = (status: number, errors: AscApiError['errors'] = []) => new AscApiError('x', status, errors);

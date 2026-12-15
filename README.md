@@ -68,7 +68,7 @@ Heimdall collects anonymous usage data so the maintainer can see which tools mat
 - **Never sent:** what you asked, tool arguments, file paths, app or project names, App Store IDs, email addresses, keys or Apple's error messages.
 - **Turn it off:** set `HEIMDALL_TELEMETRY=0` (or `DO_NOT_TRACK=1`) in your AI app's environment. It is also off in CI, in tests and when Heimdall runs from a git checkout.
 
-The first run prints a one-line notice to stderr. `setup --web` loads Google's script on the setup page only when telemetry is on, and never sends Google the page's one-time link code. [Privacy](docs/PRIVACY.md) has the details.
+`setup --web` loads Google's script on the setup page only when telemetry is on, and never sends Google the page's one-time link code. [Privacy](docs/PRIVACY.md) has the details.
 
 ### Asks before risky changes
 
