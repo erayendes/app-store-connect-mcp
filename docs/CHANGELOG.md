@@ -10,6 +10,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.6.3] — 2026-12-15
+
 - 🛡️ **Security fixes, with thanks to [anciltech](https://github.com/anciltech).** anciltech went through Heimdall's code with great care and reported four security issues to us privately, before telling anyone else. Each report came with clear steps to check it. We looked into all four and fixed them in this release. The details are in the [security advisory](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Please update.
 
 ### [3.6.2] — 2026-12-15
@@ -620,6 +622,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.6.3] — 2026-12-15
 
 - 🛡️ **Güvenlik düzeltmeleri: [anciltech](https://github.com/anciltech)'e teşekkürler.** anciltech, Heimdall'ın kodunu büyük bir özenle inceledi ve bulduğu dört güvenlik sorununu herkese duyurmadan önce bize özel olarak bildirdi. Her birinin nasıl doğrulanacağını da açıkça anlattı. Dördünü de inceledik ve bu sürümde düzelttik. Ayrıntılar [güvenlik bildiriminde](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Güncellemenizi öneririz.
 
