@@ -76,8 +76,8 @@ import {
   planProject,
   type ClientPlan,
 } from './setup.js';
-import { SETUP_PAGE, setupPage } from './setup-page.js';
-import { pageConfig, track } from './telemetry.js';
+import { SETUP_PAGE } from './setup-page.js';
+import { track } from './telemetry.js';
 import { findMogutKey } from './core/mogut-key.js';
 import { mogutInstalled } from './core/mogut-hint.js';
 import { examplePrompts, formatExamplePrompts, registeredProfileSpecs } from './activation.js';
@@ -484,6 +484,11 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
       return { message };
     },
 
+    // Carries a page event and nothing else; handle() sends it on.
+    async track() {
+      return {};
+    },
+
     async cancel() {
       verified = undefined;
       setImmediate(finish);
@@ -516,9 +521,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
         send(res, 403, 'text/plain; charset=utf-8', 'Open the link printed in your terminal.');
         return;
       }
-      // The server decides about analytics: with telemetry off, or a dry run, the page has none and the CSP stays shut.
-      const analytics = dryRun ? undefined : pageConfig();
-      send(res, 200, 'text/html; charset=utf-8', analytics ? setupPage(analytics) : SETUP_PAGE, Boolean(analytics));
+      send(res, 200, 'text/html; charset=utf-8', SETUP_PAGE);
       return;
     }
 
@@ -526,8 +529,11 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
     if (req.method !== 'POST' || !Object.hasOwn(api, name)) throw new HttpError(404, 'Not found.');
     const header = req.headers['x-setup-token'];
     if (!tokenOk(Array.isArray(header) ? header[0] : header)) throw new HttpError(403, 'Missing or wrong token.');
-    const body = await readJson(req);
-    send(res, 200, 'application/json', JSON.stringify(await api[name](body)));
+    const { track: event, ...body } = await readJson(req);
+    const result = await api[name](body);
+    // The page's usage event, sent on from here so the page needs no outside code; only after the call it describes worked.
+    if (!dryRun) trackPageEvent(event);
+    send(res, 200, 'application/json', JSON.stringify(result));
   }
 
   const idle = setTimeout(() => {
@@ -574,23 +580,28 @@ export function openBrowser(url: string): void {
   }
 }
 
-/** The page's policy. With analytics on it may load gtag from Google and report to Google Analytics, and nothing else. */
-export function pageCsp(analytics = false): string {
-  const script = analytics ? " https://www.googletagmanager.com" : '';
-  const connect = analytics ? " https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com" : '';
-  const img = analytics ? " https://www.googletagmanager.com https://*.google-analytics.com" : '';
-  return `default-src 'none'; script-src 'unsafe-inline'${script}; style-src 'unsafe-inline'; connect-src 'self'${connect}; ` +
-    `img-src data:${img}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+/** The page's policy: its own inline code and this server, nothing from outside — the page handles the private key. */
+export const PAGE_CSP =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; " +
+  "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+/** The events the page may report; their values are its own fixed sets and counts, never the key or the token. */
+const PAGE_EVENTS = new Set(['setup_step_viewed', 'key_verified', 'setup_completed', 'setup_abandoned']);
+
+export function trackPageEvent(event: unknown, send: typeof track = track): void {
+  if (!Array.isArray(event) || !PAGE_EVENTS.has(event[0])) return;
+  const params = event[1] && typeof event[1] === 'object' ? (event[1] as Record<string, unknown>) : {};
+  send(event[0], Object.fromEntries(Object.entries(params).filter(([, v]) => typeof v === 'string' || typeof v === 'number')) as Record<string, string | number>);
 }
 
-function send(res: ServerResponse, status: number, type: string, body: string, analytics = false): void {
+function send(res: ServerResponse, status: number, type: string, body: string): void {
   res.writeHead(status, {
     'content-type': type,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     // The token is in the URL: never hand it to Apple's page through a Referer.
     'referrer-policy': 'no-referrer',
-    'content-security-policy': pageCsp(analytics),
+    'content-security-policy': PAGE_CSP,
   });
   res.end(body);
 }

@@ -115,15 +115,23 @@ describe('writeKeychainPassword', () => {
     expect(message).toContain('User interaction is not allowed');
   });
 
-  it('passes the secret to the security CLI as an argument array', () => {
+  it('keeps the key off the command line (GHSA-q25q-36fg-xc3v)', () => {
     setPlatform('darwin');
     const exec = vi.fn();
     writeKeychainPassword('asc-mcp', 'AuthKey_ABC', PEM, exec);
 
-    expect(exec).toHaveBeenCalledWith(
-      'security',
-      ['add-generic-password', '-U', '-s', 'asc-mcp', '-a', 'AuthKey_ABC', '-w', PEM],
-      { encoding: 'utf8' }
-    );
+    const [file, args, options] = exec.mock.calls[0];
+    expect(file).toBe('security');
+    expect(args).toEqual(['-i']);
+    expect(JSON.stringify(args)).not.toContain('MIGTAgEA');
+    const hex = Buffer.from(PEM, 'utf8').toString('hex');
+    expect(options.input).toBe(`add-generic-password -U -s "asc-mcp" -a "AuthKey_ABC" -X ${hex}\n`);
+  });
+
+  it('refuses a name that would break out of the stdin command', () => {
+    setPlatform('darwin');
+    const exec = vi.fn();
+    expect(() => writeKeychainPassword('asc-mcp', 'a" -w x', PEM, exec)).toThrow(ConfigError);
+    expect(exec).not.toHaveBeenCalled();
   });
 });
