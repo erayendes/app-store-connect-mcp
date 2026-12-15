@@ -10,10 +10,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
-- **Writes are safer.** The page link of a list (`next_url`) now works only on the list it came from. Before, a write tool given such a link could skip dry-run and its preview, and change something other than what the preview showed.
-- **The setup page loads no outside code.** Its usage events go through Heimdall on your computer, so Google's code no longer runs on the page where you pick your key.
-- **Other programs can no longer see your key during setup.** When setup saves your `.p8` key in the macOS Keychain, the key is no longer part of the command it runs, so it does not show up in the list of running programs.
-- **`--confirm` asks every time.** In this mode the "Don't ask again for this kind of change for 10 minutes" box is gone. The default mode keeps it.
+- 🛡️ **Security fixes, with thanks to [anciltech](https://github.com/anciltech).** anciltech went through Heimdall's code with great care and reported four security issues to us privately, before telling anyone else. Each report came with clear steps to check it. We looked into all four and fixed them in this release. The details are in the [security advisory](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Please update.
 
 ### [3.6.2] — 2026-12-15
 
@@ -624,10 +621,7 @@ A safety release. Every change is now checked on your machine, shown to you befo
 
 ### [Yayımlanmamış]
 
-- **Yazma işlemleri daha güvenli.** Bir listenin sayfa bağlantısı (`next_url`) artık yalnızca geldiği listede çalışıyor. Önceden bu bağlantı bir yazma aracına verilirse araç dry-run'ı ve önizlemeyi atlayıp önizlemede gösterilenden başka bir şeyi değiştirebiliyordu.
-- **Kurulum sayfası dışarıdan kod yüklemiyor.** Kullanım bilgileri bilgisayarınızdaki Heimdall üzerinden gidiyor. Anahtarınızı seçtiğiniz sayfada artık Google'ın kodu çalışmıyor.
-- **Kurulum sırasında anahtarınızı başka programlar göremiyor.** Kurulum `.p8` anahtarınızı macOS Keychain'e kaydederken anahtar artık çalıştırdığı komutun içinde yer almıyor, bu yüzden çalışan programlar listesinde görünmüyor.
-- **`--confirm` her seferinde soruyor.** Bu modda "Don't ask again for this kind of change for 10 minutes" kutusu artık yok. Varsayılan modda bu kutu kalıyor.
+- 🛡️ **Güvenlik düzeltmeleri: [anciltech](https://github.com/anciltech)'e teşekkürler.** anciltech, Heimdall'ın kodunu büyük bir özenle inceledi ve bulduğu dört güvenlik sorununu herkese duyurmadan önce bize özel olarak bildirdi. Her birinin nasıl doğrulanacağını da açıkça anlattı. Dördünü de inceledik ve bu sürümde düzelttik. Ayrıntılar [güvenlik bildiriminde](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Güncellemenizi öneririz.
 
 ### [3.6.2] — 2026-12-15
 
