@@ -220,6 +220,30 @@ describe.each(['legacy', 'modern'] as const)('the write gate on a %s connection'
     expect(apple.deletes()).toEqual(['DELETE /v1/betaGroups/group-1', 'DELETE /v1/betaGroups/group-2']);
   });
 
+  // GHSA-q25q-36fg-xc3v: "ask before every change" asks before every change.
+  it('offers no "don\'t ask again" under --confirm, and ignores a box ticked anyway', async () => {
+    const apple = stubApple();
+    const { client, prompts } = await connect(era, { action: 'accept', content: { confirmation: 'CONFIRM', series: true } }, { confirmWrites: 'all' });
+
+    await client.callTool(CALL);
+    await client.callTool({ ...CALL, arguments: { id: 'group-2' } });
+
+    expect(prompts).toHaveLength(2);
+    expect(apple.deletes()).toEqual(['DELETE /v1/betaGroups/group-1', 'DELETE /v1/betaGroups/group-2']);
+  });
+
+  it('has no "don\'t ask again" in the macOS dialog under --confirm', async () => {
+    stubApple();
+    vi.mocked(nativeConfirm).mockResolvedValue('approved-series');
+    const { client } = await connect(era, CONFIRM, { noElicitation: true, nativeConfirm: true, confirmWrites: 'all' });
+
+    await client.callTool(CALL);
+    await client.callTool({ ...CALL, arguments: { id: 'group-2' } });
+
+    expect(vi.mocked(nativeConfirm)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(nativeConfirm).mock.calls[0][0].series).toBeUndefined();
+  });
+
   it('asks a Claude Code client in the macOS dialog even though it declares forms', async () => {
     const apple = stubApple();
     vi.mocked(nativeConfirm).mockResolvedValueOnce('approved');
@@ -743,21 +767,22 @@ describe.each(['legacy', 'modern'] as const)('a series of media writes on a %s c
       return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
     }));
     vi.mocked(nativeConfirm).mockResolvedValueOnce('approved-series').mockResolvedValueOnce('cancelled');
-    const { client } = await connect(era, CONFIRM, { noElicitation: true, nativeConfirm: true, profile: 'core', confirmWrites: 'all' });
-    const rename = (name: string) => client.callTool({ name: 'media__arrange', arguments: { app: 'Test App', target: 'library', action: 'rename', asset_ids: ['img-1'], reference_name: name } });
+    // The default mode: under --confirm no "don't ask again" box is offered at all.
+    const { client } = await connect(era, CONFIRM, { noElicitation: true, nativeConfirm: true, profile: 'core' });
+    const archive = () => client.callTool({ name: 'media__arrange', arguments: { app: 'Test App', target: 'library', action: 'archive', asset_ids: ['img-1'] } });
 
-    await rename('Hero');
-    const second: any = await rename('Hero 2');
+    await archive();
+    const second: any = await archive();
     expect(vi.mocked(nativeConfirm)).toHaveBeenCalledOnce();
     expect(vi.mocked(nativeConfirm).mock.calls[0][0].series).toMatch(/Don't ask again/);
     expect(second.isError ?? false).toBe(false);
     expect(sent.filter((s) => s.startsWith('PATCH'))).toHaveLength(2);
 
-    const archive: any = await client.callTool({ name: 'media__arrange', arguments: { app: 'Test App', target: 'library', action: 'archive', asset_ids: ['img-1'] } });
+    const remove: any = await client.callTool({ name: 'media__delete', arguments: { app: 'Test App', target: 'library', asset_ids: ['img-1'] } });
     expect(vi.mocked(nativeConfirm)).toHaveBeenCalledTimes(2);
     expect(vi.mocked(nativeConfirm).mock.calls[1][0].series).toMatch(/Don't ask again/);
-    expect(archive.isError).toBe(true);
-    expect(sent.filter((s) => s.startsWith('PATCH'))).toHaveLength(2);
+    expect(remove.isError).toBe(true);
+    expect(sent.filter((s) => !s.startsWith('GET'))).toHaveLength(2);
   });
 });
 

@@ -39,7 +39,7 @@ These events also include a few install settings: the profile, the write mode (`
 
 **What is never sent.** Tool arguments, what you asked, results, file paths, app/project/team names, bundle IDs, Apple IDs or other store IDs, key or issuer IDs, email addresses, Apple's error messages, or anything else you typed. The full list of events and values is in [`dev/ANALYTICS.md`](../dev/ANALYTICS.md) in the repository.
 
-**The setup page.** `setup --web` opens a local page on your computer. When telemetry is on, it loads Google's `gtag.js` and reports the setup events above with the same random ID, so the page and the server count as one install. The page URL includes a one-time code; Heimdall strips it from the address bar before the script loads, sets the page URL manually without it, and never sends it to Google. With telemetry off, or in a dry run, the page does not include Google's script and its Content Security Policy blocks it.
+**The setup page.** `setup --web` opens a local page on your computer. The page loads no code from outside, Google's included. It hands the setup events above to Heimdall on your computer, and Heimdall sends them the same way as every other event, with the same random ID. The one-time code in the page address is never part of an event. In a dry run, or with telemetry off, nothing is sent.
 
 **The random ID.** A UUID in `telemetry.json` (see below). It is not derived from your name, key, computer or account, and deleting the file creates a new one.
 

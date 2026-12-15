@@ -262,6 +262,11 @@ const ANNOUNCED_RISKS: ReadonlySet<RiskLevel> = new Set<RiskLevel>([
  * Whether this operation's `{id}` is an app's — the one path parameter the
  * server will resolve from a name or bundle ID.
  */
+/** Collection reads take Apple's `links.next` cursor; nothing else does. */
+function paginates(op: Operation): boolean {
+  return op.method === 'GET' && op.name.endsWith('.list');
+}
+
 function appRootedId(op: { path: string }): boolean {
   return /^\/v\d+\/apps\/\{id\}/.test(op.path);
 }
@@ -371,7 +376,7 @@ export function toMcpTool(
   // Pagination cursor for collection endpoints. Kept short deliberately: this
   // one description was repeated verbatim on all 240 `.list` tools — see
   // task-7-report.md for the measured cost.
-  if (op.method === 'GET' && op.name.endsWith('.list')) {
+  if (paginates(op)) {
     properties.next_url = {
       type: 'string',
       description: 'Absolute links.next URL from a previous response.',
@@ -501,6 +506,45 @@ export class ToolRegistry {
     return (await resolveApp(http, value)).id;
   }
 
+  /**
+   * The argument checks that need no network: run by execute, and by the
+   * server before a write's preview or approval, so a call the tool's schema
+   * does not allow is refused before anyone is asked about it.
+   */
+  checkArgs(name: string, args: Record<string, unknown>): void {
+    const op = this.get(name);
+    if (!op) return;
+    // An argument nobody recognises used to be dropped without a word, and the
+    // call would succeed on whatever was left. `apps.list` with a misspelled
+    // `filter[bundleId]` returns the account's first app, cheerfully, and every
+    // write that follows lands on the wrong app. Apple's own docs spell the
+    // parameter with brackets, so a model that has read them types exactly the
+    // name that gets discarded. Both forms are accepted now, and anything still
+    // unrecognised stops the call instead of quietly changing its meaning.
+    const knownArgs = new Set<string>([
+      'body',
+      ...(paginates(op) ? ['next_url'] : []),
+      ...op.pathParams,
+      ...op.queryParams.flatMap((q) => [q.name, encodeParamName(q.name)]),
+      // parse/max_rows are runtime-only additions (see ./report-parsing.ts),
+      // not part of the generated operation's own query params.
+      ...(isReportTableOperation(op.name) ? REPORT_TABLE_EXTRA_PARAMS : []),
+    ]);
+    const unknown = Object.keys(args).filter((k) => !knownArgs.has(k));
+    if (unknown.length) {
+      const accepted = op.queryParams.map((q) => encodeParamName(q.name));
+      throw new AscApiError(
+        `Unknown parameter${unknown.length === 1 ? '' : 's'} for ${name}: ${unknown.join(', ')}.` +
+          (accepted.length
+            ? ` This operation accepts: ${accepted.join(', ')}.`
+            : ' This operation takes no query parameters.') +
+          ` Apple's bracketed spelling (filter[x]) works too.`,
+        0
+      );
+    }
+
+  }
+
   async execute(
     name: string,
     args: Record<string, unknown>,
@@ -536,12 +580,7 @@ export class ToolRegistry {
       );
     }
 
-    // Pagination shortcut: follow the cursor Apple gave us verbatim.
-    const nextUrl = args.next_url;
-    if (typeof nextUrl === 'string' && nextUrl) {
-      const paginated = await http.request(op.method, nextUrl, { accept: op.accept });
-      return maybeParseReportTable(op.name, args, paginated);
-    }
+    this.checkArgs(name, args);
 
     let path = op.path;
     for (const param of op.pathParams) {
@@ -563,32 +602,25 @@ export class ToolRegistry {
       path = path.replace(`{${param}}`, encodeURIComponent(resolved));
     }
 
-    // An argument nobody recognises used to be dropped without a word, and the
-    // call would succeed on whatever was left. `apps.list` with a misspelled
-    // `filter[bundleId]` returns the account's first app, cheerfully, and every
-    // write that follows lands on the wrong app. Apple's own docs spell the
-    // parameter with brackets, so a model that has read them types exactly the
-    // name that gets discarded. Both forms are accepted now, and anything still
-    // unrecognised stops the call instead of quietly changing its meaning.
-    const knownArgs = new Set<string>([
-      'body',
-      ...op.pathParams,
-      ...op.queryParams.flatMap((q) => [q.name, encodeParamName(q.name)]),
-      // parse/max_rows are runtime-only additions (see ./report-parsing.ts),
-      // not part of the generated operation's own query params.
-      ...(isReportTableOperation(op.name) ? REPORT_TABLE_EXTRA_PARAMS : []),
-    ]);
-    const unknown = Object.keys(args).filter((k) => !knownArgs.has(k));
-    if (unknown.length) {
-      const accepted = op.queryParams.map((q) => encodeParamName(q.name));
-      throw new AscApiError(
-        `Unknown parameter${unknown.length === 1 ? '' : 's'} for ${name}: ${unknown.join(', ')}.` +
-          (accepted.length
-            ? ` This operation accepts: ${accepted.join(', ')}.`
-            : ' This operation takes no query parameters.') +
-          ` Apple's bracketed spelling (filter[x]) works too.`,
-        0
-      );
+    // Pagination follows Apple's cursor only for the list this call names:
+    // the cursor's path must be the path just built from the call's own
+    // arguments, so a page can never be a different endpoint or resource.
+    const nextUrl = args.next_url;
+    if (typeof nextUrl === 'string' && nextUrl) {
+      let cursorPath: string;
+      try {
+        cursorPath = new URL(nextUrl).pathname;
+      } catch {
+        throw new AscApiError(`next_url for ${name} is not an absolute URL. Pass links.next from the previous page.`, 0);
+      }
+      if (cursorPath !== path) {
+        throw new AscApiError(
+          `next_url for ${name} points at ${cursorPath}, not ${path}. Pass links.next from the previous page of this same list.`,
+          0
+        );
+      }
+      const paginated = await http.request(op.method, nextUrl, { accept: op.accept });
+      return maybeParseReportTable(op.name, args, paginated);
     }
 
     const query: Query = {};

@@ -201,14 +201,6 @@ export function createTelemetry(options: TelemetryOptions = {}) {
       }
     },
 
-    /** What the setup page needs to join this process's user, or undefined when telemetry is off. */
-    pageConfig(): { id: string; clientId: string; appVersion: string; releaseChannel: ReleaseChannel; debug: boolean } | undefined {
-      const current = ready();
-      if (!current?.clientId) return undefined;
-      releaseCh ??= defaultReleaseChannel();
-      return { id: GA4_MEASUREMENT_ID, clientId: current.clientId, appVersion: version, releaseChannel: releaseCh, debug };
-    },
-
     /** Wait for sends in flight, at most 1.5 s. Call before a short-lived command exits. */
     async flush(maxMs = SEND_TIMEOUT_MS): Promise<void> {
       if (!pending.size) return;
@@ -223,5 +215,5 @@ export function createTelemetry(options: TelemetryOptions = {}) {
 }
 
 const telemetry = createTelemetry();
-export const { track, setUserProperties, pageConfig, flush } = telemetry;
+export const { track, setUserProperties, flush } = telemetry;
 export const telemetryEnabled = telemetry.enabled;

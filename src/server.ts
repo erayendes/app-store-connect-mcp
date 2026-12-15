@@ -749,6 +749,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         };
       }
 
+      // Arguments the tool's schema does not allow stop here, before a preview or approval.
+      registry.checkArgs(name, args);
+
       let approvedPlanFingerprint: string | undefined;
       // What the audit log records about this call: a write that runs for real.
       audited = !config.dryRun && isWriteTool(name);
@@ -795,11 +798,13 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           (config.confirmWrites !== 'off' || RELEASE_TOOL_NAMES.has(name)) &&
           (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(listed));
         // Release writes are approved against an item list, so each is asked.
-        const series = !RELEASE_TOOL_NAMES.has(name);
+        const release = RELEASE_TOOL_NAMES.has(name);
+        // "Ask before every change" means every change: no "don't ask again" box there.
+        const series = !release && config.confirmWrites !== 'all';
         // One media tool does several things: a yes to a run of page removals must
         // not cover deleting files from the library, so a media series is per action.
         const seriesKey = MEDIA_TOOL_NAMES.has(name) ? mediaSeriesKey(name, args) : name;
-        if (asks && series && continuations.covers(request.params.name, request.params.arguments, seriesKey)) {
+        if (asks && !release && continuations.covers(request.params.name, request.params.arguments, series ? seriesKey : null)) {
           confirmation = 'continued';
         } else if (asks) {
         call.confirming = true;

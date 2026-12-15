@@ -8,12 +8,11 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runInNewContext } from 'node:vm';
 import { createTelemetry, optedOut, SEND_TIMEOUT_MS, type TelemetryOptions } from '../src/telemetry.js';
 import { errorTypeOf, durationBucket, mcpClientLabel, clientVersionBucket } from '../src/server.js';
 import { AscApiError } from '../src/core/errors.js';
-import { pageCsp } from '../src/setup-web.js';
-import { setupPage } from '../src/setup-page.js';
+import { PAGE_CSP, trackPageEvent } from '../src/setup-web.js';
+import { SETUP_PAGE } from '../src/setup-page.js';
 
 interface Sent { url: string; body: any }
 
@@ -55,7 +54,6 @@ describe('telemetry: when it stays silent', () => {
       expect(sent).toEqual([]);
       expect(lines).toEqual([]);
       expect(existsSync(join(dir, 'telemetry.json'))).toBe(false);
-      expect(telemetry.pageConfig()).toBeUndefined();
       expect(telemetry.enabled()).toBe(false);
     });
   }
@@ -240,81 +238,27 @@ describe('telemetry: what the server reports', () => {
 });
 
 describe('telemetry: the setup page', () => {
-  const ga = { id: 'G-TEST000000', clientId: '11111111-2222-3333-4444-555555555555', appVersion: '3.6.1', releaseChannel: 'stable', debug: false };
-  const TOKEN = 'tok_SECRET_ONE_TIME_abc123';
-
-  /** Runs the page's script up to the end of the analytics block, the way a browser would, with the token in the address. */
-  function runPage(html: string) {
-    const start = html.indexOf('<script>') + '<script>'.length;
-    const end = html.indexOf('// telemetry:end') + '// telemetry:end'.length;
-    const script = `${html.slice(start, end)}\n})();`;
-    let replaced = false;
-    const events: { afterReplace: boolean; json: string }[] = [];
-    const sandbox: Record<string, unknown> = {
-      location: { search: `?t=${TOKEN}`, href: `http://127.0.0.1:5555/?t=${TOKEN}`, origin: 'http://127.0.0.1:5555', pathname: '/' },
-      history: { replaceState: () => { replaced = true; } },
-      document: {
-        title: 'Heimdall setup',
-        head: { appendChild: (el: { src?: string }) => events.push({ afterReplace: replaced, json: JSON.stringify(el.src ?? '') }) },
-        createElement: () => ({}),
-      },
-      dataLayer: { push: (args: ArrayLike<unknown>) => events.push({ afterReplace: replaced, json: JSON.stringify(Array.from(args)) }) },
-      URLSearchParams, encodeURIComponent, Date, JSON,
-    };
-    sandbox.window = sandbox;
-    runInNewContext(script, sandbox);
-    return { events };
-  }
-
-  it('has no analytics at all when telemetry is off', () => {
-    const html = setupPage();
-    expect(html).not.toMatch(/gtag|googletagmanager|google-analytics|dataLayer/);
-    expect(pageCsp(false)).not.toMatch(/google/);
+  it('loads no outside code, so nothing but its own script sees the key', () => {
+    expect(SETUP_PAGE).not.toMatch(/gtag|googletagmanager|google-analytics|dataLayer|<script src/);
+    expect(PAGE_CSP).toBe("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   });
 
-  it('starts gtag only after the token is out of the address bar, and never hands it to Google', () => {
-    const html = setupPage(ga);
-    expect(html).toContain('G-TEST000000');
-    expect(html).toContain(ga.clientId);
-    expect(html).not.toContain(TOKEN);
-    // In the source: the removal comes first, then analytics.
-    expect(html.indexOf("history.replaceState(null, '', '/')")).toBeGreaterThan(-1);
-    expect(html.indexOf("history.replaceState(null, '', '/')")).toBeLessThan(html.indexOf("gtag('config'"));
-    expect(html.indexOf("history.replaceState(null, '', '/')")).toBeLessThan(html.indexOf('googletagmanager.com/gtag/js'));
-
-    // At run time: the token is in the address when the script starts, and in no analytics call.
-    const { events } = runPage(html);
-    expect(events.length).toBeGreaterThanOrEqual(3);
-    for (const e of events) {
-      expect(e.afterReplace).toBe(true);
-      expect(e.json).not.toContain(TOKEN);
-      expect(e.json).not.toContain('?t=');
-    }
-    const config = events.find((e) => e.json.includes('"config"'))!;
-    const settings = JSON.parse(config.json)[2];
-    expect(settings).toMatchObject({
-      client_id: ga.clientId, send_page_view: false, page_location: 'http://127.0.0.1:5555/', page_title: 'Heimdall setup',
-      app_version: '3.6.1', release_channel: 'stable',
-    });
-    expect(events.some((e) => e.json.includes('https://www.googletagmanager.com/gtag/js?id=G-TEST000000'))).toBe(true);
-  });
-
-  it('sends the setup events through gtag, with no token in them', () => {
-    const html = setupPage(ga);
+  it('reports its events through the setup server, with no token or address in them', () => {
     for (const name of ['setup_step_viewed', 'key_verified', 'setup_completed', 'setup_abandoned']) {
-      expect(html).toContain(`track('${name}'`);
+      expect(SETUP_PAGE).toContain(`'${name}'`);
     }
-    // No analytics call reads the token or the address.
-    const calls = html.match(/track\([^;]*;/g) ?? [];
+    const calls = SETUP_PAGE.match(/(track|event)\('[a-z_]+'[^;]*;/g) ?? [];
     expect(calls.length).toBeGreaterThan(0);
-    for (const call of calls) expect(call).not.toMatch(/token|location|search/);
+    for (const call of calls) expect(call).not.toMatch(/token|location|search|pem/);
   });
 
-  it('allows Google in the content policy only when analytics is on', () => {
-    const on = pageCsp(true);
-    expect(on).toContain('script-src \'unsafe-inline\' https://www.googletagmanager.com');
-    expect(on).toContain('https://*.google-analytics.com');
-    expect(on).toContain("default-src 'none'");
-    expect(pageCsp(false)).toBe("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  it('passes on only the page events it knows, with plain values', () => {
+    const sent: unknown[] = [];
+    const send = (name: string, params?: unknown) => { sent.push([name, params]); };
+    trackPageEvent(['setup_completed', { scope: 'user', profiles_count: 2, pem: { nested: 1 } }], send);
+    trackPageEvent(['tool_called', { tool: 'x' }], send);
+    trackPageEvent('setup_completed', send);
+    trackPageEvent(undefined, send);
+    expect(sent).toEqual([['setup_completed', { scope: 'user', profiles_count: 2 }]]);
   });
 });

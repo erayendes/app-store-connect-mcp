@@ -79,40 +79,45 @@ export function readKeychainPassword(
   return pem;
 }
 
+/** Injectable for tests: execFileSync with the command fed on stdin. */
+export type ExecFileInput = (
+  file: string,
+  args: string[],
+  options: { encoding: 'utf8'; input: string }
+) => string;
+
 /**
  * Store a `.p8` private key in the macOS Keychain as a generic password.
  * `-U` updates in place when the entry already exists, so re-running setup
  * with a new key never leaves a stale duplicate behind.
  *
- * Uses execFileSync with an argument array — no shell, no injection surface.
- * The secret does ride in argv, which is briefly visible in the local process
- * list; `security` offers no stdin path for non-interactive adds, and this is
- * the same exposure as the documented manual command.
- *
- * That transient exposure is accepted. What is not: Node builds a failed
- * child process's `message` by echoing the whole argv, so a locked keychain
- * would have printed the key itself into a terminal, a CI log or an agent
- * transcript — permanent, unlike the process list. The secret is redacted out
- * of the message before it travels any further.
+ * The key never rides in argv, where any local process could read it from the
+ * process list: `security -i` takes the command on stdin, and `-X` carries the
+ * key as hex, so its newlines cannot end that command early. The key is also
+ * redacted out of any error before it travels further.
  */
 export function writeKeychainPassword(
   service: string,
   account: string,
   secret: string,
-  exec: ExecFile = execFileSync
+  exec: ExecFileInput = execFileSync
 ): void {
   if (process.platform !== 'darwin') {
     throw new ConfigError('The macOS Keychain is only available on macOS.');
   }
+  // The names are quoted inside the stdin command; a quote, backslash or line break would break out of it.
+  if (/["\\\r\n]/.test(service + account)) {
+    throw new ConfigError(`Keychain service and account names cannot contain quotes, backslashes or line breaks.`);
+  }
+  const hex = Buffer.from(secret, 'utf8').toString('hex');
   try {
-    exec(
-      'security',
-      ['add-generic-password', '-U', '-s', service, '-a', account, '-w', secret],
-      { encoding: 'utf8' }
-    );
+    exec('security', ['-i'], {
+      encoding: 'utf8',
+      input: `add-generic-password -U -s "${service}" -a "${account}" -X ${hex}\n`,
+    });
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);
-    const detail = raw.split(secret).join('<private key redacted>');
+    const detail = raw.split(secret).join('<private key redacted>').split(hex).join('<private key redacted>');
     throw new ConfigError(
       `Could not write the private key to the macOS Keychain ` +
         `(service "${service}", account "${account}"): ${detail}`

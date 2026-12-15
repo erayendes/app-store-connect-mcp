@@ -103,6 +103,9 @@ describe.skipIf(!canListen)('setup --web, the doors', () => {
     expect((await post('state', {}, {})).status).toBe(403);
     expect((await post('state', {}, { 'x-setup-token': 'nope' })).status).toBe(403);
     expect((await post('state')).status).toBe(200);
+    // Page events come here instead of to an outside script, under the same token.
+    expect((await post('track', { track: ['setup_step_viewed', { step: 's1' }] }, {})).status).toBe(403);
+    expect((await post('track', { track: ['setup_step_viewed', { step: 's1' }] })).status).toBe(200);
   }, 30_000);
 
   it('refuses a request addressed to another host name (DNS rebinding)', async () => {
@@ -194,7 +197,7 @@ describe('setup page script', () => {
     expect(() => new Script(script)).not.toThrow();
     expect(SETUP_PAGE).toContain('I don’t have an API key / I am not an Admin');
     expect(SETUP_PAGE).toContain('r.prompts');
-    expect(SETUP_PAGE).toContain("call('admin-help', selection())");
+    expect(SETUP_PAGE).toContain("call('admin-help', Object.assign(selection(),");
   });
 
   it('preselects no scope, so the Desktop note waits for "All projects"', () => {
