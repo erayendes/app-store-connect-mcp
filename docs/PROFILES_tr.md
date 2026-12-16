@@ -18,7 +18,7 @@ Setup, seçtiklerinizin yanına **ASC-Core**'u da kaydeder: uygulamalarınızı 
 | `marketing` | `ASC-Marketing` | Mağaza sayfası ve yorumlar | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
 | `monetization` | `ASC-Monetization` | Fiyatlar ve abonelikler | 190 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
 | `provisioning` | `ASC-Provisioning` | Sertifikalar ve cihazlar | 41 | bundle, certificates, devices, profiles, wallet |
-| `testflight` | `ASC-TestFlight` | Beta testi | 82 | external-testing, feedbacks, groups, test-builds, testers |
+| `testflight` | `ASC-TestFlight` | Beta testi | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Sunucunuza bildirimler | 9 | — |
 | `xcode-cloud` | `ASC-XcodeCloud` | Bulutta build | 44 | repositories, workflows |
 | `core` | `ASC-Core` | Her profille gelir: uygulama bulma ve ekran görüntüleri | 16 | — |
@@ -73,7 +73,7 @@ Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçl
 |:--|:--|--:|
 | Yayın yöneticisi | `distribution` + `general` | 146 |
 | ASO / pazarlama | `marketing` + `analytics` | 96 |
-| QA / TestFlight | `testflight` | 98 |
+| QA / TestFlight | `testflight` | 99 |
 | Monetizasyon | `monetization` | 206 |
 | Oyun geliştirici | `game-center` + `distribution:version,publish` | 200 |
 | Müşteri desteği | `marketing:customer-reviews` + `monetization:transactions` | 51 |
@@ -1159,7 +1159,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `pass_type_ids__list` — Hesaptaki tüm Apple Cüzdan kartı tanıtıcılarını listeler
 - `pass_type_ids__update` — Bir Apple Cüzdan kartı tanıtıcısının adını günceller
 
-### `testflight` · 82 araç
+### `testflight` · 83 araç
 
 **Sunucu:** `ASC-TestFlight` · **Anahtar rolü:** Developer
 
@@ -1235,7 +1235,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `beta_groups__update` — Grubun adını, açık davet bağlantısını, katılım sınırını ve test seçeneklerini günceller
 - `testflight__assign_build_to_groups` — İşlenmiş bir build'i seçilen gruplara verir
 
-#### `testflight:test-builds` · 28 araç
+#### `testflight:test-builds` · 29 araç
 
 **İçinde ne var:** Testteki build'ler: “What to Test” notları, beta ayrıntıları, testçi bildirimleri, pre-release sürümler.
 
@@ -1266,6 +1266,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `pre_release_vers__list` — Pre-release sürümleri listeler
 - `testflight__assign_build_to_groups` — İşlenmiş bir build'i seçilen gruplara verir
 - `build__wait_for_processing` — Yüklenen build'in işlenmesini bekler ve geçerli olup olmadığını söyler
+- `testflight__build_status` — Test edenlerin bir build'i neden göremediğini ve ne yapılacağını söyler
 
 #### `testflight:testers` · 18 araç
 

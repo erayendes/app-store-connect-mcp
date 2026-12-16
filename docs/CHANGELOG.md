@@ -10,6 +10,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **Why testers can't see a build.** `testflight__build_status` checks processing, expiry, export compliance, beta review and groups in one call. It lists everything that keeps the build from testers, each with what to do, separately for internal and external testers. Heimdall now has 791 tools.
+
 ### [3.6.3] — 2026-12-15
 
 - 🛡️ **Security fixes, with thanks to [anciltech](https://github.com/anciltech).** anciltech went through Heimdall's code with great care and reported four security issues to us privately, before telling anyone else. Each report came with clear steps to check it. We looked into all four and fixed them in this release. The details are in the [security advisory](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Please update.
@@ -622,6 +624,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+- **Test edenler build'i neden göremiyor?** `testflight__build_status` işlenme durumunu, geçerlilik süresini, ihracat uyumluluğunu, beta incelemesini ve test gruplarını tek çağrıda kontrol ediyor. Build'in test edenlere ulaşmasını engelleyen her şeyi, ne yapılacağıyla birlikte, iç ve dış test edenler için ayrı ayrı söylüyor. Heimdall artık 791 araç içeriyor.
 
 ### [3.6.3] — 2026-12-15
 

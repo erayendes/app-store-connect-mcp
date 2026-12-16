@@ -18,7 +18,7 @@ Next to whatever you pick, setup registers **ASC-Core**: finding your apps, sear
 | `marketing` | `ASC-Marketing` | Store page and reviews | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
 | `monetization` | `ASC-Monetization` | Prices and subscriptions | 190 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
 | `provisioning` | `ASC-Provisioning` | Certificates and devices | 41 | bundle, certificates, devices, profiles, wallet |
-| `testflight` | `ASC-TestFlight` | Beta testing | 82 | external-testing, feedbacks, groups, test-builds, testers |
+| `testflight` | `ASC-TestFlight` | Beta testing | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Notifications to your server | 9 | — |
 | `xcode-cloud` | `ASC-XcodeCloud` | Builds in the cloud | 44 | repositories, workflows |
 | `core` | `ASC-Core` | Added with every profile: app lookup and screenshots | 16 | — |
@@ -73,7 +73,7 @@ A quick answer to "Which profiles should I install?" The counts include ASC-Core
 |:--|:--|--:|
 | Release manager | `distribution` + `general` | 146 |
 | ASO / marketing | `marketing` + `analytics` | 96 |
-| QA / TestFlight | `testflight` | 98 |
+| QA / TestFlight | `testflight` | 99 |
 | Monetization | `monetization` | 206 |
 | Game developer | `game-center` + `distribution:version,publish` | 200 |
 | Customer support | `marketing:customer-reviews` + `monetization:transactions` | 51 |
@@ -1159,7 +1159,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `pass_type_ids__list` — Lists every Apple Wallet pass type ID on the account
 - `pass_type_ids__update` — Updates an Apple Wallet pass type ID's name
 
-### `testflight` · 82 tools
+### `testflight` · 83 tools
 
 **Server:** `ASC-TestFlight` · **Key role:** Developer
 
@@ -1235,7 +1235,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `beta_groups__update` — Updates a group's name, public invite link, tester limit and test options
 - `testflight__assign_build_to_groups` — Gives a processed build to the chosen groups
 
-#### `testflight:test-builds` · 28 tools
+#### `testflight:test-builds` · 29 tools
 
 **What is inside:** Builds under test: what to test notes, beta details, tester notifications, pre-release versions.
 
@@ -1266,6 +1266,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `pre_release_vers__list` — Lists pre-release versions
 - `testflight__assign_build_to_groups` — Gives a processed build to the chosen groups
 - `build__wait_for_processing` — Waits for an uploaded build to finish processing and says whether it is valid
+- `testflight__build_status` — Says why testers can't see a build, and what to do
 
 #### `testflight:testers` · 18 tools
 

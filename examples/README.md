@@ -22,7 +22,7 @@ so every pack below counts it.
 |:--|:--|--:|
 | Release manager | `core` + `distribution` + `general` | 146 |
 | ASO / marketing | `core` + `marketing` + `analytics` | 96 |
-| QA / TestFlight | `core` + `testflight` | 98 |
+| QA / TestFlight | `core` + `testflight` | 99 |
 | Monetization | `core` + `monetization` | 206 |
 | Game developer | `core` + `game-center` + `distribution:version,publish` | 200 |
 | Customer support | `core` + `marketing:customer-reviews` + `monetization:transactions` | 51 |
@@ -200,7 +200,7 @@ taşımıyor; bu yüzden aşağıdaki her paket onu da sayar.
 |:--|:--|--:|
 | Yayın yöneticisi | `core` + `distribution` + `general` | 146 |
 | ASO / pazarlama | `core` + `marketing` + `analytics` | 96 |
-| QA / TestFlight | `core` + `testflight` | 98 |
+| QA / TestFlight | `core` + `testflight` | 99 |
 | Monetizasyon | `core` + `monetization` | 206 |
 | Oyun geliştirici | `core` + `game-center` + `distribution:version,publish` | 200 |
 | Müşteri desteği | `core` + `marketing:customer-reviews` + `monetization:transactions` | 51 |

@@ -184,6 +184,57 @@ export const TESTFLIGHT_TOOLS: McpToolDefinition[] = [{
     required: ['app', 'state', 'ready', 'waitedSeconds'],
   },
   annotations: { readOnlyHint: true, idempotentHint: true },
+}, {
+  name: 'testflight__build_status',
+  description:
+    'Say why testers cannot see or install a TestFlight build, in one call: checks processing, ' +
+    'expiry, export compliance, beta app review and beta group assignment, and returns each ' +
+    'blocking reason with what to do about it, for internal and external testers. Give the app ' +
+    'and the build number or ID. Read-only.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      app: { type: 'string', description: 'App name, bundle ID or numeric Apple ID.' },
+      build: { type: 'string', description: 'Build number (Apple build version) or build ID.' },
+    },
+    required: ['app', 'build'],
+  },
+  outputSchema: {
+    type: 'object',
+    properties: {
+      app: { type: 'string' }, buildId: { type: 'string' }, version: { type: 'string' },
+      processingState: { type: 'string' },
+      internalBuildState: { type: 'string' }, externalBuildState: { type: 'string' },
+      available: {
+        type: 'object',
+        description: 'Whether each kind of tester can install the build; null when the app has no group of that kind.',
+        properties: { internal: { type: ['boolean', 'null'] }, external: { type: ['boolean', 'null'] } },
+        required: ['internal', 'external'],
+      },
+      blockers: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            audience: { type: 'string', description: 'all, internal or external testers.' },
+            reason: { type: 'string' }, fix: { type: 'string' },
+          },
+          required: ['audience', 'reason', 'fix'],
+        },
+      },
+      groups: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { id: { type: 'string' }, name: { type: 'string' }, internal: { type: 'boolean' }, hasBuild: { type: 'boolean' } },
+          required: ['id', 'name', 'internal', 'hasBuild'],
+        },
+      },
+      notes: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['app', 'buildId', 'version', 'processingState', 'available', 'blockers', 'groups', 'notes'],
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true },
 }];
 
 export const TESTFLIGHT_TOOL_NAMES = new Set(TESTFLIGHT_TOOLS.map((t) => t.name));
@@ -221,6 +272,7 @@ export async function executeTestflightTool(
 ): Promise<unknown> {
   if (name === 'testflight__assign_build_to_groups') return assignBuildToGroups(args, ctx);
   if (name === 'build__wait_for_processing') return waitForBuild(args, ctx);
+  if (name === 'testflight__build_status') return buildStatus(args, ctx);
   if (name !== 'testflight__feedback_digest') throw new Error(`Unknown TestFlight tool: ${name}`);
   if (typeof args.app !== 'string' || !args.app.trim()) throw new AscApiError('"app" is required.', 0);
   const days = args.days ?? 14;
@@ -528,6 +580,119 @@ async function waitForBuild(
   }
 }
 
+/** One build of the app by build number or ID; an ambiguous number is refused with each match named. */
+async function findBuild(http: AscHttpClient, app: { id: string; name: string }, wanted: string, fields: string): Promise<AssignResource> {
+  // Build IDs are UUIDs; build numbers are digits and dots, and teams often use
+  // long timestamps (2026100412) — so length alone must not decide.
+  const byId = /[a-z-]/i.test(wanted);
+  const builds = await http.collect<AssignResource>('/v1/builds', {
+    'filter[app]': app.id, [byId ? 'filter[id]' : 'filter[version]']: wanted, 'fields[builds]': fields, limit: 200,
+  }, 2);
+  if (builds.hasMore) throw new AscApiError('Build list is incomplete; refusing to guess which build is meant.', 0);
+  const matches = builds.items.filter((b) => byId ? b.id === wanted : b.attributes?.version === wanted);
+  if (!matches.length) throw new AscApiError(`Build "${wanted}" was not found for ${app.name}.`, 0);
+  if (matches.length > 1) {
+    // A build number repeats across marketing versions and platforms (build 72
+    // of iOS 1.6.1 and of tvOS 1.6), so name each one for the caller to pick.
+    const named = await Promise.all(matches.slice(0, 10).map(async (b) => {
+      const pre: any = await http.get(`/v1/builds/${encodeURIComponent(b.id)}/preReleaseVersion`, {
+        'fields[preReleaseVersions]': 'version,platform',
+      }).catch(() => undefined);
+      const v = pre?.data?.attributes;
+      return v ? `${b.id} (${v.platform} ${v.version})` : b.id;
+    }));
+    throw new AscApiError(`Build "${wanted}" matches ${matches.length} builds; pass one of these build IDs: ${named.join(', ')}.`, 0);
+  }
+  return matches[0];
+}
+
+const MAX_STATUS_GROUPS = 50;
+
+/**
+ * Every reason a build is not reaching testers, read in one go: the model used
+ * to check two or three of them and stop at the first that looked fine.
+ */
+async function buildStatus(args: Record<string, unknown>, ctx: { http: AscHttpClient }): Promise<unknown> {
+  if (typeof args.app !== 'string' || !args.app.trim()) throw new AscApiError('"app" is required.', 0);
+  if (typeof args.build !== 'string' || !args.build.trim()) throw new AscApiError('"build" is required.', 0);
+  const { http } = ctx;
+  const app = await resolveApp(http, args.app);
+  const build = await findBuild(http, app, args.build.trim(), 'version,processingState,expired,expirationDate');
+  const id = encodeURIComponent(build.id);
+  const [detail, groups, assigned] = await Promise.all([
+    http.get<{ data?: AssignResource }>(`/v1/builds/${id}/buildBetaDetail`, {
+      'fields[buildBetaDetails]': 'internalBuildState,externalBuildState,autoNotifyEnabled',
+    }),
+    http.collect<AssignResource>(`/v1/apps/${encodeURIComponent(app.id)}/betaGroups`, {
+      'fields[betaGroups]': 'name,isInternalGroup,hasAccessToAllBuilds', limit: 200,
+    }, 5),
+    http.collect<AssignResource>('/v1/betaGroups', { 'filter[builds]': build.id, 'fields[betaGroups]': 'name', limit: 200 }, 5),
+  ]);
+  const a = build.attributes ?? {};
+  const version = String(a.version ?? '');
+  const internalState = detail?.data?.attributes?.internalBuildState as string | undefined;
+  const externalState = detail?.data?.attributes?.externalBuildState as string | undefined;
+  const states = [internalState, externalState];
+  const notes: string[] = [];
+  const blockers: Array<{ audience: 'all' | 'internal' | 'external'; reason: string; fix: string }> = [];
+  const block = (audience: 'all' | 'internal' | 'external', reason: string, fix: string) => blockers.push({ audience, reason, fix });
+
+  const processing = String(a.processingState ?? 'PROCESSING');
+  if (processing === 'PROCESSING') block('all', 'Apple is still processing the build.', `Wait for it with build__wait_for_processing (build "${version}").`);
+  else if (processing !== 'VALID') block('all', `Processing ended ${processing}; this build cannot go to testers.`, 'Upload a new build.');
+  const expires = typeof a.expirationDate === 'string' ? a.expirationDate : undefined;
+  if (a.expired === true || (expires && Date.parse(expires) <= Date.now())) {
+    block('all', `The build has expired${expires ? ` (${expires.slice(0, 10)})` : ''}: a TestFlight build lasts 90 days.`, 'Upload a new build.');
+  }
+  if (states.includes('MISSING_EXPORT_COMPLIANCE')) {
+    block('all', 'Export compliance has not been answered for this build.',
+      'Set usesNonExemptEncryption on the build (builds__update; false when the app uses only exempt encryption such as HTTPS). ' +
+      'ITSAppUsesNonExemptEncryption in Info.plist answers it for future uploads.');
+  }
+  if (states.includes('IN_EXPORT_COMPLIANCE_REVIEW')) block('all', 'Apple is reviewing the export compliance documents.', 'Wait for Apple; nothing to change.');
+  if (states.includes('PROCESSING_EXCEPTION')) block('all', 'Apple reported a processing exception for this build.', 'Upload a new build.');
+
+  if (groups.hasMore || assigned.hasMore) notes.push('Some beta groups were not read; group checks may be incomplete.');
+  const assignedIds = new Set(assigned.items.map((g) => g.id));
+  const kinds = groups.items.map((g) => {
+    const internal = g.attributes?.isInternalGroup === true;
+    // An internal group set to get every build needs no assignment.
+    const hasBuild = assignedIds.has(g.id) || (internal && g.attributes?.hasAccessToAllBuilds === true);
+    return { id: g.id, name: String(g.attributes?.name ?? g.id), internal, hasBuild };
+  });
+  const internalGroups = kinds.filter((g) => g.internal);
+  const externalGroups = kinds.filter((g) => !g.internal);
+  if (internalGroups.length && !internalGroups.some((g) => g.hasBuild)) {
+    block('internal', 'No internal group has this build.', 'Assign it with testflight__assign_build_to_groups.');
+  }
+  if (externalState === 'READY_FOR_BETA_SUBMISSION') {
+    block('external', 'The build has not been submitted for beta app review, which external testers need.',
+      'Submit it with testflight__assign_build_to_groups and submit_beta_review: true.');
+  } else if (externalState === 'WAITING_FOR_BETA_REVIEW' || externalState === 'IN_BETA_REVIEW') {
+    block('external', `The build is in beta app review (${externalState}).`, 'Wait for the review to finish.');
+  } else if (externalState === 'BETA_REJECTED') {
+    block('external', 'Beta app review rejected the build.',
+      "Apple's reason is shown in App Store Connect, not in the API. Fix what it names, then submit a build for review again.");
+  }
+  if (externalGroups.length && !externalGroups.some((g) => g.hasBuild)) {
+    block('external', 'No external group has this build.', 'Assign it with testflight__assign_build_to_groups.');
+  }
+  if (detail?.data?.attributes?.autoNotifyEnabled === false) {
+    notes.push('Testers are not notified of this build (automatic notification is off); they find it by opening TestFlight.');
+  }
+  if (kinds.length > MAX_STATUS_GROUPS) notes.push(`Groups list truncated to the first ${MAX_STATUS_GROUPS}.`);
+
+  const reachable = (audience: 'internal' | 'external', present: boolean) =>
+    present ? !blockers.some((b) => b.audience === 'all' || b.audience === audience) : null;
+  return {
+    app: `${app.name} (${app.id})`, buildId: build.id, version, processingState: processing,
+    ...(internalState ? { internalBuildState: internalState } : {}),
+    ...(externalState ? { externalBuildState: externalState } : {}),
+    available: { internal: reachable('internal', internalGroups.length > 0), external: reachable('external', externalGroups.length > 0) },
+    blockers, groups: kinds.slice(0, MAX_STATUS_GROUPS), notes,
+  };
+}
+
 async function assignBuildToGroups(
   args: Record<string, unknown>,
   ctx: { http: AscHttpClient; dryRun?: boolean }
@@ -547,30 +712,7 @@ async function assignBuildToGroups(
   const review = args.submit_beta_review === true;
 
   const app = await resolveApp(ctx.http, args.app);
-  // Build IDs are UUIDs; build numbers are digits and dots, and teams often use
-  // long timestamps (2026100412) — so length alone must not decide.
-  const buildId = /[a-z-]/i.test(args.build);
-  const builds = await ctx.http.collect<AssignResource>('/v1/builds', {
-    'filter[app]': app.id,
-    [buildId ? 'filter[id]' : 'filter[version]']: args.build,
-    'fields[builds]': 'version,processingState,expired,expirationDate', limit: 200,
-  }, 2);
-  if (builds.hasMore) throw new AscApiError('Build list is incomplete; refusing to guess which build to assign.', 0);
-  const matches = builds.items.filter((b) => buildId ? b.id === args.build : b.attributes?.version === args.build);
-  if (!matches.length) throw new AscApiError(`Build "${args.build}" was not found for ${app.name}.`, 0);
-  if (matches.length > 1) {
-    // A build number repeats across marketing versions and platforms (build 72
-    // of iOS 1.6.1 and of tvOS 1.6), so name each one for the caller to pick.
-    const named = await Promise.all(matches.slice(0, 10).map(async (b) => {
-      const pre: any = await ctx.http.get(`/v1/builds/${encodeURIComponent(b.id)}/preReleaseVersion`, {
-        'fields[preReleaseVersions]': 'version,platform',
-      }).catch(() => undefined);
-      const v = pre?.data?.attributes;
-      return v ? `${b.id} (${v.platform} ${v.version})` : b.id;
-    }));
-    throw new AscApiError(`Build "${args.build}" matches ${matches.length} builds; pass one of these build IDs: ${named.join(', ')}.`, 0);
-  }
-  const build = matches[0];
+  const build = await findBuild(ctx.http, app, args.build, 'version,processingState,expired,expirationDate');
   if (build.attributes?.processingState !== 'VALID' || build.attributes?.expired !== false ||
       (typeof build.attributes?.expirationDate === 'string' && Date.parse(build.attributes.expirationDate) <= Date.now())) {
     throw new AscApiError(`Build ${build.id} is not a processed, unexpired VALID build.`, 0);
