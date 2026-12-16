@@ -669,6 +669,8 @@ interface PendingWrite {
   nonce: string;
   strong: boolean;
   planFingerprint?: string;
+  /** Whether the "don't ask again" box was offered; an answer that ticks one never shown counts for nothing. */
+  series?: boolean;
 }
 
 /** Key order is not meaning: a client that re-serializes the arguments still matches. */
@@ -753,7 +755,7 @@ export function createWriteGate(key: Uint8Array = randomBytes(32)) {
             requestedSchema: { type: 'object', properties: field, required: Object.keys(answer) },
           }),
         },
-        requestState: await codec.mint({ call: fingerprint(name, args), nonce, strong: preview.strong, planFingerprint }, ctx),
+        requestState: await codec.mint({ call: fingerprint(name, args), nonce, strong: preview.strong, planFingerprint, series: offerSeries }, ctx),
       });
     },
 
@@ -792,7 +794,7 @@ export function createWriteGate(key: Uint8Array = randomBytes(32)) {
       const confirmed = state.strong
         ? typeof content?.confirmation === 'string' && /^confirm$/i.test(content.confirmation.trim())
         : content?.confirm === true;
-      if (confirmed) return { allowed: true, strong: state.strong, planFingerprint: state.planFingerprint, ...(content?.series === true ? { series: true } : {}) };
+      if (confirmed) return { allowed: true, strong: state.strong, planFingerprint: state.planFingerprint, ...(state.series && content?.series === true ? { series: true } : {}) };
       const action = (ctx.mcpReq.inputResponses?.confirm as { action?: string } | undefined)?.action;
       const unconfirmed = state.strong ? 'the answer was not CONFIRM' : 'the box was left unticked';
       return { allowed: false, reason: content ? unconfirmed : (action ?? 'no answer') };
@@ -825,9 +827,9 @@ export function createContinuations(ttlMs = PROMPT_TTL_MS) {
     allowTool(series: string): void {
       open.set(`tool:${series}`, Date.now() + SERIES_MS);
     },
-    /** `series` is what a ticked box allowed: the tool name, or for a media tool its action. */
-    covers(name: string, args: unknown, series = name): boolean {
-      const tool = open.get(`tool:${series}`);
+    /** `series` is what a ticked box allowed: the tool name, or for a media tool its action; null when no box counts. */
+    covers(name: string, args: unknown, series: string | null = name): boolean {
+      const tool = series === null ? undefined : open.get(`tool:${series}`);
       if (tool !== undefined && tool >= Date.now()) return true;
       const key = fingerprint(name, args);
       const expiry = open.get(key);

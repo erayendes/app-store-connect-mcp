@@ -39,11 +39,11 @@ These events also include a few install settings: the profile, the write mode (`
 
 **What is never sent.** Tool arguments, what you asked, results, file paths, app/project/team names, bundle IDs, Apple IDs or other store IDs, key or issuer IDs, email addresses, Apple's error messages, or anything else you typed. The full list of events and values is in [`dev/ANALYTICS.md`](../dev/ANALYTICS.md) in the repository.
 
-**The setup page.** `setup --web` opens a local page on your computer. When telemetry is on, it loads Google's `gtag.js` and reports the setup events above with the same random ID, so the page and the server count as one install. The page URL includes a one-time code; Heimdall strips it from the address bar before the script loads, sets the page URL manually without it, and never sends it to Google. With telemetry off, or in a dry run, the page does not include Google's script and its Content Security Policy blocks it.
+**The setup page.** `setup --web` opens a local page on your computer. The page loads no code from outside, Google's included. It hands the setup events above to Heimdall on your computer, and Heimdall sends them the same way as every other event, with the same random ID. The one-time code in the page address is never part of an event. In a dry run, or with telemetry off, nothing is sent.
 
 **The random ID.** A UUID in `telemetry.json` (see below). It is not derived from your name, key, computer or account, and deleting the file creates a new one.
 
-**Turning it off.** Telemetry is on by default and sends nothing when `HEIMDALL_TELEMETRY=0` or `DO_NOT_TRACK=1` is set in the process environment (for an AI app, in the `env` block of its Heimdall entry). It is also off in CI (when `CI` is set), in tests, and when Heimdall runs from a git checkout (development). The first run prints a one-line notice to stderr. Sending telemetry never blocks a tool: events go out in the background and are dropped after 1.5 seconds. `HEIMDALL_TELEMETRY_DEBUG=1` sends events to Google's validation endpoint instead (which records nothing) and prints Google's response for each event.
+**Turning it off.** Telemetry is on by default and sends nothing when `HEIMDALL_TELEMETRY=0` or `DO_NOT_TRACK=1` is set in the process environment (for an AI app, in the `env` block of its Heimdall entry). It is also off in CI (when `CI` is set), in tests, and when Heimdall runs from a git checkout (development). Sending telemetry never blocks a tool: events go out in the background and are dropped after 1.5 seconds. `HEIMDALL_TELEMETRY_DEBUG=1` sends events to Google's validation endpoint instead (which records nothing) and prints Google's response for each event.
 
 ## What it keeps on your computer
 
@@ -56,7 +56,7 @@ All of it stays on your machine, in `~/.config/asc-mcp` (or the folder `ASC_CONF
 - **Update check (`update-check.json`):** the latest version numbers npm reported, when it was asked, and the day the update note was last shown.
 - **Support alert (`support.json`):** how many releases, uploads and other changes went through, which thank-you alerts were already shown, and when. It holds no app names and no account data. `ASC_NO_FUNDING=1` turns the alert off.
 
-- **Telemetry (`telemetry.json`):** the random ID, and whether the one-time notice was shown. Nothing else.
+- **Telemetry (`telemetry.json`):** the random ID. Nothing else.
 
 You can delete these files at any time; Heimdall recreates what it needs. Uninstalling the package and removing the folder removes everything Heimdall stored.
 

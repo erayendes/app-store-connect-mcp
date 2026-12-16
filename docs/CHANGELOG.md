@@ -10,6 +10,14 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.6.3] — 2026-12-15
+
+- 🛡️ **Security fixes, with thanks to [anciltech](https://github.com/anciltech).** anciltech went through Heimdall's code with great care and reported four security issues to us privately, before telling anyone else. Each report came with clear steps to check it. We looked into all four and fixed them in this release. The details are in the [security advisory](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Please update.
+
+### [3.6.2] — 2026-12-15
+
+- No telemetry notice on first run. The README explains what is collected and how to turn it off.
+
 ### [3.6.1] — 2026-12-11
 
 - **Heimdall now collects anonymous usage data.** It records which tools are called, whether they worked, how long they took (in ranges), the kind of error (auth, forbidden, agreement, rate limit, conflict or other), and a few settings such as the profile and your AI app's name. It never records what you asked, tool arguments, paths, app or project names, IDs or keys. The first run prints a one-line notice. To turn it off, set `HEIMDALL_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is also off in CI and when Heimdall runs from a git checkout. The browser setup loads Google's script only when telemetry is on, and never sends Google the page's link code. [Privacy](https://github.com/erayendes/app-store-connect-mcp/blob/main/docs/PRIVACY.md) has the full list.
@@ -614,6 +622,14 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.6.3] — 2026-12-15
+
+- 🛡️ **Güvenlik düzeltmeleri: [anciltech](https://github.com/anciltech)'e teşekkürler.** anciltech, Heimdall'ın kodunu büyük bir özenle inceledi ve bulduğu dört güvenlik sorununu herkese duyurmadan önce bize özel olarak bildirdi. Her birinin nasıl doğrulanacağını da açıkça anlattı. Dördünü de inceledik ve bu sürümde düzelttik. Ayrıntılar [güvenlik bildiriminde](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Güncellemenizi öneririz.
+
+### [3.6.2] — 2026-12-15
+
+- İlk çalıştırmadaki telemetri bilgisi kaldırıldı. Ne toplandığı ve nasıl kapatılacağı README'de anlatılıyor.
 
 ### [3.6.1] — 2026-12-11
 

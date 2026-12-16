@@ -29,9 +29,7 @@ const GA4_MEASUREMENT_ID = 'G-5BZ63T5PDY';
 const GA4_API_SECRET = 'EwGKFcuKTiWqyq7zo_co_g';
 
 // --- this project ---------------------------------------------------------
-const TOOL_NAME = 'Heimdall';
 const ENV_PREFIX = 'HEIMDALL';
-const PRIVACY_URL = 'https://github.com/erayendes/app-store-connect-mcp/blob/main/docs/PRIVACY.md';
 const STATE_FILE = 'telemetry.json';
 const PACKAGE_VERSION: string = createRequire(import.meta.url)('../package.json').version;
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -55,7 +53,7 @@ const MAX_VALUE = 100;
 const MAX_USER_VALUE = 36;
 const NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
-interface State { clientId?: string; noticeShown?: boolean }
+interface State { clientId?: string }
 
 export interface TelemetryOptions {
   env?: NodeJS.ProcessEnv;
@@ -66,7 +64,7 @@ export interface TelemetryOptions {
   installChannel?: string;
   /** Whether this is a git checkout of the package; tests say so, the default looks for `.git`. */
   checkout?: boolean;
-  /** Where the one-time notice goes. Never stdout: it carries the MCP protocol. */
+  /** Where debug output goes. Never stdout: it carries the MCP protocol. */
   stderr?: (line: string) => void;
 }
 
@@ -108,26 +106,19 @@ export function createTelemetry(options: TelemetryOptions = {}) {
   const writeState = (next: State): void => {
     try {
       mkdirSync(dirname(statePath()), { recursive: true });
-      writeFileSync(statePath(), JSON.stringify(next));
-    } catch { /* A read-only home costs the one-time notice its memory, nothing else. */ }
+      writeFileSync(statePath(), JSON.stringify({ clientId: next.clientId }));
+    } catch { /* A read-only home keeps the client ID in memory only. */ }
   };
 
-  /** The state with an ID in it, after the first-run notice. Undefined when telemetry is off. */
+  /** The state with an ID in it. Undefined when telemetry is off. */
   const ready = (): State | undefined => {
     if (!enabled()) return undefined;
     if (!state) {
       state = readState();
-      let changed = false;
-      if (!state.clientId) { state.clientId = randomUUID(); changed = true; }
-      if (!state.noticeShown) {
-        stderr(
-          `${TOOL_NAME} collects anonymous usage data: version, tool names and error types. It never sends app names, paths or IDs. ` +
-          `Turn it off with ${ENV_PREFIX}_TELEMETRY=0. Details: ${PRIVACY_URL}`,
-        );
-        state.noticeShown = true;
-        changed = true;
+      if (!state.clientId) {
+        state.clientId = randomUUID();
+        writeState(state);
       }
-      if (changed) writeState(state);
     }
     return state;
   };
@@ -210,14 +201,6 @@ export function createTelemetry(options: TelemetryOptions = {}) {
       }
     },
 
-    /** What the setup page needs to join this process's user, or undefined when telemetry is off. */
-    pageConfig(): { id: string; clientId: string; appVersion: string; releaseChannel: ReleaseChannel; debug: boolean } | undefined {
-      const current = ready();
-      if (!current?.clientId) return undefined;
-      releaseCh ??= defaultReleaseChannel();
-      return { id: GA4_MEASUREMENT_ID, clientId: current.clientId, appVersion: version, releaseChannel: releaseCh, debug };
-    },
-
     /** Wait for sends in flight, at most 1.5 s. Call before a short-lived command exits. */
     async flush(maxMs = SEND_TIMEOUT_MS): Promise<void> {
       if (!pending.size) return;
@@ -232,5 +215,5 @@ export function createTelemetry(options: TelemetryOptions = {}) {
 }
 
 const telemetry = createTelemetry();
-export const { track, setUserProperties, pageConfig, flush } = telemetry;
+export const { track, setUserProperties, flush } = telemetry;
 export const telemetryEnabled = telemetry.enabled;

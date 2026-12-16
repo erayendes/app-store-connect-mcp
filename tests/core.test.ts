@@ -663,3 +663,46 @@ describe('unknown parameters are refused, not dropped', () => {
     expect(props.every((p) => /^[a-zA-Z0-9_.-]{1,64}$/.test(p))).toBe(true);
   });
 });
+
+describe('pagination is bound to the list the call names (GHSA-q25q-36fg-xc3v)', () => {
+  const record = () => {
+    const sent: Array<{ method: string; path: string }> = [];
+    const http = {
+      get: async () => ({ data: [] }),
+      request: async (method: string, path: string) => {
+        sent.push({ method, path });
+        return { data: [] };
+      },
+    } as never;
+    return { sent, http };
+  };
+  const all = OPERATIONS.map((o) => o.name);
+  const next = 'https://api.appstoreconnect.apple.com/v1/apps/123/builds?cursor=Mg&limit=50';
+
+  it('refuses next_url on a write in dry run, with nothing sent', async () => {
+    const registry = new ToolRegistry({ operations: all, readOnly: false, dryRun: true });
+    const { sent, http } = record();
+    await expect(registry.execute('apps__update', { id: '123', body: {}, next_url: next }, http)).rejects.toThrow(/Unknown parameter.*next_url/);
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses it before approval, without the network', () => {
+    const registry = new ToolRegistry({ operations: all, readOnly: false });
+    expect(() => registry.checkArgs('builds__update', { id: '1', body: {}, next_url: next })).toThrow(/next_url/);
+  });
+
+  it('refuses a cursor for another endpoint or another resource', async () => {
+    const registry = new ToolRegistry({ operations: all, readOnly: false });
+    const { sent, http } = record();
+    await expect(registry.execute('apps__builds__list', { id: '999', next_url: next }, http)).rejects.toThrow(/not \/v1\/apps\/999\/builds/);
+    await expect(registry.execute('apps__list', { next_url: next }, http)).rejects.toThrow(/not \/v1\/apps\b/);
+    expect(sent).toEqual([]);
+  });
+
+  it('follows Apple’s cursor for the same list', async () => {
+    const registry = new ToolRegistry({ operations: all, readOnly: false });
+    const { sent, http } = record();
+    await registry.execute('apps__builds__list', { id: '123', next_url: next }, http);
+    expect(sent).toEqual([{ method: 'GET', path: next }]);
+  });
+});

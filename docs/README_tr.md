@@ -71,7 +71,7 @@ Heimdall anonim kullanım istatistikleri toplar. Böylece geliştirici hangi ara
 - **Hiç gönderilmeyenler:** ne sorduğunuz, araç argümanları, dosya yolları, uygulama ya da proje adları, App Store kimlikleri, e-posta adresleri, anahtarlar ve Apple'ın hata mesajları.
 - **Kapatma:** yapay zekâ uygulamanızın ortam değişkenlerinde `HEIMDALL_TELEMETRY=0` (ya da `DO_NOT_TRACK=1`) tanımlayın. CI'da, testlerde ve Heimdall bir git deposundan çalışırken de kapalıdır.
 
-İlk çalıştırmada stderr'e bununla ilgili tek satırlık bir bilgi yazdırılır. `setup --web`, Google Analytics betiğini yalnızca telemetri açıkken yükler ve sayfanın tek kullanımlık bağlantı kodunu Google'a hiç göndermez. Ayrıntılar [gizlilik](PRIVACY.md) sayfasında.
+`setup --web`, Google Analytics betiğini yalnızca telemetri açıkken yükler ve sayfanın tek kullanımlık bağlantı kodunu Google'a hiç göndermez. Ayrıntılar [gizlilik](PRIVACY.md) sayfasında.
 
 ### Riskli işlemlerde önce sorar
 
