@@ -11,6 +11,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 ### [Unreleased]
 
 - **Why testers can't see a build.** `testflight__build_status` checks processing, expiry, export compliance, beta review and groups in one call. It lists everything that keeps the build from testers, each with what to do, separately for internal and external testers. Heimdall now has 791 tools.
+- **Deleting a subscription group that still has subscriptions.** Apple's error now comes with the way out: delete the subscriptions in the group first, then the group. When Apple refuses an edit because of an item's current state, such as being in review, the error now says to check that state instead of telling you to change a value.
 
 ### [3.6.3] — 2026-12-15
 
@@ -626,6 +627,7 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ### [Yayımlanmamış]
 
 - **Test edenler build'i neden göremiyor?** `testflight__build_status` işlenme durumunu, geçerlilik süresini, ihracat uyumluluğunu, beta incelemesini ve test gruplarını tek çağrıda kontrol ediyor. Build'in test edenlere ulaşmasını engelleyen her şeyi, ne yapılacağıyla birlikte, iç ve dış test edenler için ayrı ayrı söylüyor. Heimdall artık 791 araç içeriyor.
+- **İçinde abonelik olan abonelik grubunu silmek.** Apple'ın hatasına artık ne yapılacağı ekleniyor: önce gruptaki abonelikleri, sonra grubu silin. Apple bir düzenlemeyi öğenin o anki durumu (örneğin incelemede olması) yüzünden reddettiğinde de hata artık bir değeri değiştirmenizi değil, o durumu kontrol etmenizi söylüyor.
 
 ### [3.6.3] — 2026-12-15
 

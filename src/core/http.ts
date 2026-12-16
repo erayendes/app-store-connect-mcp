@@ -473,6 +473,14 @@ export const REMEDIES: ReadonlyArray<{ match: RegExp; remedy: string }> = [
       'Only one build per version can be in TestFlight beta review at a time. Wait until that ' +
       'review finishes, then submit this build; or give testers the build already in review.',
   },
+  {
+    // subscription_groups__delete on a group that still holds subscriptions.
+    match: /active subscriptions in this group/i,
+    remedy:
+      'A subscription group can be deleted only when it has no subscriptions left. List them ' +
+      'with subscription_groups__subscriptions__list, delete each with subscriptions__delete, ' +
+      'then delete the group.',
+  },
 ];
 
 /** The hint for an Apple error: by status, unless the error codes say the status hint is wrong. */
@@ -485,7 +493,10 @@ export function hintFor(status: number, errors: AscApiErrorDetail[]): string | u
   if (known) return known.remedy;
   // Apple answers an invalid value with 409 too (ENTITY_ERROR); the locked-state
   // hint sent readers of those to check a version that was never the problem.
-  if (status === 409 && errors.length > 0 && errors.every((e) => String(e.code ?? '').startsWith('ENTITY_ERROR'))) return ENTITY_HINT;
+  // ENTITY_ERROR.ATTRIBUTE.INVALID.UNMODIFIABLE is the exception: "can not be
+  // modified in the current state" is a locked state, so it keeps that hint.
+  const code = (e: AscApiErrorDetail) => String(e.code ?? '');
+  if (status === 409 && errors.length > 0 && errors.every((e) => code(e).startsWith('ENTITY_ERROR') && !code(e).endsWith('.UNMODIFIABLE'))) return ENTITY_HINT;
   return STATUS_HINTS[status];
 }
 
