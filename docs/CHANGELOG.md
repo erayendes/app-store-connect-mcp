@@ -12,7 +12,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 - **Why testers can't see a build.** `testflight__build_status` checks processing, expiry, export compliance, beta review and groups in one call. It lists everything that keeps the build from testers, each with what to do, separately for internal and external testers. Heimdall now has 791 tools.
 - **Deleting a subscription group that still has subscriptions.** Apple's error now comes with the way out: delete the subscriptions in the group first, then the group. When Apple refuses an edit because of an item's current state, such as being in review, the error now says to check that state instead of telling you to change a value.
-- **Mogut counts as installed only where an AI app has it set up.** Heimdall used to treat a leftover `~/.mogut` folder as an install, so setup stopped offering Mogut and the tips named Mogut tools the AI app could not call. It now looks for Mogut in your AI apps' MCP settings and in the current project's, the same files `doctor` reads.
+- **Setup offers Mogut again when no AI app has it.** A `~/.mogut` folder left from an earlier install used to count as Mogut being installed: setup stopped offering it, and Heimdall's tips named Mogut tools the AI app could not call. Now Mogut counts only when an MCP config has it: your AI apps' own settings, or the open project's files such as `.mcp.json`.
 
 ### [3.6.3] — 2026-12-15
 
@@ -629,7 +629,7 @@ A safety release. Every change is now checked on your machine, shown to you befo
 
 - **Test edenler build'i neden göremiyor?** `testflight__build_status` işlenme durumunu, geçerlilik süresini, ihracat uyumluluğunu, beta incelemesini ve test gruplarını tek çağrıda kontrol ediyor. Build'in test edenlere ulaşmasını engelleyen her şeyi, ne yapılacağıyla birlikte, iç ve dış test edenler için ayrı ayrı söylüyor. Heimdall artık 791 araç içeriyor.
 - **İçinde abonelik olan abonelik grubunu silmek.** Apple'ın hatasına artık ne yapılacağı ekleniyor: önce gruptaki abonelikleri, sonra grubu silin. Apple bir düzenlemeyi öğenin o anki durumu (örneğin incelemede olması) yüzünden reddettiğinde de hata artık bir değeri değiştirmenizi değil, o durumu kontrol etmenizi söylüyor.
-- **Mogut yalnızca bir yapay zeka uygulamasında kuruluysa kurulu sayılıyor.** Heimdall eskiden kalan bir `~/.mogut` klasörünü kurulum sanıyordu: setup Mogut'u önermeyi bırakıyor, ipuçları uygulamanın çağıramadığı Mogut araçlarını söylüyordu. Artık Mogut'u yapay zeka uygulamalarınızın MCP ayarlarında ve açık projenin ayarlarında arıyor; `doctor`'ın okuduğu dosyalar bunlar.
+- **Hiçbir yapay zeka uygulamasında Mogut yoksa setup onu yine öneriyor.** Eski bir kurulumdan kalan `~/.mogut` klasörü Mogut kurulu sayılıyordu: setup Mogut'u önermeyi bırakıyor, Heimdall'ın ipuçları da uygulamanın çağıramadığı Mogut araçlarını söylüyordu. Artık Mogut yalnızca bir MCP ayarında kayıtlıysa kurulu sayılıyor: yapay zeka uygulamalarınızın kendi ayarlarında ya da açık projenin `.mcp.json` gibi dosyalarında.
 
 ### [3.6.3] — 2026-12-15
 
