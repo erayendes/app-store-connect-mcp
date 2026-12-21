@@ -10,7 +10,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
-- **Mogut counts as installed only where an AI app has it set up.** Heimdall used to treat a leftover `~/.mogut` folder as an install, so setup stopped offering Mogut and the tips named Mogut tools the AI app could not call. It now looks for Mogut in your AI apps' MCP settings and in the current project's, the same files `doctor` reads.
+- **Setup offers Mogut again when no AI app has it.** A `~/.mogut` folder left from an earlier install used to count as Mogut being installed: setup stopped offering it, and Heimdall's tips named Mogut tools the AI app could not call. Now Mogut counts only when an MCP config has it: your AI apps' own settings, or the open project's files such as `.mcp.json`.
 
 ### [3.6.3] — 2026-12-15
 
@@ -625,7 +625,7 @@ A safety release. Every change is now checked on your machine, shown to you befo
 
 ### [Yayımlanmamış]
 
-- **Mogut yalnızca bir yapay zeka uygulamasında kuruluysa kurulu sayılıyor.** Heimdall eskiden kalan bir `~/.mogut` klasörünü kurulum sanıyordu: setup Mogut'u önermeyi bırakıyor, ipuçları uygulamanın çağıramadığı Mogut araçlarını söylüyordu. Artık Mogut'u yapay zeka uygulamalarınızın MCP ayarlarında ve açık projenin ayarlarında arıyor; `doctor`'ın okuduğu dosyalar bunlar.
+- **Hiçbir yapay zeka uygulamasında Mogut yoksa setup onu yine öneriyor.** Eski bir kurulumdan kalan `~/.mogut` klasörü Mogut kurulu sayılıyordu: setup Mogut'u önermeyi bırakıyor, Heimdall'ın ipuçları da uygulamanın çağıramadığı Mogut araçlarını söylüyordu. Artık Mogut yalnızca bir MCP ayarında kayıtlıysa kurulu sayılıyor: yapay zeka uygulamalarınızın kendi ayarlarında ya da açık projenin `.mcp.json` gibi dosyalarında.
 
 ### [3.6.3] — 2026-12-15
 
