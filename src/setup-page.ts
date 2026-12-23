@@ -237,7 +237,7 @@ a { color: var(--fg); }
           <button type="button" class="help-link" data-help="pem" aria-controls="pem" aria-expanded="false">Paste it instead</button>
         </div>
         <textarea class="input help hidden" id="pem" aria-label="Private key (.p8) PEM contents" placeholder="Only if you can't use the file: -----BEGIN PRIVATE KEY-----" spellcheck="false"></textarea>
-        <div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel">Drop the .p8 file here, or click to choose it</div>
+        <div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel drop">Drop the .p8 file here, or click to choose it</div>
         <input type="file" id="file" accept=".p8" class="hidden">
         <div class="row"><button class="btn btn-secondary" id="verify">Check with Apple</button><button class="btn btn-link-primary hidden" id="backToSaved">Use the saved key instead</button><span id="vmsg" class="msg"></span></div>
         <p id="fitMsg" class="msg"></p>

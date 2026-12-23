@@ -211,7 +211,7 @@ describe('setup page script', () => {
     // Requirement 1: #drop button semantics, non-orphan keyFileLabel span, and locked state.
     expect(SETUP_PAGE).toContain('<span class="field" id="keyFileLabel">Key file (.p8)');
     expect(SETUP_PAGE).not.toMatch(/<label\s+class="field"\s*>/);
-    expect(SETUP_PAGE).toContain('<div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel">');
+    expect(SETUP_PAGE).toContain('<div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel drop">');
     expect(SETUP_PAGE).toContain("$('drop').setAttribute('aria-disabled', 'true');");
     expect(SETUP_PAGE).toContain("$('drop').tabIndex = -1;");
 
