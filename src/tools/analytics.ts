@@ -272,8 +272,6 @@ export async function executeAnalyticsTool(
   // Stitch: one instance can be split, and reading only the first segment is a
   // partial answer that looks complete.
   const tables: ParsedReportTable[] = [];
-  let totalRows = 0;
-  let fetchedRefs = 0;
   for (let start = 0; start < refs.length; start += ANALYTICS_CONCURRENCY) {
     const batch = refs.slice(start, start + ANALYTICS_CONCURRENCY);
     const batchTables = await Promise.all(
@@ -288,13 +286,9 @@ export async function executeAnalyticsTool(
         return parseGzippedTsv(bytes, maxRows);
       })
     );
-    fetchedRefs += batch.length;
     for (const table of batchTables) {
-      if (!table) continue;
-      tables.push(table);
-      totalRows += table.totalRows;
+      if (table) tables.push(table);
     }
-    if (totalRows > maxRows) break;
   }
   if (!tables.length) {
     throw new AscApiError(
@@ -306,7 +300,7 @@ export async function executeAnalyticsTool(
 
   const headers = tables[0].headers;
   const rows = tables.flatMap((t) => t.rows).slice(0, maxRows);
-  const unfetchedSegments = refs.length - fetchedRefs;
+  const totalRows = tables.reduce((n, t) => n + t.totalRows, 0);
 
   return {
     app: `${app.name} (${app.id})`,
@@ -325,12 +319,7 @@ export async function executeAnalyticsTool(
       ? { note: 'Apple produced this report with no rows. That is not a confirmed zero: rows under Apple\'s privacy threshold are left out, and so are days not processed yet.' }
       : {}),
     ...(totalRows > rows.length
-      ? {
-          note:
-            unfetchedSegments > 0
-              ? `Showing ${rows.length} of ${totalRows}+ rows (${unfetchedSegments} remaining ${unfetchedSegments === 1 ? 'segment' : 'segments'} not fetched) — raise max_rows to see more.`
-              : `Showing ${rows.length} of ${totalRows} rows — raise max_rows to see more.`,
-        }
+      ? { note: `Showing ${rows.length} of ${totalRows} rows — raise max_rows to see more.` }
       : {}),
   };
 }

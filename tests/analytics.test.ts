@@ -341,7 +341,7 @@ describe('analytics__get_report', () => {
     expect(result.truncated).toBe(false);
   });
 
-  it('stops fetching remaining segment batches early once totalRows exceeds max_rows', async () => {
+  it('reads every segment past max_rows so totalRows and segments stay exact', async () => {
     const segmentCount = 10;
     const rowsPerSegment = 60;
     const fetchedSegments: string[] = [];
@@ -392,78 +392,13 @@ describe('analytics__get_report', () => {
       ctx({ get, collect, downloadAsset })
     );
 
-    // First batch of 4 segments yields 240 rows (> 200), so the remaining 6 segments are not fetched.
-    expect(fetchedSegments).toEqual(['seg-0', 'seg-1', 'seg-2', 'seg-3']);
-    expect(downloadedUrls).toHaveLength(4);
-    expect(result.segments).toBe(4);
+    expect(fetchedSegments).toHaveLength(10);
+    expect(downloadedUrls).toHaveLength(10);
+    expect(result.segments).toBe(10);
     expect(result.rows).toHaveLength(200);
-    expect(result.totalRows).toBe(240);
+    expect(result.totalRows).toBe(600);
     expect(result.truncated).toBe(true);
-    expect(result.note).toMatch(/Showing 200 of 240\+ rows/);
-    expect(result.note).toMatch(/6 remaining segments not fetched/);
-  });
-
-  it('continues past an exact max_rows boundary so truncated stays accurate', async () => {
-    const makeHttpWithSegmentRowCounts = (counts: number[]) => {
-      const fetchedSegments: string[] = [];
-      const get = vi.fn(async (path: string) => {
-        if (path === '/v1/apps') return { data: [{ id: 'app-1', attributes: { name: 'Ask Quran' } }] };
-        if (path.endsWith('/analyticsReportRequests')) {
-          return { data: [{ id: 'req-1', attributes: { accessType: 'ONGOING', stoppedDueToInactivity: false } }] };
-        }
-        if (path.endsWith('/reports')) {
-          return { data: [{ id: 'rep-1', attributes: { name: 'App Store Installations', category: 'APP_USAGE' } }] };
-        }
-        if (path.endsWith('/instances')) {
-          return { data: [{ id: 'inst-1', attributes: { granularity: 'DAILY', processingDate: '2026-08-08' } }] };
-        }
-        if (path.endsWith('/segments')) {
-          return { data: counts.map((_, i) => ({ id: `seg-${i}` })) };
-        }
-        if (path.includes('/analyticsReportSegments/')) {
-          const segId = path.split('/').pop()!;
-          fetchedSegments.push(segId);
-          return { data: { attributes: { url: `https://data.apple.com/${segId}`, sizeInBytes: 10 } } };
-        }
-        return { data: [] };
-      });
-      const downloadAsset = vi.fn(async (url: string) => {
-        const idx = Number(url.split('-').pop());
-        const lines = ['Seg\tRow'];
-        for (let i = 0; i < counts[idx]; i++) lines.push(`${idx}\t${i}`);
-        return gzipSync(Buffer.from(lines.join('\n') + '\n', 'utf-8'));
-      });
-      const collect = vi.fn(async (path: string) => {
-        const res: any = await get(path);
-        return { items: res?.data ?? [], pagesFetched: 1, hasMore: false, nextUrl: undefined };
-      });
-      return { http: { get, collect, downloadAsset }, fetchedSegments };
-    };
-
-    // Batch 1 sums to exactly 200; batch 2 has 0 rows -> not truncated.
-    const exactNoMore = makeHttpWithSegmentRowCounts([50, 50, 50, 50, 0, 0]);
-    const resExact: any = await executeAnalyticsTool(
-      'analytics__get_report',
-      { app: 'Ask Quran', report: 'App Store Installations', max_rows: 200 },
-      ctx(exactNoMore.http)
-    );
-    expect(exactNoMore.fetchedSegments).toHaveLength(6);
-    expect(resExact.rows).toHaveLength(200);
-    expect(resExact.totalRows).toBe(200);
-    expect(resExact.truncated).toBe(false);
-
-    // Batch 1 sums to exactly 200; batch 2 has 10 more rows -> truncated is true.
-    const exactWithMore = makeHttpWithSegmentRowCounts([50, 50, 50, 50, 10, 0]);
-    const resMore: any = await executeAnalyticsTool(
-      'analytics__get_report',
-      { app: 'Ask Quran', report: 'App Store Installations', max_rows: 200 },
-      ctx(exactWithMore.http)
-    );
-    expect(exactWithMore.fetchedSegments).toHaveLength(6);
-    expect(resMore.rows).toHaveLength(200);
-    expect(resMore.totalRows).toBe(210);
-    expect(resMore.truncated).toBe(true);
-    expect(resMore.note).toMatch(/Showing 200 of 210 rows/);
+    expect(result.note).toBe('Showing 200 of 600 rows — raise max_rows to see more.');
   });
 
   it('skips segments without a download URL and throws when every segment lacks a URL', async () => {
