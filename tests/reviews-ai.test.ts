@@ -340,3 +340,21 @@ describe('reviews_ai__daily_briefing (trend computed in code)', () => {
     expect(result.structuredContent.note).toMatch(/lower bounds/);
   });
 });
+
+describe('reviews_ai path traversal hardening', () => {
+  it.each(['.', '..', '%2e%2e', '.%2e', ['..']])(
+    'rejects %j in review_id and app_id without issuing HTTP requests',
+    async (bad) => {
+      const get = vi.fn();
+      const collect = vi.fn();
+      const ctx = makeCtx({ get, collect });
+
+      await expect(executeReviewsAiTool('reviews_ai__draft_response', { review_id: bad }, ctx)).rejects.toThrow();
+      await expect(executeReviewsAiTool('reviews_ai__triage', { app_id: bad }, ctx)).rejects.toThrow();
+      await expect(executeReviewsAiTool('reviews_ai__daily_briefing', { app_id: bad }, ctx)).rejects.toThrow();
+
+      expect(get).not.toHaveBeenCalled();
+      expect(collect).not.toHaveBeenCalled();
+    }
+  );
+});

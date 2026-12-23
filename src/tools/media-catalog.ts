@@ -3,6 +3,7 @@ import { OPERATIONS } from '../generated/operations.js';
 import { BODY_SCHEMAS } from '../generated/body-schemas.js';
 import { validateBody } from '../core/validate.js';
 import { AscApiError } from '../core/errors.js';
+import { encodePathSegment } from '../core/http.js';
 import type { Operation } from '../core/types.js';
 
 export const MEDIA_NAMES = { list: 'media__list', upload: 'media__upload', arrange: 'media__arrange', delete: 'media__delete' } as const;
@@ -13,10 +14,10 @@ export function mediaOperation(name: string): Operation {
   return op;
 }
 
-export function mediaPath(name: string, id?: string): string {
+export function mediaPath(name: string, id?: unknown): string {
   const op = mediaOperation(name);
-  if (op.pathParams.length && !id) throw new Error(`Missing id for ${name}`);
-  return op.path.replace('{id}', encodeURIComponent(id ?? ''));
+  if (!op.pathParams.length) return op.path;
+  return op.path.replace('{id}', encodePathSegment(id, 'id', name));
 }
 
 export const MEDIA_OPS = {
