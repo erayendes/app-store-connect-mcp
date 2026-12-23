@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, realpath, rm, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -653,7 +653,8 @@ describe('single-file owners: first upload, empty to-one and replace', () => {
       expect(preview.message).toContain(`${adapter.delete} [file1]`);
       expect(preview.dialog).toMatchObject({ title: expect.stringMatching(/^Replace the .+\?$/), action: 'Replace' });
       expect(preview.dialog!.body).toMatch(/^Example · .+\n\nNew file: .+\nReplaced: .+[\s\S]*can’t be recovered\.$/);
-      expect(preview.dialog!.title + preview.dialog!.body).not.toMatch(/\[file1\]|_|\.delete/);
+      // The dialog shows the real path, and a macOS temp folder can have "_" in its name.
+      expect((preview.dialog!.title + preview.dialog!.body).replace(await realpath(path), '')).not.toMatch(/\[file1\]|_|\.delete/);
       const result: any = await executeMediaTool('media__upload', { ...args, replace: true }, { http: http as any, approvedPlanFingerprint: preview.planFingerprint });
       expect(result).toMatchObject({ ok: true, deleted: ['file1'], fileId: 'new' });
       expect(http.delete.mock.calls.map(([p]) => p)).toEqual([pathFor(adapter.delete!, 'file1')]);

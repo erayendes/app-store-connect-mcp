@@ -24,7 +24,7 @@
  */
 import type { McpToolDefinition } from '../core/registry.js';
 import type { AscHttpClient } from '../core/http.js';
-import { parseGzippedTsv } from '../core/report-parsing.js';
+import { parseGzippedTsv, type ParsedReportTable } from '../core/report-parsing.js';
 import { AscApiError } from '../core/errors.js';
 import { resolveApp } from '../core/resolve-app.js';
 
@@ -128,6 +128,7 @@ export interface AnalyticsContext {
  * that looks like a short one.
  */
 const MAX_ROWS_CAP = 1000;
+const ANALYTICS_CONCURRENCY = 4;
 function clampRows(raw: unknown): number {
   const n = Math.floor(Number(raw));
   if (!Number.isFinite(n) || n < 1) return 200;
@@ -169,21 +170,28 @@ export async function executeAnalyticsTool(
   const wanted = args.report ? String(args.report).trim().toLowerCase() : undefined;
   const category = args.category ? String(args.category).trim().toUpperCase() : undefined;
   const reports: Array<{ id: string; name: string; category: string }> = [];
-  for (const req of live) {
-    const res = await ctx.http.collect<any>(
-      `/v1/analyticsReportRequests/${encodeURIComponent(req.id)}/reports`,
-      {
-        ...(category ? { 'filter[category]': category } : {}),
-        'fields[analyticsReports]': 'name,category',
-        limit: 200,
-      }
+  for (let start = 0; start < live.length; start += ANALYTICS_CONCURRENCY) {
+    const batch = live.slice(start, start + ANALYTICS_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((req) =>
+        ctx.http.collect<any>(
+          `/v1/analyticsReportRequests/${encodeURIComponent(req.id)}/reports`,
+          {
+            ...(category ? { 'filter[category]': category } : {}),
+            'fields[analyticsReports]': 'name,category',
+            limit: 200,
+          }
+        )
+      )
     );
-    for (const r of res.items) {
-      reports.push({
-        id: r.id,
-        name: String(r.attributes?.name ?? ''),
-        category: String(r.attributes?.category ?? ''),
-      });
+    for (const res of results) {
+      for (const r of res.items) {
+        reports.push({
+          id: r.id,
+          name: String(r.attributes?.name ?? ''),
+          category: String(r.attributes?.category ?? ''),
+        });
+      }
     }
   }
 
@@ -263,16 +271,24 @@ export async function executeAnalyticsTool(
 
   // Stitch: one instance can be split, and reading only the first segment is a
   // partial answer that looks complete.
-  const tables = [];
-  for (const ref of refs) {
-    const seg: any = await ctx.http.get(
-      `/v1/analyticsReportSegments/${encodeURIComponent(String(ref.id))}`,
-      { 'fields[analyticsReportSegments]': 'url,checksum,sizeInBytes' }
+  const tables: ParsedReportTable[] = [];
+  for (let start = 0; start < refs.length; start += ANALYTICS_CONCURRENCY) {
+    const batch = refs.slice(start, start + ANALYTICS_CONCURRENCY);
+    const batchTables = await Promise.all(
+      batch.map(async (ref) => {
+        const seg: any = await ctx.http.get(
+          `/v1/analyticsReportSegments/${encodeURIComponent(String(ref.id))}`,
+          { 'fields[analyticsReportSegments]': 'url,checksum,sizeInBytes' }
+        );
+        const url = seg?.data?.attributes?.url;
+        if (!url) return null;
+        const bytes = await ctx.http.downloadAsset(String(url));
+        return parseGzippedTsv(bytes, maxRows);
+      })
     );
-    const url = seg?.data?.attributes?.url;
-    if (!url) continue;
-    const bytes = await ctx.http.downloadAsset(String(url));
-    tables.push(parseGzippedTsv(bytes, maxRows));
+    for (const table of batchTables) {
+      if (table) tables.push(table);
+    }
   }
   if (!tables.length) {
     throw new AscApiError(

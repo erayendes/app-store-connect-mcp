@@ -183,6 +183,30 @@ describe('summarizeExpirations (asc__status check_expirations)', () => {
     const out = summarizeExpirations([cert('c1', 'expired', -3, now)], [], now);
     expect(out.certificates.expiringSoon).toHaveLength(1);
   });
+
+  it('uses displayName when present and falls back to name when displayName is absent', () => {
+    const certs = [
+      { id: 'c1', attributes: { displayName: 'Apple Distribution: Acme', name: 'iOS Distribution', expirationDate: new Date(now + 5 * DAY).toISOString() } },
+      { id: 'c2', attributes: { name: 'Fallback Cert Name', expirationDate: new Date(now + 10 * DAY).toISOString() } },
+    ];
+    const profiles = [
+      profile('p1', 'AppStore Profile', 7, now),
+      profile('p2', 'Safe Profile', 120, now),
+    ];
+
+    const out = summarizeExpirations(certs, profiles, now);
+
+    expect(out.certificates.total).toBe(2);
+    expect(out.certificates.expiringSoon).toEqual([
+      { id: 'c1', name: 'Apple Distribution: Acme', expirationDate: new Date(now + 5 * DAY).toISOString() },
+      { id: 'c2', name: 'Fallback Cert Name', expirationDate: new Date(now + 10 * DAY).toISOString() },
+    ]);
+    expect(out.profiles.total).toBe(2);
+    expect(out.profiles.expiringSoon).toEqual([
+      { id: 'p1', name: 'AppStore Profile', expirationDate: new Date(now + 7 * DAY).toISOString() },
+    ]);
+    expect(out.summary).toBe('2 certificate(s) expire within 30 days; 1 provisioning profile(s) expire within 30 days.');
+  });
 });
 
 describe('short tokens do not match mid-word', () => {
@@ -245,17 +269,22 @@ describe('asc__status check_capabilities', () => {
 
   /**
    * An `AscHttpClient`-shaped fake: `.get` answers per exact path and records
-   * every path it saw, `.limiter` satisfies the `rateLimit` field every
-   * `asc__status` call reads regardless of which flags are set.
+   * every path and query it saw, `.limiter` satisfies the `rateLimit` field
+   * every `asc__status` call reads regardless of which flags are set.
    */
-  function fakeHttp(answer: (path: string) => unknown): { get: any; limiter: any; calls: string[] } {
+  function fakeHttp(
+    answer: (path: string, query?: Record<string, unknown>) => unknown
+  ): { get: any; limiter: any; calls: string[]; requests: Array<{ path: string; query?: Record<string, unknown> }> } {
     const calls: string[] = [];
+    const requests: Array<{ path: string; query?: Record<string, unknown> }> = [];
     return {
       calls,
+      requests,
       limiter: { status: () => ({}) },
-      get: async (path: string) => {
+      get: async (path: string, query?: Record<string, unknown>) => {
         calls.push(path);
-        const result = answer(path);
+        requests.push({ path, query });
+        const result = answer(path, query);
         if (result instanceof Error) throw result;
         return result;
       },
@@ -377,6 +406,66 @@ describe('asc__status check_capabilities', () => {
     expect(res.expirations.summary).toBeDefined();
     expect(res.capabilities.provisioning).toBe('ok');
     expect(http.calls.filter((p) => p === '/v1/certificates')).toHaveLength(1);
+  });
+
+  it('requests sparse fieldsets when check_expirations is true so certificate and profile blobs are omitted', async () => {
+    const soon = new Date(Date.now() + 5 * DAY).toISOString();
+    const later = new Date(Date.now() + 90 * DAY).toISOString();
+    const http = fakeHttp((path) => {
+      if (path === '/v1/apps') return appsOk;
+      if (path === '/v1/certificates') {
+        return {
+          data: [
+            { id: 'c1', attributes: { displayName: 'Dist Cert', name: 'Ignored Name', expirationDate: soon } },
+            { id: 'c2', attributes: { name: 'Name Fallback Cert', expirationDate: soon } },
+            { id: 'c3', attributes: { displayName: 'Safe Cert', expirationDate: later } },
+          ],
+        };
+      }
+      if (path === '/v1/profiles') {
+        return {
+          data: [
+            { id: 'p1', attributes: { name: 'Expiring Profile', expirationDate: soon } },
+            { id: 'p2', attributes: { name: 'Safe Profile', expirationDate: later } },
+          ],
+        };
+      }
+      return ok();
+    });
+
+    const res: any = await executeMetaTool(
+      'asc__status',
+      { check_expirations: true },
+      baseCtx(http)
+    );
+
+    const certsReq = http.requests.find((r) => r.path === '/v1/certificates');
+    const profilesReq = http.requests.find((r) => r.path === '/v1/profiles');
+    expect(certsReq?.query).toEqual({
+      limit: 200,
+      'fields[certificates]': 'displayName,name,expirationDate',
+    });
+    expect(profilesReq?.query).toEqual({
+      limit: 200,
+      'fields[profiles]': 'name,expirationDate',
+    });
+
+    expect(res.expirations.certificates).toEqual({
+      total: 3,
+      expiringSoon: [
+        { id: 'c1', name: 'Dist Cert', expirationDate: soon },
+        { id: 'c2', name: 'Name Fallback Cert', expirationDate: soon },
+      ],
+    });
+    expect(res.expirations.profiles).toEqual({
+      total: 2,
+      expiringSoon: [
+        { id: 'p1', name: 'Expiring Profile', expirationDate: soon },
+      ],
+    });
+    expect(res.expirations.summary).toBe(
+      '2 certificate(s) expire within 30 days; 1 provisioning profile(s) expire within 30 days.'
+    );
   });
 
   it('stays a read-only tool with the new flag added', () => {
