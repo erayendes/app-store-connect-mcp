@@ -89,9 +89,6 @@ function completeRows(res: any, what: string): any[] {
 
 /** Max concurrent read requests issued during release companion checks and history scans. */
 export const RELEASE_READ_CONCURRENCY = 5;
-/** Short TTL for reusing a validated confirmation preview snapshot after user approval. */
-export const RELEASE_PREVIEW_TTL_MS = 60_000;
-const MAX_CACHED_PREVIEWS = 64;
 
 function createLimiter(limit: number) {
   let active = 0;
@@ -125,76 +122,6 @@ function memo<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promis
     cache.set(key, pending);
   }
   return pending;
-}
-
-const canonical = (v: unknown): unknown =>
-  Array.isArray(v)
-    ? v.map(canonical)
-    : v && typeof v === 'object'
-      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])]))
-      : v;
-
-function argsHash(args: Record<string, unknown>): string {
-  return createHash('sha256').update(JSON.stringify(canonical(args))).digest('base64url');
-}
-
-interface ValidatedPreviewSnapshot {
-  tool: 'release__submit' | 'release__submit_items';
-  argsHash: string;
-  app: ResolvedApp;
-  platform: string;
-  appVersion?: ReviewItem;
-  version?: string;
-  otherPlatforms?: string[];
-  expiresAt: number;
-}
-
-const validatedPreviews = new WeakMap<object, Map<string, ValidatedPreviewSnapshot>>();
-
-function storeValidatedPreview(
-  http: AscHttpClient,
-  fingerprint: string,
-  snapshot: Omit<ValidatedPreviewSnapshot, 'expiresAt'>,
-  ttlMs = RELEASE_PREVIEW_TTL_MS
-): void {
-  let cache = validatedPreviews.get(http as object);
-  if (!cache) {
-    cache = new Map();
-    validatedPreviews.set(http as object, cache);
-  }
-  const now = Date.now();
-  for (const [k, entry] of cache) {
-    if (entry.expiresAt <= now) cache.delete(k);
-  }
-  while (cache.size >= MAX_CACHED_PREVIEWS) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    cache.delete(oldest);
-  }
-  cache.set(fingerprint, { ...snapshot, expiresAt: now + ttlMs });
-}
-
-function consumeValidatedPreview(
-  http: AscHttpClient,
-  tool: 'release__submit' | 'release__submit_items',
-  fingerprint: string,
-  args: Record<string, unknown>
-): ValidatedPreviewSnapshot | undefined {
-  const cache = validatedPreviews.get(http as object);
-  if (!cache) return undefined;
-  const entry = cache.get(fingerprint);
-  if (!entry) return undefined;
-  // Single-use eviction on consume or expiry so stale state cannot leak across runs.
-  cache.delete(fingerprint);
-  if (entry.expiresAt <= Date.now()) return undefined;
-  if (entry.tool !== tool || entry.argsHash !== argsHash(args)) return undefined;
-  return entry;
-}
-
-/** Evicts a cached release preview snapshot (for example when confirmation is declined or stale). */
-export function evictReleasePreview(http: AscHttpClient, fingerprint?: string): void {
-  if (!fingerprint) return;
-  validatedPreviews.get(http as object)?.delete(fingerprint);
 }
 
 export const RELEASE_TOOLS: McpToolDefinition[] = [
@@ -286,10 +213,7 @@ export async function executeReleaseTool(
   if (name === 'release__submit_items') return submitItems(args, ctx);
 
   const http = ctx.http;
-  const snapshot = !ctx.dryRun && ctx.approvedPlanFingerprint
-    ? consumeValidatedPreview(http, 'release__submit', ctx.approvedPlanFingerprint, args)
-    : undefined;
-  const app = snapshot?.app ?? await resolveApp(http, String(args.app));
+  const app = await resolveApp(http, String(args.app));
 
   // The pre-flight resolves the version itself, and its answer names the one
   // it looked at — so this is also how the version gets chosen, rather than
@@ -355,16 +279,7 @@ export async function executeReleaseTool(
   }
 
   const plan = await planSubmission(http, app.id, versionPlatform, [{ type: 'appStoreVersion', id: versionId }]);
-  const submitted = await submitPlan(
-    http,
-    app.id,
-    versionPlatform,
-    plan,
-    Boolean(ctx.dryRun),
-    ctx.approvedPlanFingerprint,
-    ctx.requireApprovedPlan,
-    Boolean(snapshot)
-  );
+  const submitted = await submitPlan(http, app.id, versionPlatform, plan, Boolean(ctx.dryRun), ctx.approvedPlanFingerprint, ctx.requireApprovedPlan);
   return {
     ...submitted, app: `${app.name} (${app.id})`, version: preflight.version,
     preflight: { ready: preflight.ready, warnings: (preflight as any).warnings ?? [] },
@@ -393,14 +308,6 @@ export async function releasePreviewArgs(
   const platform = String(version.attributes?.platform ?? '');
   const plan = await planSubmission(http, app.id, platform, [{ type: 'appStoreVersion', id: String(version.id) }]);
   await checkCompanions(http, app.id, platform, plan);
-  const fingerprint = planFingerprint(app.id, platform, plan.submission?.id, plan.items);
-  storeValidatedPreview(http, fingerprint, {
-    tool: 'release__submit',
-    argsHash: argsHash(args),
-    app,
-    platform,
-    version: version.attributes?.versionString ? String(version.attributes.versionString) : undefined,
-  });
   return {
     app: `${app.name} (${app.id})`,
     version: version.attributes?.versionString,
@@ -408,7 +315,7 @@ export async function releasePreviewArgs(
     items: plan.items,
     existingItems: plan.existing,
     itemNames: { [itemKey({ type: 'appStoreVersion', id: String(version.id) })]: `Version ${version.attributes?.versionString}` },
-    planFingerprint: fingerprint,
+    planFingerprint: planFingerprint(app.id, platform, plan.submission?.id, plan.items),
     ...(args.skip_preflight === true ? { skip_preflight: true } : {}),
   };
 }
@@ -669,23 +576,12 @@ async function checkCompanions(http: AscHttpClient, appId: string, platform: str
   if (earliestErrorIndex < Infinity) throw errors.get(earliestErrorIndex);
 }
 
-async function submitPlan(
-  http: AscHttpClient,
-  appId: string,
-  platform: string,
-  plan: SubmissionPlan,
-  dryRun: boolean,
-  approvedFingerprint?: string,
-  requireApproval = false,
-  skipCompanionChecks = false
-) {
+async function submitPlan(http: AscHttpClient, appId: string, platform: string, plan: SubmissionPlan, dryRun: boolean, approvedFingerprint?: string, requireApproval = false) {
   if (requireApproval && !approvedFingerprint) throw new AscApiError('The approved review item snapshot is missing; no write was sent.', 0);
   if (approvedFingerprint && approvedFingerprint !== planFingerprint(appId, platform, plan.submission?.id, plan.items)) {
     throw new AscApiError('Review submission changed since confirmation; no write was sent. Confirm the current item list again.', 0);
   }
-  if (!skipCompanionChecks) {
-    await checkCompanions(http, appId, platform, plan);
-  }
+  await checkCompanions(http, appId, platform, plan);
   const steps: string[] = [];
   if (dryRun) return {
     dryRun: true, platform, items: plan.items,
@@ -803,25 +699,11 @@ const platformNote = (platform: string, others?: string[]): string | undefined =
 
 async function submitItems(args: Record<string, unknown>, ctx: { http: AscHttpClient; dryRun?: boolean; approvedPlanFingerprint?: string; requireApprovedPlan?: boolean }) {
   const requested = parseRequested(args.items);
-  const snapshot = !ctx.dryRun && ctx.approvedPlanFingerprint
-    ? consumeValidatedPreview(ctx.http, 'release__submit_items', ctx.approvedPlanFingerprint, args)
-    : undefined;
-  const app = snapshot?.app ?? await resolveApp(ctx.http, String(args.app));
-  const target = snapshot
-    ? { platform: snapshot.platform, appVersion: snapshot.appVersion, version: snapshot.version, otherPlatforms: snapshot.otherPlatforms }
-    : await itemTarget(ctx.http, app, args.platform ? String(args.platform) : undefined, args.with_app_version === true);
+  const app = await resolveApp(ctx.http, String(args.app));
+  const target = await itemTarget(ctx.http, app, args.platform ? String(args.platform) : undefined, args.with_app_version === true);
   if (target.appVersion) requested.unshift(target.appVersion);
   const plan = await planSubmission(ctx.http, app.id, target.platform, requested);
-  const result = await submitPlan(
-    ctx.http,
-    app.id,
-    target.platform,
-    plan,
-    Boolean(ctx.dryRun),
-    ctx.approvedPlanFingerprint,
-    ctx.requireApprovedPlan,
-    Boolean(snapshot)
-  );
+  const result = await submitPlan(ctx.http, app.id, target.platform, plan, Boolean(ctx.dryRun), ctx.approvedPlanFingerprint, ctx.requireApprovedPlan);
   const note = platformNote(target.platform, target.otherPlatforms);
   return { ...result, app: `${app.name} (${app.id})`, ...(note ? { platformNote: note } : {}) };
 }
@@ -833,21 +715,11 @@ export async function releaseItemsPreviewArgs(args: Record<string, unknown>, htt
   if (target.appVersion) requested.unshift(target.appVersion);
   const plan = await planSubmission(http, app.id, target.platform, requested);
   await checkCompanions(http, app.id, target.platform, plan);
-  const fingerprint = planFingerprint(app.id, target.platform, plan.submission?.id, plan.items);
-  storeValidatedPreview(http, fingerprint, {
-    tool: 'release__submit_items',
-    argsHash: argsHash(args),
-    app,
-    platform: target.platform,
-    appVersion: target.appVersion,
-    version: target.version,
-    otherPlatforms: target.otherPlatforms,
-  });
   return { app: `${app.name} (${app.id})`, platform: PLATFORM_NAMES[target.platform] ?? target.platform, items: plan.items,
     existingItems: plan.existing,
     ...(target.appVersion ? { version: target.version, itemNames: { [itemKey(target.appVersion)]: `Version ${target.version}` } } : {}),
     ...(target.otherPlatforms ? { platformNote: platformNote(target.platform, target.otherPlatforms) } : {}),
-    planFingerprint: fingerprint };
+    planFingerprint: planFingerprint(app.id, target.platform, plan.submission?.id, plan.items) };
 }
 
 const ITEM_NOUNS: Record<string, string> = {

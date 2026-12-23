@@ -41,7 +41,7 @@ import { PREFLIGHT_TOOL_NAMES, executePreflightTool } from './tools/preflight.js
 import { METADATA_TOOL_NAMES, executeMetadataTool } from './tools/metadata.js';
 import { ACCOUNT_TOOL_NAMES, executeAccountTool } from './tools/account.js';
 import { availablePrompts } from './prompts.js';
-import { RELEASE_TOOL_NAMES, evictReleasePreview, executeReleaseTool, releaseDialog, releasePreviewArgs, releaseItemsPreviewArgs } from './tools/release.js';
+import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releasePreviewArgs, releaseItemsPreviewArgs } from './tools/release.js';
 import { TESTFLIGHT_TOOL_NAMES, executeTestflightTool, buildTestflightPreview, testflightDialog, testflightPreviewArgs, IMAGE_CONTENT, type ImageContent } from './tools/testflight.js';
 import { ANALYTICS_TOOL_NAMES, executeAnalyticsTool } from './tools/analytics.js';
 import { CI_TOOL_NAMES, executeCiTool } from './tools/ci.js';
@@ -906,18 +906,13 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           if (!nativeConfirmFits(dialog)) {
             // Not to a dialog-first client's form: it would be declined unseen.
             if (elicitDeclared && !dialogFirst) return gate.ask(ctx, request.params.name, request.params.arguments, preview, planFingerprint, series);
-            if (release) evictReleasePreview(http, planFingerprint);
             return refuse('blocked', { content: [{ type: 'text' as const, text: `"${name}" was blocked: its confirmation is too long for the native macOS dialog. Use a client that can show the full elicitation prompt, or send fewer items or shorter text. Nothing was changed.` }], isError: true });
           }
           const answer = await nativeConfirm(dialog, ctx.mcpReq.signal);
           // No GUI session (SSH, a headless Mac): the form it declared is the next best.
           if (answer === 'unavailable' && elicitDeclared) return gate.ask(ctx, request.params.name, request.params.arguments, preview, planFingerprint, series);
-          if (answer === 'unavailable') {
-            if (release) evictReleasePreview(http, planFingerprint);
-            return refuse('blocked', blocked);
-          }
+          if (answer === 'unavailable') return refuse('blocked', blocked);
           if (answer !== 'approved' && answer !== 'approved-series') {
-            if (release) evictReleasePreview(http, planFingerprint);
             return refuse('declined', {
               content: [
                 {
@@ -936,7 +931,6 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           // Approved in the dialog: fall through and run the write.
         }
         if (decision && !decision.allowed) {
-          if (release) evictReleasePreview(http, decision.planFingerprint);
           const text = decision.stale
             ? `"${name}" was refused: ${decision.reason}.`
             : `"${name}" was cancelled — the write was not confirmed (${decision.reason}). ` +

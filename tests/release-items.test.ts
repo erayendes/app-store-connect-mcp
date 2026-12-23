@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  evictReleasePreview,
   executeReleaseTool,
-  RELEASE_PREVIEW_TTL_MS,
   RELEASE_READ_CONCURRENCY,
   releaseItemsPreviewArgs,
+  releasePreviewArgs,
   REVIEW_ITEM_TYPES,
 } from '../src/tools/release.js';
 import { buildWritePreview } from '../src/core/confirm.js';
@@ -375,10 +374,10 @@ describe('first-product evidence boundaries', () => {
   });
 });
 
-describe('parallel release checks and confirmed-plan reuse', () => {
+describe('parallel release checks', () => {
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-  it('runs the 6-item preview + live submit benchmark in <= 30 GETs with bounded concurrency and zero duplicate group reads', async () => {
+  it('repeats every preview read after approval, with bounded concurrency and no duplicate group reads per pass', async () => {
     const reads: Array<{ path: string; query?: any }> = [];
     const writes: Array<{ method: string; path: string; body?: any }> = [];
     const currentItems: any[] = [];
@@ -512,15 +511,16 @@ describe('parallel release checks and confirmed-plan reuse', () => {
     });
 
     expect(result.items).toHaveLength(6);
-    expect(reads.length).toBeLessThanOrEqual(30);
-    // Execution only performs live planSubmission + final item list verification (2 GETs).
-    expect(reads.length - readsAfterPreview).toBe(2);
-    // Exactly 1 group versions read per unique group (2 total across preview + execution).
-    const groupReads = reads.filter((r) => /^\/v1\/subscriptionGroups\/.+\/versions$/.test(r.path));
-    expect(groupReads.map((r) => r.path).sort()).toEqual([
-      '/v1/subscriptionGroups/group-1/versions',
-      '/v1/subscriptionGroups/group-2/versions',
-    ]);
+    // Execution runs every check live again, plus the final item list verification.
+    expect(reads.length - readsAfterPreview).toBe(readsAfterPreview + 1);
+    // Exactly 1 group versions read per unique group in each pass.
+    for (const pass of [reads.slice(0, readsAfterPreview), reads.slice(readsAfterPreview)]) {
+      const groupReads = pass.filter((r) => /^\/v1\/subscriptionGroups\/.+\/versions$/.test(r.path));
+      expect(groupReads.map((r) => r.path).sort()).toEqual([
+        '/v1/subscriptionGroups/group-1/versions',
+        '/v1/subscriptionGroups/group-2/versions',
+      ]);
+    }
     // Bounded parallel reads achieved concurrency > 1 within cap.
     expect(maxInFlight).toBeGreaterThan(1);
     expect(maxInFlight).toBeLessThanOrEqual(RELEASE_READ_CONCURRENCY);
@@ -613,46 +613,37 @@ describe('parallel release checks and confirmed-plan reuse', () => {
     expect(preview.platformNote).toContain('macOS, tvOS, visionOS');
   });
 
-  it('falls back to full companion checks when the snapshot expires, is evicted, is reused, or dryRun is true', async () => {
-    vi.useFakeTimers();
-    try {
-      const args = { app: 'Example', platform: 'IOS', items: [{ type: 'inAppPurchaseVersion', id: 'iap-1' }] };
-
-      // 1. Expired TTL triggers full companion pass
-      const expired = fake({ catalogApproved: true });
-      const p1 = await releaseItemsPreviewArgs(args, expired.http);
-      const readsAfter1 = expired.reads.length;
-      vi.advanceTimersByTime(RELEASE_PREVIEW_TTL_MS + 1);
-      await executeReleaseTool('release__submit_items', args, { http: expired.http, approvedPlanFingerprint: p1.planFingerprint as string, requireApprovedPlan: true });
-      expect(expired.reads.slice(readsAfter1).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
-
-      // 2. Single-use eviction: second execution with same fingerprint runs full companion pass
-      const reused = fake({ catalogApproved: true });
-      const p2 = await releaseItemsPreviewArgs(args, reused.http);
-      const readsAfterPreview2 = reused.reads.length;
-      await executeReleaseTool('release__submit_items', args, { http: reused.http, approvedPlanFingerprint: p2.planFingerprint as string, requireApprovedPlan: true });
-      const readsAfterFirstExec = reused.reads.length;
-      expect(reused.reads.slice(readsAfterPreview2, readsAfterFirstExec).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(false);
-      reused.currentItems.length = 0;
-      await executeReleaseTool('release__submit_items', args, { http: reused.http, approvedPlanFingerprint: p2.planFingerprint as string, requireApprovedPlan: true });
-      expect(reused.reads.slice(readsAfterFirstExec).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
-
-      // 3. Explicit eviction (e.g. declined confirmation) triggers full companion pass
-      const evicted = fake({ catalogApproved: true });
-      const p3 = await releaseItemsPreviewArgs(args, evicted.http);
-      const readsAfter3 = evicted.reads.length;
-      evictReleasePreview(evicted.http, p3.planFingerprint as string);
-      await executeReleaseTool('release__submit_items', args, { http: evicted.http, approvedPlanFingerprint: p3.planFingerprint as string, requireApprovedPlan: true });
-      expect(evicted.reads.slice(readsAfter3).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
-
-      // 4. dryRun bypasses cached preview snapshot
-      const dry = fake({ catalogApproved: true });
-      const p4 = await releaseItemsPreviewArgs(args, dry.http);
-      const readsAfter4 = dry.reads.length;
-      await executeReleaseTool('release__submit_items', args, { http: dry.http, dryRun: true, approvedPlanFingerprint: p4.planFingerprint as string });
-      expect(dry.reads.slice(readsAfter4).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
+  it.each([
+    {
+      name: 'release__submit_items when a companion check fails',
+      tool: 'release__submit_items', extra: { items: [{ type: 'inAppPurchaseVersion', id: 'iap-1' }] },
+      before: { catalogApproved: true }, after: { catalogApproved: false }, error: /requires a new app version/,
+    },
+    {
+      name: 'release__submit_items when the app version preflight fails',
+      tool: 'release__submit_items', extra: { with_app_version: true, items: [{ type: 'appEvent', id: 'e-1' }] },
+      before: {}, after: { build: { processingState: 'PROCESSING' } }, error: /App version 3.0 cannot accompany/,
+    },
+    {
+      name: 'release__submit when a companion check fails',
+      tool: 'release__submit', extra: {},
+      before: { open: true, existing: [{ id: 'old-sub', type: 'reviewSubmissionItems', relationships: { subscriptionVersion: { data: { id: 'sub-1' } } } }], groupState: 'APPROVED' },
+      after: { groupState: 'PREPARE_FOR_SUBMISSION' }, error: /requires its subscription group version/,
+    },
+    {
+      name: 'release__submit when the preflight fails',
+      tool: 'release__submit', extra: {},
+      before: {}, after: { build: { processingState: 'PROCESSING' } }, error: /was not submitted/,
+    },
+  ])('sends no write after a clean preview and approval: $name', async ({ tool, extra, before, after, error }) => {
+    const options: Parameters<typeof fake>[0] = { ...before };
+    const { http, writes } = fake(options);
+    const args = { app: 'Example', platform: 'IOS', ...extra };
+    const preview = await (tool === 'release__submit' ? releasePreviewArgs : releaseItemsPreviewArgs)(args, http);
+    Object.assign(options!, after);
+    await expect(executeReleaseTool(tool, args, {
+      http, approvedPlanFingerprint: preview.planFingerprint as string, requireApprovedPlan: true,
+    })).rejects.toThrow(error);
+    expect(writes).toEqual([]);
   });
 });
