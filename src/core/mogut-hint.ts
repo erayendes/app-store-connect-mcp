@@ -3,9 +3,8 @@
  * Mogut does: once per topic per session, as a line under the tool's own answer. Not installed, the
  * line says how to set it up; installed, it names the Mogut tool to call next.
  */
-import { existsSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { mogutConfigPath } from './mogut-key.js';
+import { readFileSync } from 'node:fs';
+import { CLIENTS, projectClients, projectRoot, type McpClient } from '../clients.js';
 
 export const MOGUT_SETUP = 'npx -y mogut setup';
 export const MOGUT_INSTALL = `Mogut uses Heimdall's key, so no new key is needed. Set it up with: ${MOGUT_SETUP}`;
@@ -46,8 +45,45 @@ export function mogutTopic(tool: string, op: string | undefined, args: Record<st
   return undefined;
 }
 
-/** Mogut keeps its config and history in ~/.mogut once it has run. */
-export const mogutInstalled = (env: NodeJS.ProcessEnv = process.env): boolean => existsSync(dirname(mogutConfigPath(env)));
+/**
+ * The MCP config files of these clients, and of their project files in these folders.
+ * By default the current project only: Mogut in another project is no tool for this session.
+ */
+export function mcpConfigFiles(clients: McpClient[] = CLIENTS, projects: string[] = [projectRoot()]): string[] {
+  return [...clients, ...projects.flatMap((root) => projectClients(root))]
+    .flatMap((c) => c.targets)
+    .map((t) => (t.kind === 'json' ? t.path : t.listFile?.path ?? t.localFile))
+    .filter((path): path is string => Boolean(path));
+}
+
+/**
+ * A `mogut` entry under any mcpServers/servers key: ~/.claude.json nests them per project too.
+ * shortcut: those nested entries count for every project, upgrade if local-scope Mogut installs become common.
+ */
+const hasMogut = (node: unknown): boolean =>
+  typeof node === 'object' && node !== null &&
+  Object.entries(node).some(([key, value]) =>
+    ((key === 'mcpServers' || key === 'servers') && typeof value === 'object' && value !== null && 'mogut' in value) || hasMogut(value));
+
+/**
+ * Installed means an MCP client has Mogut registered. ~/.mogut alone does not
+ * count: it outlives an uninstall, and then the hint named tools nobody had.
+ */
+export const mogutInstalled = (files: string[] = mcpConfigFiles()): boolean =>
+  files.some((path) => {
+    let text: string;
+    try {
+      text = readFileSync(path, 'utf8');
+    } catch {
+      return false;
+    }
+    if (path.endsWith('.toml')) return /^\[mcp_servers\.["']?mogut["']?\]/m.test(text);
+    try {
+      return hasMogut(JSON.parse(text));
+    } catch {
+      return false;
+    }
+  });
 
 export function mogutLine(topic: string, installed: boolean): string {
   const t = TOPICS[topic]!;
