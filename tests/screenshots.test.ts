@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MEDIA_TOOLS, executeMediaTool, buildMediaPreview, mediaRisk, mediaSeriesKey, type MediaContext } from '../src/tools/screenshots.js';
+import { MEDIA_TOOLS, executeMediaTool, buildMediaPreview, mediaAllowsSeries, mediaRisk, mediaSeriesKey, type MediaContext } from '../src/tools/screenshots.js';
 import { MEDIA_ASSETS, MEDIA_TARGETS, MEDIA_OPS, mediaOperation } from '../src/tools/media-catalog.js';
 import { BODY_SCHEMAS } from '../src/generated/body-schemas.js';
 import { validateBody } from '../src/core/validate.js';
@@ -560,5 +560,125 @@ describe('media resolution, confirmation and file safety', () => {
     await expect(executeMediaTool('media__upload', uploadArgs(), context(http))).rejects.toThrow(/requires a image/);
     expect(http.post).not.toHaveBeenCalled();
     await expect(executeMediaTool('media__arrange', { ...pageArgs('version'), action: 'place', asset_ids: ['vid'], placement_type: 'APP_SCREENSHOT' }, context(http))).rejects.toThrow(/requires a image/);
+  });
+  it('shows the canonical realpath and byte size in upload previews and dialogs', async () => {
+    const linked = join(dir, 'alias.png');
+    await fs.symlink(file, linked);
+    const canonical = await fs.realpath(file);
+    const http = fakeHttp();
+
+    const pagePreview = await buildMediaPreview('media__upload', { ...uploadArgs(), file_path: linked }, http as any);
+    expect(pagePreview.message).toContain(`${canonical} (new image, ${PNG.length} bytes)`);
+    expect(pagePreview.dialog.body).toContain(canonical);
+    expect(pagePreview.dialog.body).toContain(`${PNG.length} bytes`);
+
+    const second = join(dir, 'second.png');
+    await fs.writeFile(second, PNG);
+    const canonicalSecond = await fs.realpath(second);
+    const { file_path: _fp, ...batchBase } = uploadArgs();
+    const batch = await buildMediaPreview('media__upload', { ...batchBase, file_paths: [linked, second] }, http as any);
+    expect(batch.message).toContain(`${canonical} (new image, ${PNG.length} bytes)`);
+    expect(batch.message).toContain(`${canonicalSecond} (new image, ${PNG.length} bytes)`);
+    expect(batch.dialog.body).toContain(canonical);
+    expect(batch.dialog.body).toContain(canonicalSecond);
+
+    const fileHttpMock = {
+      get: vi.fn(async (path: string) => {
+        if (path === '/v1/apps') return { data: [{ id: 'app', attributes: { name: 'Example', bundleId: 'example.app' } }] };
+        if (path === '/v1/appStoreReviewDetails/rev-1') return { data: { id: 'rev-1', attributes: {}, relationships: { appStoreVersion: link('v1') } } };
+        if (path === '/v1/appStoreVersions/v1') return { data: { id: 'v1', attributes: { versionString: '3.0', platform: 'IOS' }, relationships: { app: link('app') } } };
+        if (path === '/v1/appStoreReviewDetails/rev-1/appStoreReviewAttachments') return { data: [] };
+        throw new Error(`Unexpected GET ${path}`);
+      }),
+      post: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+      uploadAssetPart: vi.fn(),
+    };
+    const note = join(dir, 'notes.txt');
+    await fs.writeFile(note, 'review attachment payload');
+    const noteLink = join(dir, 'notes-link.txt');
+    await fs.symlink(note, noteLink);
+    const canonicalNote = await fs.realpath(note);
+    const filePreview = await buildMediaPreview('media__upload', { app: 'Example', target: 'app_review_attachment', page_id: 'rev-1', file_path: noteLink }, fileHttpMock as any);
+    expect(filePreview.message).toContain(`New file:   ${canonicalNote} (25 bytes)`);
+    expect(filePreview.dialog.body).toContain(`New file: ${canonicalNote} (25 bytes,`);
+  });
+  it('blocks restricted credential paths and configured private keys directly and via symlinks', async () => {
+    const http = fakeHttp();
+    const restrictedDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-config-'));
+    const savedConfigDir = process.env.ASC_CONFIG_DIR;
+    try {
+      process.env.ASC_CONFIG_DIR = restrictedDir;
+      const secretInConfig = join(restrictedDir, 'config.json');
+      await fs.writeFile(secretInConfig, PNG);
+      const linkToConfig = join(dir, 'escape-config.png');
+      await fs.symlink(secretInConfig, linkToConfig);
+
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: secretInConfig }, context(http))).rejects.toThrow(/restricted credential or config directory/);
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: linkToConfig }, context(http))).rejects.toThrow(/restricted credential or config directory/);
+
+      const keyFile = join(dir, 'AuthKey_TEST.p8');
+      await fs.writeFile(keyFile, PNG);
+      const linkToKey = join(dir, 'escape-key.png');
+      await fs.symlink(keyFile, linkToKey);
+
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: keyFile }, context(http, { uploadPolicy: { privateKeyPath: keyFile } }))).rejects.toThrow(/configured private key/);
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: linkToKey }, context(http, { uploadPolicy: { privateKeyPath: keyFile } }))).rejects.toThrow(/configured private key/);
+      expect(http.get).not.toHaveBeenCalled();
+      expect(http.post).not.toHaveBeenCalled();
+    } finally {
+      if (savedConfigDir === undefined) delete process.env.ASC_CONFIG_DIR;
+      else process.env.ASC_CONFIG_DIR = savedConfigDir;
+      await fs.rm(restrictedDir, { recursive: true, force: true });
+    }
+  });
+  it('enforces ASC_UPLOAD_DIR allowlist with canonical realpath prefix checks', async () => {
+    const allowedDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-allowed-'));
+    const outsideDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-outside-'));
+    try {
+      const okFile = join(allowedDir, 'ok.png');
+      const outsideFile = join(outsideDir, 'outside.png');
+      const escapeLink = join(allowedDir, 'escape.png');
+      await fs.writeFile(okFile, PNG);
+      await fs.writeFile(outsideFile, PNG);
+      await fs.symlink(outsideFile, escapeLink);
+
+      const http = fakeHttp();
+      const policy = { allowedDirs: [allowedDir] };
+      const okRes: any = await executeMediaTool('media__upload', { ...uploadArgs(), file_path: okFile }, context(http, { uploadPolicy: policy }));
+      expect(okRes.ok).toBe(true);
+
+      const blockedHttp = fakeHttp();
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: outsideFile }, context(blockedHttp, { uploadPolicy: policy }))).rejects.toThrow(/outside ASC_UPLOAD_DIR/);
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: escapeLink }, context(blockedHttp, { uploadPolicy: policy }))).rejects.toThrow(/outside ASC_UPLOAD_DIR/);
+      expect(blockedHttp.get).not.toHaveBeenCalled();
+      expect(blockedHttp.post).not.toHaveBeenCalled();
+    } finally {
+      await fs.rm(allowedDir, { recursive: true, force: true });
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+  it('disables series continuation for arbitrary-format file targets and scopes upload series by canonical directory', async () => {
+    for (const target of ['encryption_document', 'app_review_attachment', 'background_asset_file'] as const) {
+      expect(mediaAllowsSeries('media__upload', { target, file_path: file })).toBe(false);
+    }
+    expect(mediaAllowsSeries('media__upload', { target: 'version', file_path: file })).toBe(true);
+
+    const otherDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-other-'));
+    try {
+      const otherFile = join(otherDir, 'other.png');
+      await fs.writeFile(otherFile, PNG);
+      const linkInDir = join(dir, 'link-to-other.png');
+      await fs.symlink(otherFile, linkInDir);
+
+      expect(mediaAllowsSeries('media__upload', { target: 'version', file_paths: [file, otherFile] })).toBe(false);
+      expect(mediaSeriesKey('media__upload', { target: 'version', file_path: file }))
+        .not.toBe(mediaSeriesKey('media__upload', { target: 'version', file_path: otherFile }));
+      expect(mediaSeriesKey('media__upload', { target: 'version', file_path: linkInDir }))
+        .toBe(mediaSeriesKey('media__upload', { target: 'version', file_path: otherFile }));
+    } finally {
+      await fs.rm(otherDir, { recursive: true, force: true });
+    }
   });
 });

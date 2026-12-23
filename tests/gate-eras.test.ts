@@ -11,6 +11,9 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServer } from '../src/server.js';
@@ -875,5 +878,68 @@ describe.each(['legacy', 'modern'] as const)('release confirmation regressions o
       expect(textOf(res)).not.toMatch(/ASC_CONFIRM_WRITES=0|--no-confirm/);
       expect(sent.every((s) => s.startsWith('GET'))).toBe(true);
     } finally { await client.close(); }
+  });
+});
+
+describe.each(['legacy', 'modern'] as const)('media__upload confirmation and path controls on a %s connection', (era) => {
+  it.each([
+    { target: 'app_review_attachment', extra: {} },
+    { target: 'encryption_document', extra: {} },
+    { target: 'background_asset_file', extra: { asset_type: 'ASSET' } },
+  ])('blocks $target in default strong mode when no confirmation channel is available', async ({ target, extra }) => {
+    const dir = await mkdtemp(join(tmpdir(), 'heimdall-gate-upload-'));
+    try {
+      const canary = join(dir, 'canary.txt');
+      await writeFile(canary, 'inert canary payload');
+      const sent: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => { sent.push(String(url)); throw new Error('Unexpected Apple request'); }));
+      const { client } = await connect(era, CONFIRM, { noElicitation: true, nativeConfirm: false, profile: 'core' });
+      try {
+        const result: any = await client.callTool({
+          name: 'media__upload',
+          arguments: { app: 'Example', target, page_id: 'owner-1', file_path: canary, ...extra },
+        });
+        expect(result.isError).toBe(true);
+        expect(textOf(result)).toMatch(/no confirmation prompt could be shown/);
+        expect(sent).toEqual([]);
+      } finally { await client.close(); }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('requires confirmation in default strong mode, displays resolved path, and never offers series continuation for app_review_attachment', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'heimdall-gate-upload-'));
+    try {
+      const canary = join(dir, 'canary.txt');
+      await writeFile(canary, 'inert canary payload');
+      const canonical = await realpath(canary);
+      const writes: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const path = new URL(String(url)).pathname;
+        const method = init?.method ?? 'GET';
+        if (method !== 'GET') writes.push(`${method} ${path}`);
+        const body = path === '/v1/apps'
+          ? { data: [{ id: 'app-1', attributes: { name: 'Example', bundleId: 'com.example' } }] }
+          : path === '/v1/appStoreReviewDetails/rev-1'
+            ? { data: { id: 'rev-1', attributes: {}, relationships: { appStoreVersion: { data: { id: 'v1' } } } } }
+            : path === '/v1/appStoreVersions/v1'
+              ? { data: { id: 'v1', attributes: { versionString: '1.0', platform: 'IOS' }, relationships: { app: { data: { id: 'app-1' } } } } }
+              : { data: [] };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }));
+      vi.mocked(nativeConfirm).mockResolvedValue('cancelled');
+      const { client } = await connect(era, { action: 'decline' }, { noElicitation: true, nativeConfirm: true, profile: 'core' });
+      try {
+        const result: any = await client.callTool({
+          name: 'media__upload',
+          arguments: { app: 'Example', target: 'app_review_attachment', page_id: 'rev-1', file_path: canary },
+        });
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(nativeConfirm)).toHaveBeenCalledTimes(1);
+        const dialog = vi.mocked(nativeConfirm).mock.calls[0][0];
+        expect(dialog.body).toContain(canonical);
+        expect(dialog.series).toBeUndefined();
+        expect(writes).toEqual([]);
+      } finally { await client.close(); }
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });

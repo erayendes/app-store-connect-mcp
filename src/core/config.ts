@@ -59,6 +59,12 @@ export interface ServerConfig {
   rateLimit?: RateLimitOptions;
   /** Optional brand settings for the reviews-AI draft tools (ASC_REVIEWS_*, then setup's answer). */
   reviewsBrand?: ReviewsBrand;
+  /**
+   * Optional allowlist of directories that `media__upload` may read local files
+   * from (`ASC_UPLOAD_DIR`, comma-separated). When set, files whose canonical
+   * `realpath` falls outside these directories are rejected.
+   */
+  uploadDirs?: string[];
 }
 
 /**
@@ -220,5 +226,6 @@ export function loadConfig(
             supportUrl: env.ASC_REVIEWS_SUPPORT_URL || undefined,
           }
         : shared?.reviewsBrand,
+    uploadDirs: parseList(env.ASC_UPLOAD_DIR),
   };
 }

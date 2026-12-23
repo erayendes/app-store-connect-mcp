@@ -36,7 +36,7 @@ import {
   buildPricingPreview,
   pricingDialog,
 } from './tools/pricing.js';
-import { buildMediaPreview, executeMediaTool, MEDIA_TOOL_NAMES, mediaRisk, mediaSeriesKey } from './tools/screenshots.js';
+import { buildMediaPreview, executeMediaTool, MEDIA_TOOL_NAMES, mediaAllowsSeries, mediaRisk, mediaSeriesKey } from './tools/screenshots.js';
 import { PREFLIGHT_TOOL_NAMES, executePreflightTool } from './tools/preflight.js';
 import { METADATA_TOOL_NAMES, executeMetadataTool } from './tools/metadata.js';
 import { ACCOUNT_TOOL_NAMES, executeAccountTool } from './tools/account.js';
@@ -800,7 +800,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         // Release writes are approved against an item list, so each is asked.
         const release = RELEASE_TOOL_NAMES.has(name);
         // "Ask before every change" means every change: no "don't ask again" box there.
-        const series = !release && config.confirmWrites !== 'all';
+        // Arbitrary-format local file uploads also never continue via a 10-minute series.
+        const series = !release && config.confirmWrites !== 'all' && (!MEDIA_TOOL_NAMES.has(name) || mediaAllowsSeries(name, args));
         // One media tool does several things: a yes to a run of page removals must
         // not cover deleting files from the library, so a media series is per action.
         const seriesKey = MEDIA_TOOL_NAMES.has(name) ? mediaSeriesKey(name, args) : name;
@@ -849,7 +850,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           };
           if (!canElicit && !canDialog) return refuse('blocked', blocked);
           // What the prompt shows; the fingerprint stays on the arguments as sent.
-          const mediaPreview = MEDIA_TOOL_NAMES.has(name) ? await buildMediaPreview(name, args, http) : undefined;
+          const uploadPolicy = { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath };
+          const mediaPreview = MEDIA_TOOL_NAMES.has(name) ? await buildMediaPreview(name, args, http, uploadPolicy) : undefined;
           const shownWithPlan = mediaPreview
             ? { ...args, planFingerprint: mediaPreview.planFingerprint }
             : op
@@ -1045,7 +1047,12 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
               requireApprovedPlan: !config.dryRun })
           : TESTFLIGHT_TOOL_NAMES.has(name)
           ? await executeTestflightTool(name, args, { http, dryRun: config.dryRun, signal: ctx.mcpReq.signal, progress: progressSender(ctx.mcpReq) })
-          : await executeMediaTool(name, args, { http, dryRun: config.dryRun, approvedPlanFingerprint });
+          : await executeMediaTool(name, args, {
+              http,
+              dryRun: config.dryRun,
+              approvedPlanFingerprint,
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath },
+            });
         // Macro results are hand-built and small, so the read ones can also go
         // back as structuredContent against their declared outputSchema. Apple
         // payloads cannot: they are reshaped on the way out (stripApiNoise,
