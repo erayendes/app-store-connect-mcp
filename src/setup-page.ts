@@ -15,7 +15,7 @@ ${DESIGN_TOKENS}
 main { padding: var(--sp-6) var(--sp-4); display: grid; gap: var(--sp-4); }
 header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 h1 { font-size: var(--fs-title); font-weight: 600; margin: 0; flex: 1; }
-section { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); }
+section { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); min-width: 0; }
 h2 { font-size: var(--fs-heading); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: center; }
 h2[tabindex="-1"]:focus { outline: none; }
 h2[tabindex="-1"]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); border-radius: var(--r-sm); }
