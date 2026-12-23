@@ -71,6 +71,7 @@ Give the key one way only. If more than one is set, `ASC_PRIVATE_KEY` wins, then
 | `ASC_DRY_RUN` | `1` or `true` = `--dry-run` |
 | `ASC_CONFIRM_WRITES` | `1` / `true` = `--confirm`, `0` / `false` = `--no-confirm` (the release tools still ask) |
 | `ASC_NATIVE_CONFIRM` | `0` = no Mac dialog when the app can't ask; those changes are refused instead |
+| `ASC_UPLOAD_DIR` | Folders `media__upload` may read files from, separated by commas. Files outside these folders are refused. If it is not set, files can come from any folder except credential folders such as `~/.ssh`, which are always refused. |
 
 **StoreKit 2 (customer transactions).**
 
