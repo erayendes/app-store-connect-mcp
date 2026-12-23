@@ -71,6 +71,7 @@ Anahtarı yalnızca bir yoldan verin. Birden fazlası girilmişse önce `ASC_PRI
 | `ASC_DRY_RUN` | `1` ya da `true` = `--dry-run` |
 | `ASC_CONFIRM_WRITES` | `1` / `true` = `--confirm`, `0` / `false` = `--no-confirm` (yayın araçları yine sorar) |
 | `ASC_NATIVE_CONFIRM` | `0` = uygulama soramıyorsa Mac penceresi açılmaz; bu değişiklikler reddedilir |
+| `ASC_UPLOAD_DIR` | `media__upload` aracının dosya okuyabileceği klasörler; virgülle ayırarak yazın. Bu klasörlerin dışındaki dosyalar reddedilir. Boş bırakılırsa her klasörden dosya okunabilir; `~/.ssh` gibi kimlik bilgisi klasörlerinden hiçbir zaman okunmaz. |
 
 **StoreKit 2 (müşteri işlemleri).**
 

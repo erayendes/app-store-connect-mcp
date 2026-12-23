@@ -125,6 +125,21 @@ describe('loadConfig rateLimit', () => {
   });
 });
 
+describe('loadConfig uploadDirs', () => {
+  beforeEach(() => {
+    process.env.ASC_PRIVATE_KEY = 'INLINE_PEM';
+  });
+
+  it('is unset by default', () => {
+    expect(loadConfig([]).uploadDirs).toBeUndefined();
+  });
+
+  it('parses ASC_UPLOAD_DIR as a comma-separated allowlist', () => {
+    process.env.ASC_UPLOAD_DIR = '/tmp/uploads, /var/app/assets , ';
+    expect(loadConfig([]).uploadDirs).toEqual(['/tmp/uploads', '/var/app/assets']);
+  });
+});
+
 describe("setup's answers in the shared config", () => {
   // Read once: these tests replace process.env, and Windows finds its temp folder there.
   const TMP = tmpdir();

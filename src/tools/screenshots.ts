@@ -1,14 +1,16 @@
 /** Media macros: resolve the library, page or file owner, then verify and write. */
 import { createHash } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
-import { open, stat, type FileHandle } from 'node:fs/promises';
-import { basename, isAbsolute } from 'node:path';
+import { open, realpath, stat, type FileHandle } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import type { McpToolDefinition } from '../core/registry.js';
 import type { AscHttpClient, Query } from '../core/http.js';
 import { AscApiError } from '../core/errors.js';
 import { resolveApp } from '../core/resolve-app.js';
 import { REVERSIBILITY, STRONG_CONFIRM_LEVELS, type RiskLevel } from '../core/risk.js';
 import { actionFor, type DialogText } from '../core/native-confirm.js';
+import { sharedConfigDir, stateDir } from '../core/shared-config.js';
 import { pickVersion, readAppStoreVersions, PLATFORMS, EDITABLE_STATES } from './preflight.js';
 import {
   MEDIA_NAMES, MEDIA_OPS, MEDIA_ASSETS, MEDIA_TARGETS, PAGE_TARGETS, FILE_TARGETS, MEDIA_CATEGORIES, MEDIA_PLACEMENT_TYPES,
@@ -129,7 +131,13 @@ export const MEDIA_TOOLS: McpToolDefinition[] = [
 ];
 export const MEDIA_TOOL_NAMES = new Set(MEDIA_TOOLS.map((t) => t.name));
 
-export interface MediaContext { http: AscHttpClient; dryRun?: boolean; approvedPlanFingerprint?: string }
+export interface UploadPathPolicy {
+  /** Optional allowlist of directories (from ASC_UPLOAD_DIR). */
+  allowedDirs?: readonly string[];
+  /** Configured server private key path (from ASC_PRIVATE_KEY_PATH or shared config). */
+  privateKeyPath?: string;
+}
+export interface MediaContext { http: AscHttpClient; dryRun?: boolean; approvedPlanFingerprint?: string; uploadPolicy?: UploadPathPolicy }
 type Args = Record<string, unknown>;
 type Row = any;
 interface Page { target: PageTarget; id: string; label: string; locale: string | null; state: string | null }
@@ -353,22 +361,91 @@ async function listMedia(args: Args, http: AscHttpClient) {
 /** A checked file, still open on the descriptor that was checked. Its bytes
  * are never held whole: the digests come from bounded reads, and each reserved
  * range is read again from this descriptor when it is sent. */
-interface UploadSource { fd: FileHandle; fileName: string; size: number; kind: MediaKind; sha256: string; md5: string; stamp: string }
+interface UploadSource { fd: FileHandle; fileName: string; resolvedPath: string; size: number; kind: MediaKind; sha256: string; md5: string; stamp: string }
 const stampOf = (s: Stats) => [s.dev, s.ino, s.size, s.mtimeMs, s.ctimeMs].join('/');
 const closeUpload = async (upload?: UploadSource) => { await upload?.fd.close().catch(() => undefined); };
+
+function expandTilde(p: string): string {
+  if (p === '~') return homedir();
+  if (p.startsWith('~/') || p.startsWith('~\\')) return join(homedir(), p.slice(2));
+  return p;
+}
+
+function normalizeForCompare(p: string): string {
+  const resolved = resolve(p);
+  return process.platform === 'win32' || process.platform === 'darwin' ? resolved.toLowerCase() : resolved;
+}
+
+function isPathInside(candidate: string, baseDir: string): boolean {
+  const rel = relative(normalizeForCompare(baseDir), normalizeForCompare(candidate));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+async function canonicalVariants(p: string): Promise<string[]> {
+  const expanded = resolve(expandTilde(p));
+  const canonical = await realpath(expanded).catch(() => undefined);
+  return canonical && canonical !== expanded ? [expanded, canonical] : [expanded];
+}
+
+async function assertUploadPathAllowed(resolvedPath: string, policy?: UploadPathPolicy): Promise<void> {
+  const home = homedir();
+  const sensitiveDirs = [
+    join(home, '.ssh'),
+    join(home, '.aws'),
+    join(home, '.gnupg'),
+    join(home, '.kube'),
+    join(home, '.config', 'gcloud'),
+    sharedConfigDir(),
+    stateDir(),
+  ];
+  for (const dir of sensitiveDirs) {
+    for (const variant of await canonicalVariants(dir)) {
+      if (isPathInside(resolvedPath, variant)) {
+        fail(`Upload path "${resolvedPath}" is inside a restricted credential or config directory; no bytes were sent.`);
+      }
+    }
+  }
+  const keyPath = policy?.privateKeyPath ?? process.env.ASC_PRIVATE_KEY_PATH;
+  if (keyPath) {
+    for (const variant of await canonicalVariants(keyPath)) {
+      if (normalizeForCompare(resolvedPath) === normalizeForCompare(variant)) {
+        fail(`Upload path "${resolvedPath}" points to the server's configured private key; no bytes were sent.`);
+      }
+    }
+  }
+  const envAllowed = process.env.ASC_UPLOAD_DIR?.split(',').map((s) => s.trim()).filter(Boolean);
+  const allowedDirs = policy?.allowedDirs !== undefined ? policy.allowedDirs : (envAllowed?.length ? envAllowed : undefined);
+  if (allowedDirs && allowedDirs.length > 0) {
+    let permitted = false;
+    for (const dir of allowedDirs) {
+      for (const variant of await canonicalVariants(dir)) {
+        if (isPathInside(resolvedPath, variant)) {
+          permitted = true;
+          break;
+        }
+      }
+      if (permitted) break;
+    }
+    if (!permitted) {
+      fail(`Upload path "${resolvedPath}" is outside ASC_UPLOAD_DIR; no bytes were sent.`);
+    }
+  }
+}
 
 /** Stat before reading, then fstat + bounded reads from that same descriptor.
  * O_NONBLOCK prevents a swapped FIFO from hanging open; fstat rejects it.
  * The caller owns the returned descriptor and closes it. */
-async function readUpload(filePath: string, format: FileAdapter['format'] | 'library' = 'library', uti?: string): Promise<UploadSource> {
+async function readUpload(filePath: string, format: FileAdapter['format'] | 'library' = 'library', uti?: string, uploadPolicy?: UploadPathPolicy): Promise<UploadSource> {
   if (!isAbsolute(filePath)) fail('file_path must be absolute.');
+  const resolvedPath = await realpath(filePath);
+  await assertUploadPathAllowed(resolvedPath, uploadPolicy);
   const max = format === 'image' ? MAX_IMAGE_BYTES : format === 'geojson' ? MAX_GEOJSON_BYTES : MAX_VIDEO_BYTES;
   const check = (s: Stats) => {
     if (!s.isFile()) fail('Upload requires a regular file.');
     if (s.size < 1 || s.size > max) fail(`File size must be 1–${max} bytes.`);
   };
-  const before = await stat(filePath); check(before);
-  const fd = await open(filePath, constants.O_RDONLY | constants.O_NONBLOCK);
+  const before = await stat(resolvedPath); check(before);
+  const fd = await open(resolvedPath, constants.O_RDONLY | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
   try {
     const info = await fd.stat(); check(info);
     if (info.dev !== before.dev || info.ino !== before.ino) fail('File changed before opening; retry.');
@@ -415,7 +492,7 @@ async function readUpload(filePath: string, format: FileAdapter['format'] | 'lib
         if (!xmlPlistFramed(await sample(0), await sample(Math.max(0, info.size - PLIST_SAMPLE_BYTES)))) fail('Build file UTI requires an XML plist.');
       }
     }
-    return { fd, kind: video ? 'video' : 'image', fileName: basename(filePath), size: info.size, sha256: sha256.digest('hex'), md5: md5.digest('hex'), stamp: stampOf(info) };
+    return { fd, kind: video ? 'video' : 'image', fileName: basename(filePath), resolvedPath, size: info.size, sha256: sha256.digest('hex'), md5: md5.digest('hex'), stamp: stampOf(info) };
   } catch (err) { await fd.close(); throw err; }
 }
 
@@ -641,7 +718,7 @@ async function refuseRepeatUpload(http: AscHttpClient, appId: string, args: Args
   fail(`Apple already has ${label}: build upload ${earlier.id}, ${state}. Nothing was uploaded. Wait for it with build__wait_for_processing (build "${version}").`);
 }
 
-async function prepareFileWrite(name: string, args: Args, http: AscHttpClient): Promise<FilePlan> {
+async function prepareFileWrite(name: string, args: Args, http: AscHttpClient, uploadPolicy?: UploadPathPolicy): Promise<FilePlan> {
   const target = str(args, 'target', true)! as FileTarget;
   const adapter = fileAdapter(target);
   checkFileArgs(name, target, adapter, args);
@@ -652,7 +729,7 @@ async function prepareFileWrite(name: string, args: Args, http: AscHttpClient): 
   if (standalone && args.platform !== undefined) fail('An unattached image takes no platform.');
   const uti = str(args, 'uti');
   if (args.file_paths !== undefined) fail(`${target} takes one file_path; file_paths is for library and page targets.`);
-  const upload = name === MEDIA_NAMES.upload ? await readUpload(str(args, 'file_path', true)!, adapter.format, uti) : undefined;
+  const upload = name === MEDIA_NAMES.upload ? await readUpload(str(args, 'file_path', true)!, adapter.format, uti, uploadPolicy) : undefined;
   try {
     if (upload && singleFile(adapter) && !adapter.delete && !adapter.attach && upload.size > MAX_PART_BYTES)
       fail(`File exceeds the ${MAX_PART_BYTES}-byte safe limit for a single-slot target without DELETE; nothing was reserved.`);
@@ -713,7 +790,7 @@ async function prepareFileWrite(name: string, args: Args, http: AscHttpClient): 
     }
     const fingerprint = createHash('sha256').update(JSON.stringify({ app: resolved.app.id, target, parentId: resolved.parentId,
       parentLabel: resolved.parentLabel, parentFiles: resolved.parentFiles, ownerIds: resolved.ownerIds, files: files.map((file) => ({ id: file.id, fileSize: file.attributes?.fileSize ?? null })), writes,
-      upload: upload?.sha256, createBuild, standalone,
+      upload: upload?.sha256, resolvedPath: upload?.resolvedPath, createBuild, standalone,
     })).digest('hex');
     return { ...resolved, target, files, writes, risk, fingerprint, upload, createBuild, standalone };
   } catch (err) { await closeUpload(upload); throw err; }
@@ -828,11 +905,11 @@ async function checkedPlacements(args: Args, http: AscHttpClient, target: Target
   return { rows, files };
 }
 
-async function prepareWrite(name: string, args: Args, http: AscHttpClient): Promise<Plan> {
+async function prepareWrite(name: string, args: Args, http: AscHttpClient, uploadPolicy?: UploadPathPolicy): Promise<Plan> {
   const intent = mediaIntent(name, args);
   for (const key of FILE_ONLY_KEYS) if (args[key] !== undefined) fail(`${key} is not supported for ${intent.target}.`);
   // Do file safety before any network request or reservation.
-  const upload = name === MEDIA_NAMES.upload ? await readUpload(str(args, 'file_path', true)!) : undefined;
+  const upload = name === MEDIA_NAMES.upload ? await readUpload(str(args, 'file_path', true)!, 'library', undefined, uploadPolicy) : undefined;
   try { return await planWrite(name, args, http, intent, upload); } catch (err) { await closeUpload(upload); throw err; }
 }
 
@@ -847,13 +924,13 @@ function batchPaths(name: string, args: Args): string[] | undefined {
   return paths as string[];
 }
 /** One plan per file against one resolved target, so a run of screenshots is one confirmation. */
-async function prepareBatch(name: string, args: Args, http: AscHttpClient, paths: string[]): Promise<Plan[]> {
+async function prepareBatch(name: string, args: Args, http: AscHttpClient, paths: string[], uploadPolicy?: UploadPathPolicy): Promise<Plan[]> {
   const intent = mediaIntent(name, args);
   for (const key of FILE_ONLY_KEYS) if (args[key] !== undefined) fail(`${key} is not supported for ${intent.target}.`);
   const uploads: UploadSource[] = [];
   try {
     // Every file is checked before any network request or reservation.
-    for (const path of paths) uploads.push(await readUpload(path));
+    for (const path of paths) uploads.push(await readUpload(path, 'library', undefined, uploadPolicy));
     const target = await resolveTarget(args, http, true);
     const plans: Plan[] = [];
     for (const upload of uploads) plans.push(await planWrite(name, args, http, intent, upload, target));
@@ -941,7 +1018,7 @@ async function planWrite(name: string, args: Args, http: AscHttpClient, intent: 
   }
   const risk = plannedRisk(intent, writes);
   if (risk !== intentRisk(intent)) fail('Media plan risk differs from the preflight confirmation risk. Nothing was changed.');
-  const fingerprint = createHash('sha256').update(JSON.stringify({ app: target.app, libraryId: target.libraryId, target: target.target, pages: target.pages.map(({ state: _state, ...p }) => p), placements: files.map((f) => ({ id: f.id, placements: f.placements.map((p) => ({ id: p.id, page: placementPage(p)?.[1].relationship, pageId: placementPage(p) && relId(p, placementPage(p)![1].relationship) })) })), writes, upload: upload?.sha256 })).digest('hex');
+  const fingerprint = createHash('sha256').update(JSON.stringify({ app: target.app, libraryId: target.libraryId, target: target.target, pages: target.pages.map(({ state: _state, ...p }) => p), placements: files.map((f) => ({ id: f.id, placements: f.placements.map((p) => ({ id: p.id, page: placementPage(p)?.[1].relationship, pageId: placementPage(p) && relId(p, placementPage(p)![1].relationship) })) })), writes, upload: upload?.sha256, resolvedPath: upload?.resolvedPath })).digest('hex');
   return { target, action: intent.action, files, writes, risk, fingerprint, upload };
 }
 
@@ -982,7 +1059,8 @@ function pageDialog(plan: Plan): DialogText {
   let note = REVERSIBILITY[plan.risk];
   if (plan.upload) {
     title = `Upload ${plan.upload.fileName}?`;
-    lines.push(`${plan.upload.fileName} (${sizeText(plan.upload.size)}) goes into the media library${page ? ` and onto ${where}` : ''}.`);
+    lines.push(`File: ${plan.upload.resolvedPath} (${plan.upload.size} bytes, ${sizeText(plan.upload.size)})`);
+    lines.push(`${plan.upload.fileName} goes into the media library${page ? ` and onto ${where}` : ''}.`);
   } else if (deletes.length) {
     title = `Delete ${mediaNoun(plan.files.map((f) => f.kind))} from the media library?`;
     const pages = new Set(plan.files.flatMap((f) => f.placements.map((p) => relId(p, placementPage(p)?.[1].relationship ?? ''))));
@@ -1019,7 +1097,7 @@ function fileDialog(plan: FilePlan): DialogText {
   const replaced = plan.upload && plan.writes.some((write) => write.operation.endsWith('.delete'));
   const title = replaced ? `Replace the ${noun}?` : plan.upload ? `Upload ${plan.upload.fileName}?` : `Delete ${current.length === 1 ? `the ${noun}` : `${current.length} files`}?`;
   const lines = [`${plan.app.name} · ${plan.parentLabel}`, ''];
-  if (plan.upload) lines.push(`New file: ${plan.upload.fileName} (${sizeText(plan.upload.size)})`);
+  if (plan.upload) lines.push(`New file: ${plan.upload.resolvedPath} (${plan.upload.size} bytes, ${sizeText(plan.upload.size)})`);
   if (current.length) lines.push(`${replaced ? 'Replaced' : plan.upload ? 'Current' : 'Deleted'}: ${listNames(current)}`);
   if (plan.standalone) lines.push('Not attached yet: the new image is used when the advanced experience is created.');
   if (plan.upload && plan.adapter.attach && plan.files.length) lines.push('The current header image is detached, not deleted.');
@@ -1027,9 +1105,9 @@ function fileDialog(plan: FilePlan): DialogText {
   return { title, body: [...lines, '', note].join('\n'), action: actionFor(title) };
 }
 
-export async function buildMediaPreview(name: string, args: Args, http: AscHttpClient) {
+export async function buildMediaPreview(name: string, args: Args, http: AscHttpClient, uploadPolicy?: UploadPathPolicy) {
   if (Object.hasOwn(FILE_TARGETS, str(args, 'target', true)!)) {
-    const plan = await prepareFileWrite(name, args, http);
+    const plan = await prepareFileWrite(name, args, http, uploadPolicy);
     await closeUpload(plan.upload);
     const affected = plan.files.map((row) => `- ${row.attributes?.fileName ?? row.id} [${row.id}]`);
     const replaced = plan.upload && plan.writes.some((write) => write.operation.endsWith('.delete'));
@@ -1037,7 +1115,7 @@ export async function buildMediaPreview(name: string, args: Args, http: AscHttpC
       `Heimdall is about to ${replaced ? 'replace' : plan.upload ? 'upload' : 'delete'} ${plan.target} — a ${plan.risk.toUpperCase()}-level write.`, '',
       `App:        ${plan.app.name}`, `Target:     ${plan.target}, ${plan.parentLabel} [${plan.parentId}]`,
       `Existing files (${affected.length}):`, ...affected,
-      ...(plan.upload ? [`New file:   ${plan.upload.fileName} (${plan.upload.size} bytes)`] : []),
+      ...(plan.upload ? [`New file:   ${plan.upload.resolvedPath} (${plan.upload.size} bytes)`] : []),
       ...(plan.standalone ? ['Not attached: the new image ID goes in relationships.headerImage when the advanced experience is created.'] : []),
       ...(plan.upload && plan.adapter.attach && plan.files.length ? ['The current header image is detached, not deleted; Apple offers no DELETE for it.'] : []),
       `Changes (${plan.writes.length}):`, ...plan.writes.map((write) => `- ${write.name}: ${write.operation}${write.id ? ` [${write.id}]` : ''}`),
@@ -1047,14 +1125,14 @@ export async function buildMediaPreview(name: string, args: Args, http: AscHttpC
   }
   const paths = batchPaths(name, args);
   if (paths) {
-    const plans = await prepareBatch(name, args, http, paths);
+    const plans = await prepareBatch(name, args, http, paths, uploadPolicy);
     await Promise.all(plans.map((p) => closeUpload(p.upload)));
     return batchPreview(plans);
   }
-  const plan = await prepareWrite(name, args, http);
+  const plan = await prepareWrite(name, args, http, uploadPolicy);
   await closeUpload(plan.upload);
   const strong = STRONG_CONFIRM_LEVELS.has(plan.risk);
-  const fileLines = plan.upload ? [`- ${plan.upload.fileName} (new ${plan.upload.kind})`] : plan.files.map((file) => {
+  const fileLines = plan.upload ? [`- ${plan.upload.resolvedPath} (new ${plan.upload.kind}, ${plan.upload.size} bytes)`] : plan.files.map((file) => {
     const groups = new Map<string, number>();
     for (const placement of file.placements) {
       const found = placementPage(placement)!;
@@ -1087,7 +1165,7 @@ function batchPreview(plans: Plan[]) {
   const page = target.pages[0];
   const uploads = plans.map((p) => p.upload!);
   const strong = STRONG_CONFIRM_LEVELS.has(risk);
-  const names = uploads.map((u) => `${u.fileName} (${sizeText(u.size)})`);
+  const names = uploads.map((u) => `${u.resolvedPath} (${u.size} bytes, ${sizeText(u.size)})`);
   const dialog: DialogText = {
     title: `Upload ${mediaNoun(uploads.map((u) => u.kind), page)}?`,
     body: [pageWhere(target.app.name, page), '', `${listNames(names)} go${uploads.length === 1 ? 'es' : ''} into the media library${page ? ` and onto the ${PAGE_NAMES[page.target]}, in this order` : ''}.`, '', REVERSIBILITY[risk]].join('\n'),
@@ -1097,7 +1175,7 @@ function batchPreview(plans: Plan[]) {
     `Heimdall is about to upload ${uploads.length} files — a ${risk.toUpperCase()}-level write.`, '',
     `App:        ${target.app.name}`,
     `Target:     ${target.target === 'library' ? `asset library (${target.libraryId})` : `${page.label} (${page.id})`}`,
-    `Files (${uploads.length}), in order:`, ...uploads.map((u) => `- ${u.fileName} (new ${u.kind}, ${u.size} bytes)`),
+    `Files (${uploads.length}), in order:`, ...uploads.map((u) => `- ${u.resolvedPath} (new ${u.kind}, ${u.size} bytes)`),
     `Risk:       ${risk} — ${REVERSIBILITY[risk]}`, '',
     strong ? 'Type CONFIRM in the field below to proceed.' : 'Confirm to proceed.',
   ].join('\n') };
@@ -1173,7 +1251,7 @@ async function verifyUploadSource(source: UploadSource) {
 }
 
 async function executeFileWrite(name: string, args: Args, ctx: MediaContext) {
-  const plan = await prepareFileWrite(name, args, ctx.http);
+  const plan = await prepareFileWrite(name, args, ctx.http, ctx.uploadPolicy);
   try { return await runFileWrite(plan, ctx); } finally { await closeUpload(plan.upload); }
 }
 async function runFileWrite(plan: FilePlan, ctx: MediaContext) {
@@ -1239,10 +1317,10 @@ export async function executeMediaTool(name: string, args: Args, ctx: MediaConte
   if (Object.hasOwn(FILE_TARGETS, str(args, 'target', true)!)) return executeFileWrite(name, args, ctx);
   const paths = batchPaths(name, args);
   if (paths) {
-    const plans = await prepareBatch(name, args, ctx.http, paths);
+    const plans = await prepareBatch(name, args, ctx.http, paths, ctx.uploadPolicy);
     try { return await runBatch(name, args, ctx, plans, paths); } finally { await Promise.all(plans.map((p) => closeUpload(p.upload))); }
   }
-  const plan = await prepareWrite(name, args, ctx.http);
+  const plan = await prepareWrite(name, args, ctx.http, ctx.uploadPolicy);
   try { return await runWrite(name, args, ctx, plan); } finally { await closeUpload(plan.upload); }
 }
 async function runWrite(name: string, args: Args, ctx: MediaContext, plan: Plan): Promise<unknown> {
