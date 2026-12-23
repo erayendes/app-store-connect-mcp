@@ -1,6 +1,6 @@
 /** Bounded, read-only Xcode Cloud build diagnosis. */
 import type { McpToolDefinition } from '../core/registry.js';
-import type { AscHttpClient } from '../core/http.js';
+import { encodePathSegment, type AscHttpClient } from '../core/http.js';
 import { AscApiError } from '../core/errors.js';
 import { resolveApp } from '../core/resolve-app.js';
 
@@ -48,7 +48,7 @@ export const CI_TOOL_NAMES = new Set(CI_TOOLS.map((tool) => tool.name));
 
 const value = (v: unknown): string => String(v ?? '');
 const ref = (resource: any, key: string): string | undefined => resource?.relationships?.[key]?.data?.id;
-const encoded = (id: string): string => encodeURIComponent(id);
+const encoded = (id: unknown, paramName = 'id'): string => encodePathSegment(id, paramName, 'ci__diagnose_run');
 
 export async function executeCiTool(name: string, args: Record<string, unknown>, ctx: { http: AscHttpClient }): Promise<unknown> {
   if (name !== 'ci__diagnose_run') throw new Error(`Unknown CI tool: ${name}`);
@@ -70,14 +70,18 @@ export async function executeCiTool(name: string, args: Record<string, unknown>,
 
   let workflow: any;
   if (args.workflow !== undefined) {
-    const wanted = value(args.workflow).trim().toLowerCase();
+    if (typeof args.workflow !== 'string') {
+      throw new AscApiError('Parameter "workflow" for ci__diagnose_run must be a string resource ID.', 0);
+    }
+    const wanted = args.workflow.trim().toLowerCase();
     if (!wanted) throw new AscApiError('"workflow" must not be empty.', 0);
-    const found = await http.collect<any>(`/v1/ciProducts/${encoded(productId)}/workflows`, { limit: 50 }, 2);
+    const found = await http.collect<any>(`/v1/ciProducts/${encoded(productId, 'product')}/workflows`, { limit: 50 }, 2);
     const matches = found.items.filter((w) => value(w.id).toLowerCase() === wanted || value(w.attributes?.name).toLowerCase() === wanted);
     if (matches.length > 1) throw new AscApiError(`Workflow "${args.workflow}" is ambiguous; use its ID.`, 0);
     workflow = matches[0];
     if (!workflow) {
-      try { workflow = (await http.get<any>(`/v1/ciWorkflows/${encoded(value(args.workflow))}`))?.data; }
+      const encodedWorkflow = encoded(args.workflow.trim(), 'workflow');
+      try { workflow = (await http.get<any>(`/v1/ciWorkflows/${encodedWorkflow}`))?.data; }
       catch (error) { if (!(error instanceof AscApiError && error.status === 404)) throw error; }
     }
     if (!workflow) throw new AscApiError(`No workflow "${args.workflow}" found${found.hasMore ? ' in the first 100 workflows (search truncated)' : ''}.`, 0);
@@ -85,12 +89,15 @@ export async function executeCiTool(name: string, args: Record<string, unknown>,
   }
 
   let selected: any;
-  const requested = args.run === undefined ? undefined : value(args.run).trim();
+  if (args.run !== undefined && typeof args.run !== 'string' && !(typeof args.run === 'number' && Number.isFinite(args.run))) {
+    throw new AscApiError('Parameter "run" for ci__diagnose_run must be a string resource ID.', 0);
+  }
+  const requested = args.run === undefined ? undefined : String(args.run).trim();
   if (requested === '') throw new AscApiError('"run" must not be empty.', 0);
   // Opaque IDs can be fetched directly. Numeric values may also be IDs, so
   // search by run number first and fall back to GET only if not found.
   if (requested && !/^\d+$/.test(requested)) {
-    selected = (await http.get<any>(`/v1/ciBuildRuns/${encoded(requested)}`))?.data;
+    selected = (await http.get<any>(`/v1/ciBuildRuns/${encoded(requested, 'run')}`))?.data;
   } else {
     const path = workflow
       ? `/v1/ciWorkflows/${encoded(value(workflow.id))}/buildRuns`

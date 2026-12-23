@@ -7,6 +7,7 @@ import {
   type PricingContext,
 } from '../src/tools/pricing.js';
 import { AscApiError } from '../src/core/errors.js';
+import { AscHttpClient } from '../src/core/http.js';
 import { validateBody } from '../src/core/validate.js';
 import { OPERATIONS } from '../src/generated/operations.js';
 import { BODY_SCHEMAS } from '../src/generated/body-schemas.js';
@@ -1437,4 +1438,290 @@ describe('pricing__make_offer — introductory', () => {
     expect(buildPricingPreview(intro, 'pricing__make_offer')).toMatch(/one by one[\s\S]*same call again[\s\S]*only the end date/);
     expect(buildPricingPreview({ ...intro, undo: true }, 'pricing__make_offer')).toMatch(/DELETE an introductory offer/);
   });
+});
+
+describe('price-point early exit and sparse fields', () => {
+  function paginatedPricePointHttp() {
+    const pages = [
+      [{ id: 'pp-199', attributes: { customerPrice: '1.99' } }, { id: 'pp-499', attributes: { customerPrice: '4.99' } }, { id: 'pp-999', attributes: { customerPrice: '9.99' } }],
+      [{ id: 'pp-1499', attributes: { customerPrice: '14.99' } }, { id: 'pp-1999', attributes: { customerPrice: '19.99' } }],
+      [{ id: 'pp-2499', attributes: { customerPrice: '24.99' } }, { id: 'pp-2999', attributes: { customerPrice: '29.99' } }],
+      [{ id: 'pp-3999', attributes: { customerPrice: '39.99' } }, { id: 'pp-4999', attributes: { customerPrice: '49.99' } }],
+      [{ id: 'pp-7999', attributes: { customerPrice: '79.99' } }, { id: 'pp-9999', attributes: { customerPrice: '99.99' } }],
+    ];
+    const pricePointQueries: Array<{ path: string; query?: Record<string, unknown> }> = [];
+    let pricePointRequests = 0;
+
+    const http: any = {
+      get: vi.fn(async (path: string, query?: Record<string, unknown>) => {
+        if (path === '/v1/apps/1') return { data: { id: '1', attributes: { name: 'TestApp' } } };
+        if (path === '/v1/apps') return { data: [{ id: '1', attributes: { name: 'TestApp' } }] };
+        if (path.includes('subscriptionGroups')) {
+          return {
+            data: [{ id: 'g1', attributes: {} }],
+            included: [{ type: 'subscriptions', id: 's1', attributes: { name: 'Weekly', productId: 'weekly.1' } }],
+          };
+        }
+        if (path.includes('inAppPurchasesV2')) {
+          return { data: [{ id: 'iap-1', attributes: { name: 'Coins', productId: 'coins.100' } }] };
+        }
+        if (path.includes('/equalizations')) {
+          return { data: [eqPoint('USA', 'pp-499', '4.99'), eqPoint('DEU', 'pp-deu', '4.99')] };
+        }
+        if (path === '/v1/subscriptions/s1/prices') {
+          return { data: [] };
+        }
+        if (path.includes('pricePoints') || path.includes('appPricePoints')) {
+          pricePointRequests++;
+          pricePointQueries.push({ path, query });
+          return {
+            data: pages[0],
+            links: { next: 'https://api.appstoreconnect.apple.com/pricePoints?page=2' },
+          };
+        }
+        return { data: [] };
+      }),
+      request: vi.fn(async (_method: string, url: string) => {
+        const match = /page=(\d+)/.exec(url);
+        if (match) {
+          pricePointRequests++;
+          const idx = Number(match[1]) - 1;
+          return {
+            data: pages[idx] ?? [],
+            links: idx < pages.length - 1
+              ? { next: `https://api.appstoreconnect.apple.com/pricePoints?page=${idx + 2}` }
+              : {},
+          };
+        }
+        return { data: [] };
+      }),
+      post: vi.fn(async () => ({ data: { id: 'created' } })),
+      collect: vi.fn(function (this: any, path: string, query?: any, maxPages?: number, enough?: any) {
+        return AscHttpClient.prototype.collect.call(this, path, query, maxPages, enough);
+      }),
+    };
+    return { http, pricePointQueries, getPricePointRequests: () => pricePointRequests };
+  }
+
+  it('stops after page 1 on an exact price-point hit in both resolvePricePoint and findPricePoint', async () => {
+    const subMock = paginatedPricePointHttp();
+    const subRes: any = await executePricingTool(
+      'pricing__set_subscription_price',
+      { app: '1', subscription: 'weekly.1', territory: 'USA', price: '4.99', preserve_current_price: false },
+      { http: subMock.http } as unknown as PricingContext
+    );
+    expect(subRes.ok).toBe(true);
+    expect(subMock.getPricePointRequests()).toBe(1);
+    const subCollectResult = await subMock.http.collect.mock.results[0].value;
+    expect(subCollectResult.pagesFetched).toBe(1);
+
+    const appMock = paginatedPricePointHttp();
+    const appRes: any = await executePricingTool(
+      'pricing__equalize_price',
+      { app: '1', product_type: 'app', territory: 'USA', price: '4.99' },
+      { http: appMock.http } as unknown as PricingContext
+    );
+    expect(appRes.ok).toBe(true);
+    expect(appMock.getPricePointRequests()).toBe(1);
+    const appCollectResult = await appMock.http.collect.mock.results[0].value;
+    expect(appCollectResult.pagesFetched).toBe(1);
+  });
+
+  it('fetches all 5 pages when the requested price is absent and reports exact nearest tiers', async () => {
+    const subMock = paginatedPricePointHttp();
+    await expect(
+      executePricingTool(
+        'pricing__set_subscription_price',
+        { app: '1', subscription: 'weekly.1', territory: 'USA', price: '44.99', preserve_current_price: false },
+        { http: subMock.http } as unknown as PricingContext
+      )
+    ).rejects.toThrow(/nearest available: 39\.99, 49\.99/);
+    expect(subMock.getPricePointRequests()).toBe(5);
+    expect((await subMock.http.collect.mock.results[0].value).pagesFetched).toBe(5);
+
+    const appMock = paginatedPricePointHttp();
+    await expect(
+      executePricingTool(
+        'pricing__equalize_price',
+        { app: '1', product_type: 'app', territory: 'USA', price: '44.99' },
+        { http: appMock.http } as unknown as PricingContext
+      )
+    ).rejects.toThrow(/nearest available: 39\.99, 49\.99/);
+    expect(appMock.getPricePointRequests()).toBe(5);
+    expect((await appMock.http.collect.mock.results[0].value).pagesFetched).toBe(5);
+  });
+
+  it('sends fields[appPricePoints]=customerPrice only for /appPricePoints requests', async () => {
+    const appMock = paginatedPricePointHttp();
+    await executePricingTool(
+      'pricing__equalize_price',
+      { app: '1', product_type: 'app', territory: 'USA', price: '4.99' },
+      { http: appMock.http } as unknown as PricingContext
+    );
+    expect(appMock.pricePointQueries).toHaveLength(1);
+    expect(appMock.pricePointQueries[0].path).toBe('/v1/apps/1/appPricePoints');
+    expect(appMock.pricePointQueries[0].query).toMatchObject({
+      'filter[territory]': 'USA',
+      'fields[appPricePoints]': 'customerPrice',
+      limit: 200,
+    });
+
+    const iapMock = paginatedPricePointHttp();
+    await executePricingTool(
+      'pricing__equalize_price',
+      { app: '1', product_type: 'in_app_purchase', product: 'coins.100', territory: 'USA', price: '4.99' },
+      { http: iapMock.http } as unknown as PricingContext
+    );
+    expect(iapMock.pricePointQueries).toHaveLength(1);
+    expect(iapMock.pricePointQueries[0].path).toBe('/v2/inAppPurchases/iap-1/pricePoints');
+    expect(Object.keys(iapMock.pricePointQueries[0].query ?? {}).some((k) => k.startsWith('fields['))).toBe(false);
+
+    const subMock = paginatedPricePointHttp();
+    await executePricingTool(
+      'pricing__equalize_price',
+      { app: '1', product_type: 'subscription', product: 'weekly.1', territory: 'USA', price: '4.99', preserve_current_price: false },
+      { http: subMock.http } as unknown as PricingContext
+    );
+    expect(subMock.pricePointQueries).toHaveLength(1);
+    expect(subMock.pricePointQueries[0].path).toBe('/v1/subscriptions/s1/pricePoints');
+    expect(Object.keys(subMock.pricePointQueries[0].query ?? {}).some((k) => k.startsWith('fields['))).toBe(false);
+  });
+});
+
+describe('resolveIap single list read', () => {
+  function iapListHttp(iaps: Array<{ id: string; productId: string; name: string }>) {
+    const iapQueries: Array<Record<string, unknown>> = [];
+    const posts: Array<{ path: string; body: any }> = [];
+    const http: any = {
+      get: vi.fn(async (path: string, query?: Record<string, unknown>) => {
+        if (path === '/v1/apps/1') return { data: { id: '1', attributes: { name: 'Example' } } };
+        if (path === '/v1/apps/1/inAppPurchasesV2') {
+          iapQueries.push({ ...(query ?? {}) });
+          let matched = iaps;
+          if (query?.['filter[productId]']) {
+            matched = iaps.filter((i) => i.productId === query['filter[productId]']);
+          } else if (query?.['filter[name]']) {
+            matched = iaps.filter((i) => i.name === query['filter[name]']);
+          }
+          return {
+            data: matched.map((i) => ({ id: i.id, attributes: { productId: i.productId, name: i.name } })),
+          };
+        }
+        if (path.endsWith('/pricePoints')) {
+          return { data: [{ id: 'pp-usa', attributes: { customerPrice: '4.99' } }] };
+        }
+        return { data: [] };
+      }),
+      request: vi.fn(async () => ({ data: [] })),
+      post: vi.fn(async (path: string, body: any) => {
+        posts.push({ path, body });
+        return { data: { id: 'sch-1' } };
+      }),
+      collect: vi.fn(function (this: any, path: string, query?: any, maxPages?: number, enough?: any) {
+        return AscHttpClient.prototype.collect.call(this, path, query, maxPages, enough);
+      }),
+    };
+    return { http, iapQueries, posts };
+  }
+
+  it.each([
+    ['exact product ID', 'coins.100', 'iap-1'],
+    ['exact name', 'Gem Bundle', 'iap-2'],
+    ['product ID in another case', 'COINS.100', 'iap-1'],
+    ['part of a name', 'Bundle', 'iap-2'],
+  ])('resolves by %s with one unfiltered request', async (_kind, product, id) => {
+    const { http, iapQueries, posts } = iapListHttp([
+      { id: 'iap-1', productId: 'coins.100', name: 'Starter Pack' },
+      { id: 'iap-2', productId: 'gems.500', name: 'Gem Bundle' },
+    ]);
+    await executePricingTool(
+      'pricing__equalize_price',
+      { app: '1', product_type: 'in_app_purchase', product, territory: 'USA', price: '4.99' },
+      { http } as unknown as PricingContext
+    );
+    expect(iapQueries).toEqual([{ limit: 200 }]);
+    expect(posts[0].body.data.relationships.inAppPurchase.data.id).toBe(id);
+  });
+
+  it('refuses a price write when two names differ only in case', async () => {
+    const { http, iapQueries, posts } = iapListHttp([
+      { id: 'iap-1', productId: 'coins.100', name: 'Coins' },
+      { id: 'iap-2', productId: 'coins.1000', name: 'coins' },
+    ]);
+    await expect(
+      executePricingTool(
+        'pricing__set_iap_price',
+        { app: '1', iap: 'Coins', territory: 'USA', price: '4.99' },
+        { http } as unknown as PricingContext
+      )
+    ).rejects.toThrow(/names 2 in-app purchases \(coins\.100, coins\.1000\)/);
+    expect(iapQueries).toEqual([{ limit: 200 }]);
+    expect(posts).toEqual([]);
+  });
+});
+
+describe('territory include on pricing http.collect() calls', () => {
+  it('asks for the territory in subscriptionPricesInPlace and equalizePrice equalizations', async () => {
+    const { http } = equalizeHttp();
+    await executePricingTool(
+      'pricing__equalize_price',
+      {
+        app: 'Ask Quran',
+        product_type: 'subscription',
+        product: 'weekly.1',
+        territory: 'TUR',
+        price: '3.99',
+        preserve_current_price: true,
+      },
+      { http } as unknown as PricingContext
+    );
+
+    const equalizationsCall = http.collect.mock.calls.find(([p]: [string]) => p.includes('/equalizations'));
+    expect(equalizationsCall).toBeDefined();
+    expect(equalizationsCall?.[1]).toHaveProperty('include', 'territory');
+
+    const pricesCall = http.collect.mock.calls.find(([p]: [string]) => p === '/v1/subscriptions/s1/prices');
+    expect(pricesCall).toBeDefined();
+    expect(pricesCall?.[1]).toHaveProperty('include', 'territory,subscriptionPricePoint');
+  });
+
+  it('asks for the territory in createOffer equalizations and introductoryOffers', async () => {
+    const { http } = offerHttp();
+    await executePricingTool(
+      'pricing__make_offer',
+      {
+        app: 'Ask Quran',
+        subscription: 'yearly.1',
+        offer_type: 'introductory',
+        offer_mode: 'PAY_UP_FRONT',
+        duration: 'ONE_YEAR',
+        periods: 1,
+        territory: 'TUR',
+        price: '29.99',
+      },
+      { http } as unknown as PricingContext
+    );
+
+    const equalizationsCall = http.collect.mock.calls.find(([p]: [string]) => p.includes('/equalizations'));
+    expect(equalizationsCall).toBeDefined();
+    expect(equalizationsCall?.[1]).toHaveProperty('include', 'territory');
+
+    const introCall = http.collect.mock.calls.find(([p]: [string]) => p === '/v1/subscriptions/s1/introductoryOffers');
+    expect(introCall).toBeDefined();
+    expect(introCall?.[1]).toHaveProperty('include', 'territory,subscriptionPricePoint');
+  });
+});
+
+describe('pricing IAP path traversal hardening', () => {
+  it.each(['.', '..', '%2e%2e', '.%2e', ['..']])(
+    'rejects %j in iap without issuing any HTTP request when app is omitted',
+    async (bad) => {
+      const c = ctx();
+      await expect(executePricingTool('pricing__get_iap_price', { iap: bad }, c)).rejects.toThrow();
+      await expect(
+        executePricingTool('pricing__set_iap_price', { iap: bad, territory: 'USA', price: '4.99' }, c)
+      ).rejects.toThrow();
+      expect(c.http.get).not.toHaveBeenCalled();
+    }
+  );
 });

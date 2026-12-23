@@ -849,7 +849,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           };
           if (!canElicit && !canDialog) return refuse('blocked', blocked);
           // What the prompt shows; the fingerprint stays on the arguments as sent.
-          const mediaPreview = MEDIA_TOOL_NAMES.has(name) ? await buildMediaPreview(name, args, http) : undefined;
+          const uploadPolicy = { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath };
+          const mediaPreview = MEDIA_TOOL_NAMES.has(name) ? await buildMediaPreview(name, args, http, uploadPolicy) : undefined;
           const shownWithPlan = mediaPreview
             ? { ...args, planFingerprint: mediaPreview.planFingerprint }
             : op
@@ -1045,7 +1046,12 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
               requireApprovedPlan: !config.dryRun })
           : TESTFLIGHT_TOOL_NAMES.has(name)
           ? await executeTestflightTool(name, args, { http, dryRun: config.dryRun, signal: ctx.mcpReq.signal, progress: progressSender(ctx.mcpReq) })
-          : await executeMediaTool(name, args, { http, dryRun: config.dryRun, approvedPlanFingerprint });
+          : await executeMediaTool(name, args, {
+              http,
+              dryRun: config.dryRun,
+              approvedPlanFingerprint,
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath },
+            });
         // Macro results are hand-built and small, so the read ones can also go
         // back as structuredContent against their declared outputSchema. Apple
         // payloads cannot: they are reshaped on the way out (stripApiNoise,
