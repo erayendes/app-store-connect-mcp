@@ -912,6 +912,44 @@ describe('bounded reads: hashing and sending from one descriptor', () => {
     });
   });
 
+  it('sends parts one at a time in offset order', async () => {
+    const partSize = 64 * 1024;
+    await withFile(Buffer.alloc(6 * partSize, 7), async (path) => {
+      const http = fileHttp('background_asset_file', { empty: true });
+      http.post.mockImplementation(async (_p: string, body: any) => ({ data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize).reverse() } } }));
+      let inFlight = 0, maxInFlight = 0;
+      const offsets: number[] = [];
+      http.uploadAssetPart.mockImplementation(async (op: any) => {
+        offsets.push(op.offset);
+        maxInFlight = Math.max(maxInFlight, ++inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+      });
+      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
+      expect(result).toMatchObject({ ok: true, parts: 6 });
+      expect(maxInFlight).toBe(1);
+      expect(offsets).toEqual([0, 1, 2, 3, 4, 5].map((i) => i * partSize));
+    });
+  });
+
+  it('sends no further parts after one fails', async () => {
+    const partSize = 64 * 1024;
+    await withFile(Buffer.alloc(6 * partSize, 7), async (path) => {
+      const http = fileHttp('background_asset_file', { empty: true });
+      http.post.mockImplementation(async (_p: string, body: any) => ({ data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize) } } }));
+      const offsets: number[] = [];
+      http.uploadAssetPart.mockImplementation(async (op: any) => {
+        offsets.push(op.offset);
+        await new Promise((r) => setTimeout(r, 5));
+        if (op.offset === partSize) throw new Error('part 2 failed');
+      });
+      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
+      expect(result).toMatchObject({ ok: false, failedPhase: 'upload', orphanReservationId: 'new', error: 'part 2 failed' });
+      expect(offsets).toEqual([0, partSize]);
+      expect(http.patch).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not commit when the file changes while its parts are sent', async () => {
     await withFile(Buffer.alloc(2 * 1024 * 1024, 1), async (path) => {
       const http = fileHttp('background_asset_file', { empty: true });
@@ -969,120 +1007,6 @@ describe('bounded reads: hashing and sending from one descriptor', () => {
       const run = executeMediaTool('media__upload', { app: 'Example', target: 'build_upload_file', page_id: 'parent', file_path: path, asset_type: 'ASSET_DESCRIPTION', uti: 'com.apple.xml-property-list' }, { http: http as any });
       if (ok) expect((await run as any).ok).toBe(true);
       else { await expect(run).rejects.toThrow('XML plist'); expect(http.get).not.toHaveBeenCalled(); }
-    });
-  });
-
-  it('overlaps chunk uploads up to concurrency limit 4 in sorted offset order', async () => {
-    const partSize = 64 * 1024;
-    const partCount = 10;
-    const bytes = Buffer.alloc(partCount * partSize);
-    for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17) & 0xff;
-    await withFile(bytes, async (path) => {
-      const http = fileHttp('background_asset_file', { empty: true });
-      http.post.mockImplementation(async (_p: string, body: any) => ({
-        data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize).reverse() } },
-      }));
-      let inFlight = 0;
-      let maxInFlight = 0;
-      const dispatchedOffsets: number[] = [];
-      http.uploadAssetPart.mockImplementation(async (op: any) => {
-        dispatchedOffsets.push(op.offset);
-        inFlight++;
-        maxInFlight = Math.max(maxInFlight, inFlight);
-        await new Promise((r) => setTimeout(r, 15));
-        inFlight--;
-      });
-      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
-      expect(result).toMatchObject({ ok: true, parts: partCount });
-      expect(maxInFlight).toBe(4);
-      expect(dispatchedOffsets).toEqual(Array.from({ length: partCount }, (_, i) => i * partSize));
-      expect(http.patch).toHaveBeenCalledOnce();
-    });
-  });
-
-  it('never exceeds MAX_PART_BYTES of total in-flight bytes across concurrent parts', async () => {
-    const mib = 1024 * 1024;
-    const partSize = 20 * mib; // 3 * 20 MiB = 60 MiB <= 64 MiB; 4 * 20 MiB = 80 MiB > 64 MiB
-    const partCount = 4;
-    await withFile('', async (path) => {
-      const file = await open(path, 'r+');
-      try { await file.truncate(partCount * partSize); } finally { await file.close(); }
-      const http = fileHttp('background_asset_file', { empty: true });
-      http.post.mockImplementation(async (_p: string, body: any) => ({
-        data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize) } },
-      }));
-      let inFlight = 0;
-      let maxInFlight = 0;
-      let inFlightBytes = 0;
-      let maxInFlightBytes = 0;
-      const pending: Array<() => void> = [];
-      let sawThreeInFlight = false;
-      http.uploadAssetPart.mockImplementation(async (_op: any, part: Uint8Array) => {
-        inFlight++;
-        inFlightBytes += part.byteLength;
-        maxInFlight = Math.max(maxInFlight, inFlight);
-        maxInFlightBytes = Math.max(maxInFlightBytes, inFlightBytes);
-        await new Promise<void>((resolve) => {
-          pending.push(resolve);
-          if (pending.length === 3 && !sawThreeInFlight) {
-            sawThreeInFlight = true;
-            // Give the scheduler a chance to (wrongly) dispatch part 4 before releasing part 1.
-            setTimeout(() => {
-              expect(inFlight).toBe(3);
-              expect(inFlightBytes).toBe(60 * mib);
-              pending.shift()!();
-            }, 25);
-          } else if (sawThreeInFlight) {
-            // Part 4 arrived after part 1 completed; release all remaining parts.
-            setTimeout(() => {
-              while (pending.length) pending.shift()!();
-            }, 5);
-          }
-        });
-        inFlightBytes -= part.byteLength;
-        inFlight--;
-      });
-      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
-      expect(result).toMatchObject({ ok: true, parts: partCount });
-      expect(maxInFlight).toBe(3);
-      expect(maxInFlightBytes).toBe(60 * mib);
-      expect(maxInFlightBytes).toBeLessThanOrEqual(64 * mib);
-    });
-  });
-
-  it('stops scheduling new chunks and settles in-flight promises cleanly on chunk failure', async () => {
-    const partSize = 64 * 1024;
-    const partCount = 10;
-    await withFile(Buffer.alloc(partCount * partSize, 7), async (path) => {
-      const http = fileHttp('background_asset_file', { empty: true });
-      http.post.mockImplementation(async (_p: string, body: any) => ({
-        data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize) } },
-      }));
-      let activeCount = 0;
-      let settledCount = 0;
-      const startedOffsets: number[] = [];
-      http.uploadAssetPart.mockImplementation(async (op: any) => {
-        startedOffsets.push(op.offset);
-        activeCount++;
-        try {
-          if (op.offset === partSize) {
-            await new Promise((r) => setTimeout(r, 10));
-            throw new Error('chunk 1 failed');
-          }
-          await new Promise((r) => setTimeout(r, 35));
-        } finally {
-          activeCount--;
-          settledCount++;
-        }
-      });
-      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
-      expect(result).toMatchObject({ ok: false, failedPhase: 'upload', orphanReservationId: 'new', error: 'chunk 1 failed' });
-      // Only the initial 4 concurrent chunks were started; remaining 6 were not scheduled.
-      expect(startedOffsets).toHaveLength(4);
-      // Every started in-flight chunk finished settling before executeMediaTool returned.
-      expect(activeCount).toBe(0);
-      expect(settledCount).toBe(4);
-      expect(http.patch).not.toHaveBeenCalled();
     });
   });
 });

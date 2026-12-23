@@ -24,10 +24,9 @@ const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const MAX_GEOJSON_BYTES = 4 * 1024 * 1024;
 const PLIST_SAMPLE_BYTES = 64 * 1024;
 const CHUNK_BYTES = 1024 * 1024;
-/** Total in-flight upload buffers are capped here; a larger single range is refused before it is read. */
+/** One reserved range is held at a time; a larger range is refused before it is read. */
 const MAX_PART_BYTES = 64 * 1024 * 1024;
 const MEDIA_READ_CONCURRENCY = 10;
-const UPLOAD_PART_CONCURRENCY = 4;
 /** Arguments that mean something only for some file targets. */
 const FILE_ONLY_KEYS = ['uti', 'asset_type', 'build_version', 'build_short_version', 'replace'];
 const textField = { type: 'string', minLength: 1 };
@@ -1185,10 +1184,9 @@ async function applyWrite(http: AscHttpClient, write: Write): Promise<any> {
 }
 const errorText = (err: unknown) => err instanceof Error ? err.message : String(err);
 
-/** Each reserved range is read from the checked descriptor in sorted offset
- * order and uploaded with bounded concurrency while keeping total in-flight
- * buffers at or below MAX_PART_BYTES. The digest of what was sent must equal
- * the digest that was confirmed, or nothing is committed. */
+/** Each reserved range is read from the checked descriptor in bounded reads
+ * and sent; only one range is in memory at a time. The digest of what was
+ * sent must equal the digest that was confirmed, or nothing is committed. */
 async function uploadParts(ctx: MediaContext, reserved: any, source: UploadSource) {
   const ops: any[] = [...(reserved.data.attributes?.uploadOperations ?? [])].sort((a, b) => a.offset - b.offset);
   if (!ops.length) fail('Apple returned no upload operations.');
@@ -1202,56 +1200,16 @@ async function uploadParts(ctx: MediaContext, reserved: any, source: UploadSourc
   if (largest > MAX_PART_BYTES) fail(`Apple asked for a ${largest}-byte part; Heimdall holds at most ${MAX_PART_BYTES} bytes at once. Nothing was committed.`);
   if (stampOf(await source.fd.stat()) !== source.stamp) fail('File changed since it was checked; nothing was committed.');
   const digest = createHash('sha256');
-  const inFlight = new Set<Promise<void>>();
-  let inFlightBytes = 0;
-  let hasError = false;
-  let firstError: unknown;
-  const recordError = (err: unknown) => {
-    if (!hasError) { hasError = true; firstError = err; }
-  };
   for (const op of ops) {
-    while (!hasError && (inFlight.size >= UPLOAD_PART_CONCURRENCY || inFlightBytes + op.length > MAX_PART_BYTES)) {
-      await Promise.race(inFlight);
-    }
-    if (hasError) break;
-    inFlightBytes += op.length;
-    let part: Buffer;
-    try {
-      part = Buffer.alloc(op.length);
-      for (let at = 0; at < part.length;) {
-        const read = await source.fd.read(part, at, Math.min(CHUNK_BYTES, part.length - at), op.offset + at);
-        if (!read.bytesRead) fail('File shrank during upload; nothing was committed.');
-        at += read.bytesRead;
-      }
-    } catch (err) {
-      inFlightBytes -= op.length;
-      recordError(err);
-      break;
-    }
-    if (hasError) {
-      inFlightBytes -= op.length;
-      break;
+    const part = Buffer.alloc(op.length);
+    for (let at = 0; at < part.length;) {
+      const read = await source.fd.read(part, at, Math.min(CHUNK_BYTES, part.length - at), op.offset + at);
+      if (!read.bytesRead) fail('File shrank during upload; nothing was committed.');
+      at += read.bytesRead;
     }
     digest.update(part);
-    let uploadPromise: Promise<void>;
-    try {
-      uploadPromise = Promise.resolve(ctx.http.uploadAssetPart(op, part));
-    } catch (err) {
-      inFlightBytes -= op.length;
-      recordError(err);
-      break;
-    }
-    const task = uploadPromise.then(
-      () => {},
-      (err) => { recordError(err); }
-    ).finally(() => {
-      inFlightBytes -= op.length;
-      inFlight.delete(task);
-    });
-    inFlight.add(task);
+    await ctx.http.uploadAssetPart(op, part);
   }
-  await Promise.all(inFlight);
-  if (hasError) throw firstError;
   if (digest.digest('hex') !== source.sha256 || stampOf(await source.fd.stat()) !== source.stamp) fail('File changed during upload; nothing was committed.');
   return ops.length;
 }
