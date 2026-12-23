@@ -20,7 +20,7 @@
 import type { McpToolDefinition } from '../core/registry.js';
 import type { AscHttpClient } from '../core/http.js';
 import { AscApiError } from '../core/errors.js';
-import { resolveApp } from '../core/resolve-app.js';
+import { resolveApp, type ResolvedApp } from '../core/resolve-app.js';
 import { createHash } from 'node:crypto';
 import { PLATFORMS, PLATFORM_NAMES, EDITABLE_STATES, executePreflightTool, pickVersion, readAppStoreVersions } from './preflight.js';
 import { APPROVED_STATES, PRODUCT_APPROVED_STATES } from '../core/review-states.js';
@@ -85,6 +85,43 @@ function completeRows(res: any, what: string): any[] {
     throw new AscApiError(`${what} response is missing or truncated; refusing to choose or submit.`, 0);
   }
   return rows;
+}
+
+/** Max concurrent read requests issued during release companion checks and history scans. */
+export const RELEASE_READ_CONCURRENCY = 5;
+
+function createLimiter(limit: number) {
+  let active = 0;
+  const queue: Array<() => void> = [];
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= limit) {
+      await new Promise<void>((resolve) => queue.push(resolve));
+    }
+    active++;
+    try {
+      return await fn();
+    } finally {
+      active--;
+      const next = queue.shift();
+      if (next) next();
+    }
+  };
+}
+
+function limitedReader(http: AscHttpClient, limit = RELEASE_READ_CONCURRENCY): AscHttpClient {
+  const run = createLimiter(limit);
+  return {
+    get: ((path: string, query?: any) => run(() => http.get(path, query))) as AscHttpClient['get'],
+  } as AscHttpClient;
+}
+
+function memo<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
+  let pending = cache.get(key);
+  if (!pending) {
+    pending = load();
+    cache.set(key, pending);
+  }
+  return pending;
 }
 
 export const RELEASE_TOOLS: McpToolDefinition[] = [
@@ -181,6 +218,7 @@ export async function executeReleaseTool(
   // The pre-flight resolves the version itself, and its answer names the one
   // it looked at — so this is also how the version gets chosen, rather than
   // resolving it twice and risking two different answers.
+  let resolvedVersion: { id: string; versionString?: string; platform?: string } | undefined;
   const preflight = (await executePreflightTool(
     'preflight__check_version',
     {
@@ -188,7 +226,11 @@ export async function executeReleaseTool(
       ...(args.version ? { version: args.version } : {}),
       ...(args.platform ? { platform: args.platform } : {}),
     },
-    { http }
+    {
+      http,
+      resolvedApp: app,
+      onVersionResolved: (v) => { resolvedVersion = v; },
+    }
   )) as { version: string; platform: string; state: string; ready: boolean; blocking: Array<{ check: string; problem: string; fixWith: string }> };
 
   if (!preflight.ready && args.skip_preflight !== true) {
@@ -202,24 +244,30 @@ export async function executeReleaseTool(
     );
   }
 
-  // Resolved after the pre-flight so a refusal costs one call rather than four.
-  const versions = await readAppStoreVersions(http, app.id, preflight.version, preflight.platform, {
-    // platform is load-bearing: the submission below is created for it, and a
-    // sparse fieldset that omits it makes every macOS, tvOS and visionOS
-    // submission silently claim to be iOS.
-    'fields[appStoreVersions]': 'versionString,appStoreState,platform',
-  });
-  const version = versions.data.find(
-    (v: any) =>
-      String(v.attributes?.versionString ?? '') === preflight.version && v.attributes?.platform === preflight.platform
-  );
-  if (!version) throw new AscApiError(`Version ${preflight.version} disappeared between calls.`, 0);
+  // Reuse the version id and platform already resolved by preflight__check_version
+  // instead of repeating readAppStoreVersions. Fall back only if preflight did not report an id.
+  let versionId = resolvedVersion?.id;
+  let versionPlatform = resolvedVersion?.platform ?? '';
+  if (!versionId) {
+    const versions = await readAppStoreVersions(http, app.id, preflight.version, preflight.platform, {
+      // platform is load-bearing: the submission below is created for it, and a
+      // sparse fieldset that omits it makes every macOS, tvOS and visionOS
+      // submission silently claim to be iOS.
+      'fields[appStoreVersions]': 'versionString,appStoreState,platform',
+    });
+    const version = versions.data.find(
+      (v: any) =>
+        String(v.attributes?.versionString ?? '') === preflight.version && v.attributes?.platform === preflight.platform
+    );
+    if (!version) throw new AscApiError(`Version ${preflight.version} disappeared between calls.`, 0);
+    versionId = String(version.id);
+    versionPlatform = String(version.attributes?.platform ?? '');
+  }
 
   // Refused rather than defaulted. A submission carries a platform, and
   // guessing IOS for a macOS or visionOS version creates the submission
   // against the wrong one — which Apple accepts and nobody notices until the
   // release does not appear where it was meant to.
-  const versionPlatform = String(version.attributes?.platform ?? '');
   if (!versionPlatform) {
     throw new AscApiError(
       `Apple returned no platform for version ${preflight.version}, and a review submission ` +
@@ -230,7 +278,7 @@ export async function executeReleaseTool(
     );
   }
 
-  const plan = await planSubmission(http, app.id, versionPlatform, [{ type: 'appStoreVersion', id: String(version.id) }]);
+  const plan = await planSubmission(http, app.id, versionPlatform, [{ type: 'appStoreVersion', id: versionId }]);
   const submitted = await submitPlan(http, app.id, versionPlatform, plan, Boolean(ctx.dryRun), ctx.approvedPlanFingerprint, ctx.requireApprovedPlan);
   return {
     ...submitted, app: `${app.name} (${app.id})`, version: preflight.version,
@@ -320,12 +368,28 @@ const VERSION_PARENTS: Record<string, { relationship: string; path: string }> = 
 /** Source: https://developer.apple.com/help/app-store-connect/manage-subscriptions/configure-retention-messages
  * "You can submit a retention message as soon as you add text": no app version, first time or not. */
 const STANDALONE_ITEMS = new Set(['retentionMessageVersion']);
-async function hasEarlierApprovedVersion(http: AscHttpClient, type: string, current: any): Promise<boolean | undefined> {
+interface CompanionReadCache {
+  parentVersions: Map<string, Promise<any>>;
+  productApproval: Map<string, Promise<boolean | undefined>>;
+  historyList: Map<string, Promise<any>>;
+  submissionItems: Map<string, Promise<any[]>>;
+  historyByType: Map<string, Promise<boolean | undefined>>;
+  subscriptions: Map<string, Promise<any>>;
+  groupVersions: Map<string, Promise<any>>;
+}
+
+async function hasEarlierApprovedVersion(
+  http: AscHttpClient,
+  type: string,
+  current: any,
+  parentVersionsCache?: Map<string, Promise<any>>
+): Promise<boolean | undefined> {
   const parent = VERSION_PARENTS[type];
   const id = parent && current?.relationships?.[parent.relationship]?.data?.id;
   if (!id) return undefined;
   const path = parent.path.replace('{id}', encodeURIComponent(id));
-  const res: any = await http.get(path, { limit: 100, ...(type === 'backgroundAssetVersion' ? { include: 'appStoreRelease' } : {}) });
+  const load = () => http.get(path, { limit: 100, ...(type === 'backgroundAssetVersion' ? { include: 'appStoreRelease' } : {}) });
+  const res: any = parentVersionsCache ? await memo(parentVersionsCache, `${type}/${id}`, load) : await load();
   return approvedPresence(res, (row) => row.id !== current.id && versionApproved(type, row, res.included));
 }
 
@@ -360,30 +424,61 @@ async function appHasApprovedProduct(http: AscHttpClient, appId: string, type: s
   }
   return undefined;
 }
-async function previouslySubmitted(http: AscHttpClient, appId: string, platform: string, currentId: string | undefined, type: string): Promise<boolean | undefined> {
-  const history: any = await http.get(`/v1/apps/${encodeURIComponent(appId)}/reviewSubmissions`, {
+async function previouslySubmitted(
+  http: AscHttpClient,
+  appId: string,
+  platform: string,
+  currentId: string | undefined,
+  type: string,
+  cache?: Pick<CompanionReadCache, 'historyList' | 'submissionItems'>
+): Promise<boolean | undefined> {
+  const loadHistory = () => http.get(`/v1/apps/${encodeURIComponent(appId)}/reviewSubmissions`, {
     'filter[platform]': platform, 'filter[state]': HISTORICAL_STATES, include: 'items', limit: 200,
   });
+  const history: any = cache
+    ? await memo(cache.historyList, `${appId}/${platform}`, loadHistory)
+    : await loadHistory();
   const submissions = completeRows(history, 'Filtered review submission history')
     .filter((row) => String(row.id) !== currentId && HISTORICAL_STATES.split(',').includes(row.attributes?.state)
       && row.attributes?.platform === platform && Boolean(row.attributes?.submittedDate));
   const included = new Map((history?.included ?? []).filter((row: any) => row.type === 'reviewSubmissionItems').map((row: any) => [String(row.id), row]));
-  // Apple may omit nested relationship data from included items. Read only the
-  // first few eligible submissions, stopping at the first accepted match.
+  // Apple may omit nested relationship data from included items. Read at most
+  // MAX_HISTORY_READS eligible submissions in bounded batches, stopping at the
+  // first batch containing an accepted match.
   const MAX_HISTORY_READS = 10;
-  for (const [index, submission] of submissions.entries()) {
-    if (index >= MAX_HISTORY_READS) throw new AscApiError(`More than ${MAX_HISTORY_READS} historical submissions; cannot determine whether ${type} was previously submitted.`, 0);
-    const linked: any[] | undefined = submission.relationships?.items?.data;
-    const embedded = linked?.map((ref) => included.get(String(ref.id)));
-    const rows = linked && embedded?.every((row) => row && itemFromResource(row))
-      ? embedded
-      : completeRows(await http.get(`/v1/reviewSubmissions/${encodeURIComponent(submission.id)}/items`, { include: ITEM_INCLUDES, limit: 200 }), 'Historical review submission items');
-    for (const row of rows ?? []) {
-      const item = itemFromResource(row);
-      if (!item) throw new AscApiError(`Historical review submission item ${row?.id ?? '(no id)'} cannot be identified.`, 0);
-      if (!row.attributes?.state) throw new AscApiError(`Historical review submission item ${row.id} has no state; cannot use it as first-submission evidence.`, 0);
-      if (item.type === type && APPROVED_STATES.has(row.attributes?.state)) return true;
+  const limit = Math.min(submissions.length, MAX_HISTORY_READS);
+  const loadSubmissionItems = (submissionId: string) => {
+    const fetchItems = async () =>
+      completeRows(
+        await http.get(`/v1/reviewSubmissions/${encodeURIComponent(submissionId)}/items`, { include: ITEM_INCLUDES, limit: 200 }),
+        'Historical review submission items'
+      );
+    return cache ? memo(cache.submissionItems, submissionId, fetchItems) : fetchItems();
+  };
+  for (let start = 0; start < limit; start += RELEASE_READ_CONCURRENCY) {
+    const batch = submissions.slice(start, Math.min(start + RELEASE_READ_CONCURRENCY, limit));
+    const settled = await Promise.allSettled(
+      batch.map((submission) => {
+        const linked: any[] | undefined = submission.relationships?.items?.data;
+        const embedded = linked?.map((ref) => included.get(String(ref.id)));
+        if (linked && embedded?.every((row) => row && itemFromResource(row))) {
+          return Promise.resolve(embedded);
+        }
+        return loadSubmissionItems(String(submission.id));
+      })
+    );
+    for (const result of settled) {
+      if (result.status === 'rejected') throw result.reason;
+      for (const row of result.value ?? []) {
+        const item = itemFromResource(row);
+        if (!item) throw new AscApiError(`Historical review submission item ${row?.id ?? '(no id)'} cannot be identified.`, 0);
+        if (!row.attributes?.state) throw new AscApiError(`Historical review submission item ${row.id} has no state; cannot use it as first-submission evidence.`, 0);
+        if (item.type === type && APPROVED_STATES.has(row.attributes?.state)) return true;
+      }
     }
+  }
+  if (submissions.length > MAX_HISTORY_READS) {
+    throw new AscApiError(`More than ${MAX_HISTORY_READS} historical submissions; cannot determine whether ${type} was previously submitted.`, 0);
   }
   // An empty v2 history is not proof that a product was never approved through
   // Apple's older submission resources.
@@ -391,35 +486,51 @@ async function previouslySubmitted(http: AscHttpClient, appId: string, platform:
 }
 async function checkCompanions(http: AscHttpClient, appId: string, platform: string, plan: SubmissionPlan): Promise<void> {
   const hasAppVersion = plan.items.some((i) => i.type === 'appStoreVersion');
-  const historyByType = new Map<string, boolean | undefined>();
-  for (const item of plan.items) {
-    if (item.type === 'appStoreVersion' || STANDALONE_ITEMS.has(item.type)) continue;
+  const reader = limitedReader(http, RELEASE_READ_CONCURRENCY);
+  const cache: CompanionReadCache = {
+    parentVersions: new Map(),
+    productApproval: new Map(),
+    historyList: new Map(),
+    submissionItems: new Map(),
+    historyByType: new Map(),
+    subscriptions: new Map(),
+    groupVersions: new Map(),
+  };
+
+  const validateItem = async (item: ReviewItem): Promise<void> => {
+    if (item.type === 'appStoreVersion' || STANDALONE_ITEMS.has(item.type)) return;
     let first: boolean | undefined;
     let version: any;
     let product: any;
+    const isProduct = item.type === 'inAppPurchaseVersion' || item.type === 'subscriptionVersion';
     if (VERSIONED_ITEMS.has(item.type)) {
       const include = VERSION_PARENTS[item.type]?.relationship;
       const api = ['gameCenterAchievementVersion', 'gameCenterLeaderboardVersion', 'gameCenterLeaderboardSetVersion'].includes(item.type) ? 'v2' : 'v1';
-      version = await http.get(`/${api}/${RESOURCE_TYPES[item.type]}/${encodeURIComponent(item.id)}`,
+      version = await reader.get(`/${api}/${RESOURCE_TYPES[item.type]}/${encodeURIComponent(item.id)}`,
         include ? { include: item.type === 'backgroundAssetVersion' ? `${include},appStoreRelease` : include } : undefined);
       product = (version?.included ?? []).find((row: any) => row.id === version?.data?.relationships?.[include ?? '']?.data?.id);
       if (APPROVED_STATES.has(String(product?.attributes?.state ?? '')) ||
         versionApproved(item.type, version?.data, version?.included)) first = false;
-      else {
-        const earlier = await hasEarlierApprovedVersion(http, item.type, version?.data);
+      else if (!hasAppVersion && !isProduct) {
+        const earlier = await hasEarlierApprovedVersion(reader, item.type, version?.data, cache.parentVersions);
         if (earlier) first = false;
       }
     }
-    const isProduct = item.type === 'inAppPurchaseVersion' || item.type === 'subscriptionVersion';
     if (first === undefined && !hasAppVersion && isProduct) {
       const key = `${item.type}/${product?.attributes?.inAppPurchaseType ?? ''}`;
-      if (!historyByType.has(key)) historyByType.set(key, await appHasApprovedProduct(http, appId, item.type, product));
-      const approved = historyByType.get(key);
-      if (approved !== undefined) first = !approved;
+      const approved = await memo(cache.productApproval, key, () => appHasApprovedProduct(reader, appId, item.type, product));
+      if (approved === true) {
+        first = false;
+      } else {
+        const earlier = await hasEarlierApprovedVersion(reader, item.type, version?.data, cache.parentVersions);
+        if (earlier) first = false;
+        else if (approved !== undefined) first = !approved;
+      }
     }
     if (first === undefined && !hasAppVersion && !isProduct) {
-      if (!historyByType.has(item.type)) historyByType.set(item.type, await previouslySubmitted(http, appId, platform, plan.submission?.id, item.type));
-      if (historyByType.get(item.type) === true) first = false;
+      const historyKey = `${appId}/${platform}/${item.type}`;
+      const found = await memo(cache.historyByType, historyKey, () => previouslySubmitted(reader, appId, platform, plan.submission?.id, item.type, cache));
+      if (found === true) first = false;
     }
     if (first === undefined && !hasAppVersion) {
       throw new AscApiError(`Cannot establish whether ${itemKey(item)} is the first of its type. Add with_app_version=true or provide an open submission containing an editable app version.`, 0);
@@ -428,17 +539,41 @@ async function checkCompanions(http: AscHttpClient, appId: string, platform: str
     if (item.type === 'subscriptionVersion') {
       const subscriptionId = version?.data?.relationships?.subscription?.data?.id;
       if (!subscriptionId) throw new AscApiError(`Cannot verify the group for subscription version ${item.id}.`, 0);
-      const subscription: any = await http.get(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, { include: 'group' });
+      const subscription: any = await memo(cache.subscriptions, String(subscriptionId), () =>
+        reader.get(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, { include: 'group' })
+      );
       const groupId = subscription?.data?.relationships?.group?.data?.id;
       if (!groupId) throw new AscApiError(`Cannot verify the group for subscription version ${item.id}.`, 0);
-      const groupVersions: any = await http.get(`/v1/subscriptionGroups/${encodeURIComponent(groupId)}/versions`, { limit: 100 });
-      if (approvedPresence(groupVersions, (v) => APPROVED_STATES.has(v.attributes?.state))) continue;
+      const groupVersions: any = await memo(cache.groupVersions, String(groupId), () =>
+        reader.get(`/v1/subscriptionGroups/${encodeURIComponent(groupId)}/versions`, { limit: 100 })
+      );
+      if (approvedPresence(groupVersions, (v) => APPROVED_STATES.has(v.attributes?.state))) return;
       const groupIds = new Set(completeRows(groupVersions, 'Subscription group versions').map((v: any) => String(v.id)));
       if (!plan.items.some((i) => i.type === 'subscriptionGroupVersion' && groupIds.has(i.id))) {
         throw new AscApiError(`First subscription version ${item.id} requires its subscription group version in the same review submission.`, 0);
       }
     }
-  }
+  };
+
+  let nextIndex = 0;
+  let earliestErrorIndex = Infinity;
+  const errors = new Map<number, unknown>();
+  const worker = async () => {
+    while (true) {
+      const idx = nextIndex;
+      if (idx >= plan.items.length || idx >= earliestErrorIndex) break;
+      nextIndex++;
+      try {
+        await validateItem(plan.items[idx]);
+      } catch (err) {
+        errors.set(idx, err);
+        if (idx < earliestErrorIndex) earliestErrorIndex = idx;
+      }
+    }
+  };
+  const workerCount = Math.min(RELEASE_READ_CONCURRENCY, plan.items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  if (earliestErrorIndex < Infinity) throw errors.get(earliestErrorIndex);
 }
 
 async function submitPlan(http: AscHttpClient, appId: string, platform: string, plan: SubmissionPlan, dryRun: boolean, approvedFingerprint?: string, requireApproval = false) {
@@ -518,11 +653,11 @@ function parseRequested(value: unknown): ReviewItem[] {
   });
   return [...new Map(parsed.map((item: ReviewItem) => [itemKey(item), item])).values()] as ReviewItem[];
 }
-async function itemTarget(http: AscHttpClient, appId: string, requested: string | undefined, withAppVersion: boolean): Promise<{ platform: string; appVersion?: ReviewItem; version?: string; otherPlatforms?: string[] }> {
+async function itemTarget(http: AscHttpClient, app: ResolvedApp, requested: string | undefined, withAppVersion: boolean): Promise<{ platform: string; appVersion?: ReviewItem; version?: string; otherPlatforms?: string[] }> {
   if (requested && !PLATFORMS.includes(requested)) throw new AscApiError(`Unknown platform ${requested}.`, 0);
   if (requested && !withAppVersion) return { platform: requested };
-  const { data: versions } = await readAppStoreVersions(http, appId, undefined, requested);
-  const selected = pickVersion(appId, versions, undefined, requested);
+  const { data: versions } = await readAppStoreVersions(http, app.id, undefined, requested);
+  const selected = pickVersion(app.id, versions, undefined, requested);
   const platform = String(requested ?? selected.attributes?.platform ?? '');
   if (!platform) throw new AscApiError('Platform is missing; pass platform explicitly.', 0);
   if (!withAppVersion) {
@@ -531,10 +666,16 @@ async function itemTarget(http: AscHttpClient, appId: string, requested: string 
     // approving and can pass platform.
     const otherPlatforms: string[] = [];
     if (!requested) {
-      for (const other of PLATFORMS.filter((p) => p !== platform)) {
-        const found: any = await http.get(`/v1/apps/${encodeURIComponent(appId)}/appStoreVersions`,
-          { 'filter[platform]': other, 'fields[appStoreVersions]': 'platform', limit: 1 });
-        if (found?.data?.length) otherPlatforms.push(other);
+      const candidates = PLATFORMS.filter((p) => p !== platform);
+      const probed = await Promise.all(
+        candidates.map(async (other) => {
+          const found: any = await http.get(`/v1/apps/${encodeURIComponent(app.id)}/appStoreVersions`,
+            { 'filter[platform]': other, 'fields[appStoreVersions]': 'platform', limit: 1 });
+          return found?.data?.length ? other : undefined;
+        })
+      );
+      for (const other of probed) {
+        if (other) otherPlatforms.push(other);
       }
     }
     return { platform, ...(otherPlatforms.length ? { otherPlatforms } : {}) };
@@ -543,7 +684,11 @@ async function itemTarget(http: AscHttpClient, appId: string, requested: string 
     EDITABLE_STATES.has(v.attributes?.appStoreState));
   if (editable.length !== 1) throw new AscApiError(`Expected exactly one editable App Store version on ${platform}; found ${editable.length}. Pass a platform with one editable version or prepare one first.`, 0);
   const version = String(editable[0].attributes?.versionString ?? '');
-  const preflight: any = await executePreflightTool('preflight__check_version', { app: appId, platform, version }, { http, expectedVersionId: String(editable[0].id) });
+  const preflight: any = await executePreflightTool(
+    'preflight__check_version',
+    { app: app.id, platform, version },
+    { http, expectedVersionId: String(editable[0].id), resolvedApp: app }
+  );
   if (!preflight.ready) throw new AscApiError(`App version ${version} cannot accompany these items: ${preflight.blocking.map((b: any) => `${b.check}: ${b.problem} (fix with ${b.fixWith})`).join('; ') || preflight.state}. Nothing was submitted.`, 0);
   return { platform, version, appVersion: { type: 'appStoreVersion', id: String(editable[0].id) } };
 }
@@ -555,7 +700,7 @@ const platformNote = (platform: string, others?: string[]): string | undefined =
 async function submitItems(args: Record<string, unknown>, ctx: { http: AscHttpClient; dryRun?: boolean; approvedPlanFingerprint?: string; requireApprovedPlan?: boolean }) {
   const requested = parseRequested(args.items);
   const app = await resolveApp(ctx.http, String(args.app));
-  const target = await itemTarget(ctx.http, app.id, args.platform ? String(args.platform) : undefined, args.with_app_version === true);
+  const target = await itemTarget(ctx.http, app, args.platform ? String(args.platform) : undefined, args.with_app_version === true);
   if (target.appVersion) requested.unshift(target.appVersion);
   const plan = await planSubmission(ctx.http, app.id, target.platform, requested);
   const result = await submitPlan(ctx.http, app.id, target.platform, plan, Boolean(ctx.dryRun), ctx.approvedPlanFingerprint, ctx.requireApprovedPlan);
@@ -566,7 +711,7 @@ async function submitItems(args: Record<string, unknown>, ctx: { http: AscHttpCl
 export async function releaseItemsPreviewArgs(args: Record<string, unknown>, http: AscHttpClient): Promise<Record<string, unknown>> {
   const requested = parseRequested(args.items);
   const app = await resolveApp(http, String(args.app ?? ''));
-  const target = await itemTarget(http, app.id, args.platform ? String(args.platform) : undefined, args.with_app_version === true);
+  const target = await itemTarget(http, app, args.platform ? String(args.platform) : undefined, args.with_app_version === true);
   if (target.appVersion) requested.unshift(target.appVersion);
   const plan = await planSubmission(http, app.id, target.platform, requested);
   await checkCompanions(http, app.id, target.platform, plan);
