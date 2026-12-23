@@ -207,6 +207,104 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("'Choose where Heimdall should go.'");
   });
 
+  it('exposes ARIA roles, labels, and states on setup containers and controls', () => {
+    // Requirement 1: #drop button semantics, non-orphan keyFileLabel span, and locked state.
+    expect(SETUP_PAGE).toContain('<span class="field" id="keyFileLabel">Key file (.p8)');
+    expect(SETUP_PAGE).not.toMatch(/<label\s+class="field"\s*>/);
+    expect(SETUP_PAGE).toContain('<div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel drop">');
+    expect(SETUP_PAGE).toContain("$('drop').setAttribute('aria-disabled', 'true');");
+    expect(SETUP_PAGE).toContain("$('drop').tabIndex = -1;");
+
+    // Requirement 2: #pem programmatic label.
+    expect(SETUP_PAGE).toContain('id="pem" aria-label="Private key (.p8) PEM contents"');
+
+    // Requirement 3: [data-help] disclosure attributes and initial #how sync.
+    for (const id of ['how', 'pem', 'vendorHelp']) {
+      expect(SETUP_PAGE).toContain(`data-help="${id}" aria-controls="${id}" aria-expanded="false"`);
+    }
+    expect(SETUP_PAGE).toContain(`document.querySelector('[data-help="how"]').setAttribute('aria-expanded', 'true');`);
+
+    // Requirement 4: radiogroup and group containers bound to headings.
+    expect(SETUP_PAGE).toContain('<h2 id="scopesHeading">');
+    expect(SETUP_PAGE).toContain('<div id="scopes" role="radiogroup" aria-labelledby="scopesHeading">');
+    expect(SETUP_PAGE).toContain('<h3 class="ptitle" id="appsHeading">');
+    expect(SETUP_PAGE).toContain('<div id="projectApps" class="hidden" role="group" aria-labelledby="appsHeading">');
+    expect(SETUP_PAGE).toContain('<div id="clients" class="hidden" role="group" aria-labelledby="appsHeading">');
+    expect(SETUP_PAGE).toContain('<h3 class="ptitle" id="modesHeading">');
+    expect(SETUP_PAGE).toContain('<div id="modes" role="radiogroup" aria-labelledby="modesHeading">');
+
+    // Requirement 5: group roles on #platformFilters and #tabs, and type="button" on .tab.
+    expect(SETUP_PAGE).toContain('<div id="platformFilters" class="platforms" role="group" aria-label="Filter by platform">');
+    expect(SETUP_PAGE).toContain('<div id="tabs" class="tabs hidden" role="group" aria-label="Project profiles">');
+    expect(SETUP_PAGE).toMatch(/const button = el\('button', 'tab', p\.name\);\s*button\.type = 'button';/);
+
+    // Requirement 6: contextual aria-labels on #copy and chip() buttons.
+    expect(SETUP_PAGE).toContain('<button type="button" class="btn btn-link-primary hidden" id="copy" aria-label="Copy setup output">Copy</button>');
+    expect(SETUP_PAGE).toContain("button.setAttribute('aria-label', 'Copy: ' + text);");
+  });
+
+  it('syncs aria-expanded on [data-help] clicks and updates aria-label in copyText()', async () => {
+    const makeEl = (attrs: Record<string, string>, hidden = false) => {
+      const store = new Map(Object.entries(attrs));
+      const classes = new Set(hidden ? ['hidden'] : []);
+      return {
+        textContent: 'Copy',
+        copyTimer: 0,
+        onclick: null as null | (() => void),
+        getAttribute: (k: string) => store.get(k) ?? null,
+        setAttribute: (k: string, v: string) => { store.set(k, String(v)); },
+        classList: {
+          toggle: (c: string) => {
+            if (classes.has(c)) { classes.delete(c); return false; }
+            classes.add(c); return true;
+          },
+          contains: (c: string) => classes.has(c),
+        },
+      };
+    };
+
+    // Test [data-help] click handler extracted from SETUP_PAGE.
+    const helpSnippet = SETUP_PAGE.match(/Array\.prototype\.forEach\.call\(document\.querySelectorAll\('\[data-help\]'\)[\s\S]*?\}\);/)?.[0];
+    expect(helpSnippet).toBeDefined();
+    const helpBtn = makeEl({ 'data-help': 'pem', 'aria-controls': 'pem', 'aria-expanded': 'false' });
+    const helpTarget = makeEl({ id: 'pem' }, true);
+    runInNewContext(helpSnippet!, {
+      document: { querySelectorAll: () => [helpBtn] },
+      $: (id: string) => (id === 'pem' ? helpTarget : null),
+    });
+    helpBtn.onclick!();
+    expect(helpTarget.classList.contains('hidden')).toBe(false);
+    expect(helpBtn.getAttribute('aria-expanded')).toBe('true');
+    helpBtn.onclick!();
+    expect(helpTarget.classList.contains('hidden')).toBe(true);
+    expect(helpBtn.getAttribute('aria-expanded')).toBe('false');
+
+    // Test copyText() extracted from SETUP_PAGE.
+    const copySnippet = SETUP_PAGE.match(/function copyText\(button, text\) \{[\s\S]*?\n  \}/)?.[0];
+    expect(copySnippet).toBeDefined();
+    let scheduled: (() => void) | null = null;
+    const copyBtn = makeEl({ 'aria-label': 'Copy: Check my App Store Connect connection.' });
+    const copyText = runInNewContext(`${copySnippet}\ncopyText;`, {
+      navigator: { clipboard: { writeText: () => Promise.resolve() } },
+      setTimeout: (fn: () => void) => { scheduled = fn; return 1; },
+      clearTimeout: () => {},
+    }) as (btn: typeof copyBtn, text: string) => void;
+
+    copyText(copyBtn, 'Check my App Store Connect connection.');
+    await Promise.resolve();
+    expect(copyBtn.textContent).toBe('Copied');
+    expect(copyBtn.getAttribute('aria-label')).toBe('Copied');
+
+    // A second click before reset must not lose the original aria-label.
+    copyText(copyBtn, 'Check my App Store Connect connection.');
+    await Promise.resolve();
+    expect(copyBtn.getAttribute('aria-label')).toBe('Copied');
+
+    scheduled!();
+    expect(copyBtn.textContent).toBe('Copy');
+    expect(copyBtn.getAttribute('aria-label')).toBe('Copy: Check my App Store Connect connection.');
+  });
+
   it('defines accessible control border tokens and unified focus-visible outlines without outline: none', () => {
     expect(SETUP_PAGE).toContain('--border-control: #767680;');
     expect(SETUP_PAGE.match(/--border-control:\s*#6b6b76;/g)).toHaveLength(2);
