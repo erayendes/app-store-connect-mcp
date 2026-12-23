@@ -560,3 +560,331 @@ describe('distribution:version write and check descriptions', () => {
     for (const t of writes) expect(t.annotations, t.name).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
   });
 });
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe('preflight bounded concurrency and deterministic ordering', () => {
+  it('preflight__check_version runs reviewSubmissions and locale reads concurrently within the cap of 8', async () => {
+    const locales = Array.from({ length: 12 }, (_, i) => ({
+      locale: `loc-${i}`,
+      description: 'Desc.',
+      keywords: 'kw',
+      whatsNew: 'Notes.',
+    }));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let locsInFlight = false;
+    let reviewSubmissionsOverlappedWithLocs = false;
+
+    const get = vi.fn(async (path: string) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      if (path.includes('/appStoreVersionLocalizations')) locsInFlight = true;
+      if (path.includes('/reviewSubmissions') && locsInFlight) reviewSubmissionsOverlappedWithLocs = true;
+      try {
+        await delay(10);
+        if (path === '/v1/apps') {
+          return { data: [{ id: '1', attributes: { name: 'Example', bundleId: 'com.example' } }] };
+        }
+        if (path.endsWith('/placements')) return { data: [] };
+        if (path.includes('/appStoreVersionLocalizations')) {
+          return {
+            data: locales.map((l, i) => ({
+              id: `l-${i}`,
+              attributes: l,
+              relationships: { appScreenshotSets: { data: [{ id: `set-${i}-a` }, { id: `set-${i}-b` }] } },
+            })),
+          };
+        }
+        if (path.includes('/appStoreVersions')) {
+          return {
+            data: [{
+              id: 'v-1',
+              attributes: { versionString: '1.0.0', appStoreState: 'PREPARE_FOR_SUBMISSION', platform: 'IOS' },
+              relationships: {
+                build: { data: { id: 'b-1' } },
+                appStoreReviewDetail: { data: { id: 'r-1' } },
+              },
+            }],
+            included: [
+              { type: 'builds', id: 'b-1', attributes: { version: '1', processingState: 'VALID', expired: false, usesNonExemptEncryption: false } },
+              { type: 'appStoreReviewDetails', id: 'r-1', attributes: { contactFirstName: 'A', contactLastName: 'B', contactPhone: '+1', contactEmail: 'a@b.c', demoAccountRequired: false } },
+            ],
+          };
+        }
+        if (path.includes('/appScreenshots')) {
+          return { data: [{ id: 's-1', attributes: { assetDeliveryState: { state: 'COMPLETE' } } }] };
+        }
+        if (path.includes('/reviewSubmissions')) return { data: [] };
+        throw new Error(`Unexpected path: ${path}`);
+      } finally {
+        if (path.includes('/appStoreVersionLocalizations')) locsInFlight = false;
+        inFlight--;
+      }
+    });
+
+    const res: any = await executePreflightTool('preflight__check_version', { app: 'Example' }, { http: { get } as any });
+    expect(res.ready).toBe(true);
+    expect(reviewSubmissionsOverlappedWithLocs).toBe(true);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(8);
+  });
+
+  it('preflight__check_version preserves deterministic blocking and warnings order when later locales resolve first', async () => {
+    const locales = [
+      { locale: 'en-US', description: '', keywords: '', whatsNew: 'New' },
+      { locale: 'de-DE', description: 'Desc', keywords: 'kw', whatsNew: '' },
+      { locale: 'fr-FR', description: 'Desc', keywords: 'kw', whatsNew: 'New' },
+    ];
+    const get = vi.fn(async (path: string) => {
+      if (path === '/v1/apps') {
+        return { data: [{ id: '1', attributes: { name: 'Example', bundleId: 'com.example' } }] };
+      }
+      if (path.includes('/l-0/') && path.endsWith('/placements')) {
+        await delay(30);
+        return { data: [{ id: 'p-0', attributes: { placementType: 'APP_SCREENSHOT', state: 'FAILED' }, relationships: { image: { data: { id: 'img-0' } } } }] };
+      }
+      if (path.includes('/l-1/') && path.endsWith('/placements')) {
+        await delay(15);
+        return { data: [{ id: 'p-1', attributes: { placementType: 'APP_SCREENSHOT', state: 'ASSET_PROCESSING' }, relationships: { image: { data: { id: 'img-1' } } } }] };
+      }
+      if (path.includes('/l-2/') && path.endsWith('/placements')) {
+        await delay(2);
+        return { data: [{ id: 'p-2', attributes: { placementType: 'APP_SCREENSHOT', state: 'FAILED' }, relationships: { image: { data: { id: 'img-2' } } } }] };
+      }
+      if (path.includes('/appStoreVersionLocalizations')) {
+        return {
+          data: locales.map((l, i) => ({
+            id: `l-${i}`,
+            attributes: l,
+            relationships: { appScreenshotSets: { data: [{ id: `set-${i}-0` }, { id: `set-${i}-1` }] } },
+          })),
+        };
+      }
+      if (path.includes('/appStoreVersions')) {
+        return {
+          data: [{
+            id: 'v-1',
+            attributes: { versionString: '1.0.0', appStoreState: 'PREPARE_FOR_SUBMISSION', platform: 'IOS' },
+            relationships: {
+              build: { data: { id: 'b-1' } },
+              appStoreReviewDetail: { data: { id: 'r-1' } },
+            },
+          }],
+          included: [
+            { type: 'builds', id: 'b-1', attributes: { version: '1', processingState: 'VALID', expired: false, usesNonExemptEncryption: false } },
+            { type: 'appStoreReviewDetails', id: 'r-1', attributes: { contactFirstName: 'A', contactLastName: 'B', contactPhone: '+1', contactEmail: 'a@b.c', demoAccountRequired: false } },
+          ],
+        };
+      }
+      if (path.includes('/appScreenshotSets/set-')) {
+        // Reverse delay so later sets and later locales finish earlier.
+        const match = path.match(/set-(\d+)-(\d+)/)!;
+        const locIdx = Number(match[1]);
+        const setIdx = Number(match[2]);
+        await delay((2 - locIdx) * 12 + (1 - setIdx) * 5);
+        return {
+          data: [{ id: `s-${locIdx}-${setIdx}`, attributes: { assetDeliveryState: { state: setIdx === 0 ? 'FAILED' : 'COMPLETE' } } }],
+        };
+      }
+      if (path.includes('/reviewSubmissions')) {
+        await delay(1);
+        return { data: [{ id: 'sub-1' }], included: [{ type: 'reviewSubmissionItems', id: 'i-1', relationships: {} }] };
+      }
+      throw new Error(`Unexpected path: ${path}`);
+    });
+
+    const res: any = await executePreflightTool('preflight__check_version', { app: 'Example' }, { http: { get } as any });
+    expect(res.ready).toBe(false);
+    expect(res.blocking.map((b: any) => b.problem)).toEqual([
+      'No description in 1 locale(s): en-US.',
+      'Screenshot placement p-0 in en-US failed.',
+      '1 screenshot(s) in en-US failed to deliver.',
+      'Screenshot placement p-1 in de-DE is still processing; Apple refuses the submission until it finishes. Check again later, and replace it if it stays stuck.',
+      '1 screenshot(s) in de-DE failed to deliver.',
+      'Screenshot placement p-2 in fr-FR failed.',
+      '1 screenshot(s) in fr-FR failed to deliver.',
+    ]);
+    expect(res.warnings).toEqual([
+      'No keywords in 1 locale(s): en-US. Apple accepts this; it costs search placement.',
+      `"What's New" is filled in for some locales and empty in 1: de-DE. Required only on an update, and inconsistent here.`,
+      'An open review submission exists with 1 item(s), and this version is not one of them.',
+    ]);
+  });
+
+  it('preflight__check_subscription bounds concurrency between 2 and 8 in group mode and single-subscription mode', async () => {
+    const subs = Array.from({ length: 10 }, (_, i) => catalogSubscription(`s${i + 1}`));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const baseHttp = catalogHttp({
+      '/v1/subscriptionGroups/g1/subscriptions': { data: subs },
+      ...Object.fromEntries(subs.map((s) => [
+        `/v1/subscriptions/${s.id}/planAvailabilities`,
+        { data: [{ id: `${s.id}-p1` }, { id: `${s.id}-p2` }, { id: `${s.id}-p3` }] },
+      ])),
+    });
+    const delayedHttp = {
+      get: vi.fn(async (path: string, params?: any) => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        try {
+          await delay(8);
+          return await baseHttp.get(path, params);
+        } finally {
+          inFlight--;
+        }
+      }),
+    } as any;
+
+    const groupRes: any = await executePreflightTool(subscriptionTool, { app: '1', group: 'g1' }, { http: delayedHttp });
+    expect(groupRes.group.ready).toBe(true);
+    expect(groupRes.subscriptions).toHaveLength(10);
+    expect(delayedHttp.get).toHaveBeenCalledTimes(85);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(8);
+
+    // Single-subscription mode across 12 groups.
+    inFlight = 0;
+    maxInFlight = 0;
+    const manyGroups = Array.from({ length: 12 }, (_, i) => catalogGroup(`g${i + 1}`));
+    const singleBase = catalogHttp({
+      '/v1/apps/1/subscriptionGroups': { data: manyGroups },
+      ...Object.fromEntries(manyGroups.map((g, i) => [
+        `/v1/subscriptionGroups/${g.id}/subscriptions`,
+        { data: i === 10 ? [catalogSubscription('target')] : [] },
+      ])),
+      '/v1/subscriptionGroups/g11/versions': { data: [{ id: 'gv11', attributes: { version: 1, state: 'PREPARE_FOR_SUBMISSION' } }] },
+      '/v1/subscriptionGroupVersions/gv11/localizations': { data: [groupLocale()] },
+    });
+    const singleHttp = {
+      get: vi.fn(async (path: string, params?: any) => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        try {
+          await delay(8);
+          return await singleBase.get(path, params);
+        } finally {
+          inFlight--;
+        }
+      }),
+    } as any;
+
+    const singleRes: any = await executePreflightTool(subscriptionTool, { app: '1', subscription: 'com.example.target' }, { http: singleHttp });
+    expect(singleRes.subscriptions[0].id).toBe('target');
+    expect(singleRes.subscriptions[0].ready).toBe(true);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(8);
+  });
+
+  it('preflight__check_subscription preserves deterministic order when later groups, subscriptions, plans, and branches resolve first', async () => {
+    // 1) Group mode: later subscriptions and faster branches (screenshot/prices/plans) resolve before versions/localizations.
+    const subs = [catalogSubscription('s1'), catalogSubscription('s2'), catalogSubscription('s3')];
+    const baseGroupHttp = catalogHttp({
+      '/v1/subscriptionGroups/g1/subscriptions': { data: subs, links: { next: '/more-subs' } },
+      '/v1/subscriptionGroupVersions/gv1/localizations': { data: [groupLocale('en-US')], links: { next: '/more-glocs' } },
+      '/v1/subscriptions/s1/versions': { data: [{ id: 'sv1', attributes: { version: 1, state: 'PREPARE_FOR_SUBMISSION' } }] },
+      '/v1/subscriptions/s2/versions': { data: [{ id: 'sv2', attributes: { version: 1, state: 'PREPARE_FOR_SUBMISSION' } }] },
+      '/v1/subscriptions/s3/versions': { data: [{ id: 'sv3', attributes: { version: 1, state: 'PREPARE_FOR_SUBMISSION' } }] },
+      '/v1/subscriptionVersions/sv1/localizations': { data: [], links: { next: '/more-slocs-1' } },
+      '/v1/subscriptionVersions/sv2/localizations': { data: [] },
+      '/v1/subscriptionVersions/sv3/localizations': { data: [] },
+      '/v1/subscriptions/s1/prices': { data: [], links: { next: '/more-prices-1' } },
+      '/v1/subscriptions/s2/prices': { data: [] },
+      '/v1/subscriptions/s3/prices': { data: [] },
+      '/v1/subscriptions/s1/planAvailabilities': { data: [{ id: 'p1' }, { id: 'p2' }], links: { next: '/more-plans-1' } },
+      '/v1/subscriptionPlanAvailabilities/p1/availableTerritories': { data: [], links: { next: '/more-t1' } },
+      '/v1/subscriptionPlanAvailabilities/p2/availableTerritories': { data: [], links: { next: '/more-t2' } },
+      '/v1/subscriptions/s1/appStoreReviewScreenshot': new AscApiError('missing', 404),
+      '/v1/subscriptions/s2/appStoreReviewScreenshot': { data: null },
+      '/v1/subscriptions/s3/appStoreReviewScreenshot': { data: null },
+    });
+    const outOfOrderGroupHttp = {
+      get: vi.fn(async (path: string, params?: any) => {
+        if (path.includes('/subscriptionGroups/g1/subscriptions')) await delay(25);
+        else if (path.includes('/subscriptions/s1/versions')) await delay(35);
+        else if (path.includes('/subscriptions/s2/versions')) await delay(18);
+        else if (path.includes('/subscriptions/s3/versions')) await delay(2);
+        else if (path.includes('/p1/availableTerritories')) await delay(25);
+        else if (path.includes('/p2/availableTerritories')) await delay(2);
+        else if (path.endsWith('/appStoreReviewScreenshot')) await delay(1);
+        else if (path.endsWith('/prices')) await delay(3);
+        return baseGroupHttp.get(path, params);
+      }),
+    } as any;
+
+    const groupRes: any = await executePreflightTool(subscriptionTool, { app: '1', group: 'g1' }, { http: outOfOrderGroupHttp });
+    expect(groupRes.subscriptions.map((s: any) => s.id)).toEqual(['s1', 's2', 's3']);
+    // Group truncation order: subscriptions before group localizations.
+    expect(groupRes.group.truncated).toEqual([
+      '/v1/subscriptionGroups/g1/subscriptions: truncated at one page (20 rows); additional rows were not inspected.',
+      '/v1/subscriptionGroupVersions/gv1/localizations: truncated at one page (200 rows); additional rows were not inspected.',
+    ]);
+    // Per-subscription truncation order: groupTruncated -> localizations -> prices -> planAvailabilities -> p1 -> p2.
+    expect(groupRes.subscriptions[0].truncated).toEqual([
+      '/v1/subscriptionGroups/g1/subscriptions: truncated at one page (20 rows); additional rows were not inspected.',
+      '/v1/subscriptionGroupVersions/gv1/localizations: truncated at one page (200 rows); additional rows were not inspected.',
+      '/v1/subscriptionVersions/sv1/localizations: truncated at one page (200 rows); additional rows were not inspected.',
+      '/v1/subscriptions/s1/prices: truncated at one page (1 rows); additional rows were not inspected.',
+      '/v1/subscriptions/s1/planAvailabilities: truncated at one page (5 rows); additional rows were not inspected.',
+      '/v1/subscriptionPlanAvailabilities/p1/availableTerritories: truncated at one page (1 rows); additional rows were not inspected.',
+      '/v1/subscriptionPlanAvailabilities/p2/availableTerritories: truncated at one page (1 rows); additional rows were not inspected.',
+    ]);
+    // Findings order within s2: localizations -> locale coverage -> price -> review screenshot (even though screenshot resolved first).
+    expect(groupRes.subscriptions[1].findings.map((f: any) => f.check)).toEqual([
+      'localizations',
+      'locale coverage',
+      'price',
+      'review screenshot',
+    ]);
+    // 404 on s1 review screenshot produced a missing screenshot finding.
+    expect(groupRes.subscriptions[0].findings.map((f: any) => f.check)).toEqual(['review screenshot']);
+
+    // 2) Single-subscription mode: later groups resolve before earlier groups; truncated and ambiguity IDs follow groups.rows order.
+    const groups = [catalogGroup('g1'), catalogGroup('g2'), catalogGroup('g3')];
+    const baseSingleHttp = catalogHttp({
+      '/v1/apps/1/subscriptionGroups': { data: groups },
+      '/v1/subscriptionGroups/g1/subscriptions': { data: [catalogSubscription('s1')], links: { next: '/more-g1' } },
+      '/v1/subscriptionGroups/g2/subscriptions': { data: [], links: { next: '/more-g2' } },
+      '/v1/subscriptionGroups/g3/subscriptions': { data: [catalogSubscription('s3')], links: { next: '/more-g3' } },
+    });
+    const outOfOrderSingleHttp = {
+      get: vi.fn(async (path: string, params?: any) => {
+        if (path.includes('/g1/subscriptions')) await delay(30);
+        else if (path.includes('/g2/subscriptions')) await delay(15);
+        else if (path.includes('/g3/subscriptions')) await delay(2);
+        return baseSingleHttp.get(path, params);
+      }),
+    } as any;
+
+    // Ambiguous name 'Monthly' matches s1 (g1) and s3 (g3) — IDs must be listed in groups.rows order (s1, s3).
+    await expect(executePreflightTool(subscriptionTool, { app: '1', subscription: 'Monthly' }, { http: outOfOrderSingleHttp }))
+      .rejects.toThrow('"Monthly" is ambiguous: s1, s3.');
+
+    // Exact productId lookup succeeds and reports truncated notes in groups.rows order (g1, g2, g3).
+    const singleRes: any = await executePreflightTool(subscriptionTool, { app: '1', subscription: 'com.example.s1' }, { http: outOfOrderSingleHttp });
+    expect(singleRes.truncated).toEqual([
+      '/v1/subscriptionGroups/g1/subscriptions: truncated at one page (50 rows); additional rows were not inspected.',
+      '/v1/subscriptionGroups/g2/subscriptions: truncated at one page (50 rows); additional rows were not inspected.',
+      '/v1/subscriptionGroups/g3/subscriptions: truncated at one page (50 rows); additional rows were not inspected.',
+    ]);
+  });
+
+  it('propagates 401, 403, 429, and 500 on appStoreReviewScreenshot while treating 404 as absence under concurrent execution', async () => {
+    const subs = [catalogSubscription('s1'), catalogSubscription('s2')];
+    for (const status of [401, 403, 429, 500]) {
+      const error = new AscApiError(`API failure ${status}`, status);
+      const base = catalogHttp({
+        '/v1/subscriptionGroups/g1/subscriptions': { data: subs },
+        '/v1/subscriptions/s1/appStoreReviewScreenshot': new AscApiError('missing', 404),
+        '/v1/subscriptions/s2/appStoreReviewScreenshot': error,
+      });
+      const http = {
+        get: vi.fn(async (path: string, params?: any) => {
+          await delay(5);
+          return base.get(path, params);
+        }),
+      } as any;
+      await expect(executePreflightTool(subscriptionTool, { app: '1', group: 'g1' }, { http })).rejects.toBe(error);
+    }
+  });
+});

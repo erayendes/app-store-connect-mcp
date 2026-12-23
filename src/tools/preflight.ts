@@ -267,6 +267,31 @@ export function pickVersion(appName: string, all: any[], wanted?: string, platfo
   return version;
 }
 
+const MAX_CONCURRENT_REQUESTS = 8;
+
+function createConcurrencyLimiter(maxConcurrent = MAX_CONCURRENT_REQUESTS) {
+  const cap = Math.max(1, maxConcurrent);
+  let inFlight = 0;
+  const queue: Array<() => void> = [];
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (inFlight >= cap) {
+      await new Promise<void>((resolve) => queue.push(resolve));
+    } else {
+      inFlight++;
+    }
+    try {
+      return await fn();
+    } finally {
+      const next = queue.shift();
+      if (next) {
+        next();
+      } else {
+        inFlight--;
+      }
+    }
+  };
+}
+
 interface Gap {
   check: string;
   problem: string;
@@ -424,18 +449,89 @@ export async function executePreflightTool(
     }
   }
 
+  // --- localizations, screenshots & open review submission -----------------
+  // Start reviewSubmissions concurrently with localizations and evaluate each
+  // locale's placements and legacy screenshot sets under one shared limiter,
+  // then merge findings and warnings in original deterministic order.
+  const limit = createConcurrencyLimiter();
+  const limitedGet = (path: string, params?: Query) => limit(() => http.get(path, params));
+
+  const [{ localizations, localeResults }, submissions] = await Promise.all([
+    (async () => {
+      const locs: any = await limitedGet(
+        `/v1/appStoreVersions/${encodeURIComponent(version.id)}/appStoreVersionLocalizations`,
+        {
+          'fields[appStoreVersionLocalizations]': 'locale,description,keywords,whatsNew,appScreenshotSets',
+          include: 'appScreenshotSets',
+          'fields[appScreenshotSets]': 'screenshotDisplayType',
+          limit: 200,
+        }
+      );
+      const localizations = (locs?.data ?? []) as any[];
+      const localeResults = await Promise.all(
+        localizations.map(async (loc) => {
+          const [placementsRes, setResults] = await Promise.all([
+            (async () => {
+              let placementImages = 0;
+              const placementBlocking: Gap[] = [];
+              const path = mediaPath(MEDIA_TARGETS.version.placements, loc.id);
+              let next: string | undefined = path;
+              const seen = new Set<string>();
+              let inspected = 0, total = 0;
+              for (let page = 0; next && page < 10; page++) {
+                if (seen.has(next)) throw new AscApiError('Screenshot placements response has a repeated cursor.', 0);
+                seen.add(next);
+                const placements: any = await limitedGet(next, page === 0 ? { include: 'image', limit: 200 } : undefined);
+                if (!Array.isArray(placements?.data)) throw new AscApiError('Screenshot placements response is missing.', 0);
+                inspected += placements.data.length;
+                total = Math.max(total, Number(placements.meta?.paging?.total ?? 0));
+                for (const p of placements.data) {
+                  if (!['APP_SCREENSHOT', 'IMESSAGE_APP_SCREENSHOT'].includes(p.attributes?.placementType) || !p.relationships?.image?.data?.id) continue;
+                  const asset = (placements.included ?? []).find((a: any) => a.type === 'appAssetLibraryImages' && a.id === p.relationships.image.data.id);
+                  placementImages++;
+                  if (p.attributes?.state === 'FAILED' || asset?.attributes?.state === 'FAILED') placementBlocking.push({
+                    check: 'screenshots', problem: `Screenshot placement ${p.id} in ${loc.attributes?.locale} failed.`, fixWith: MEDIA_NAMES.upload,
+                  });
+                  // Apple answers a submission with 409 while any placement is still processing.
+                  else if (p.attributes?.state === 'ASSET_PROCESSING' || ['AWAITING_UPLOAD', 'UPLOAD_COMPLETE'].includes(asset?.attributes?.state)) placementBlocking.push({
+                    check: 'screenshots', problem: `Screenshot placement ${p.id} in ${loc.attributes?.locale} is still processing; Apple refuses the submission until it finishes. Check again later, and replace it if it stays stuck.`, fixWith: MEDIA_NAMES.list,
+                  });
+                }
+                next = placements.links?.next || undefined;
+              }
+              if (next || total > inspected) throw new AscApiError('Screenshot placements response is truncated; cannot check readiness.', 0);
+              return { placementImages, placementBlocking };
+            })(),
+            Promise.all(
+              (loc.relationships?.appScreenshotSets?.data ?? []).map(async (ref: any) => {
+                const shots: any = await limitedGet(`/v1/appScreenshotSets/${encodeURIComponent(ref.id)}/appScreenshots`, {
+                  'fields[appScreenshots]': 'assetDeliveryState', limit: 50,
+                });
+                const count = (shots?.data ?? []).length;
+                const failed = (shots?.data ?? []).filter((s: any) => s.attributes?.assetDeliveryState?.state === 'FAILED').length;
+                return { count, failed };
+              })
+            ),
+          ]);
+          const localBlocking: Gap[] = [...placementsRes.placementBlocking];
+          let localImages = placementsRes.placementImages;
+          for (const setRes of setResults) {
+            localImages += setRes.count;
+            if (setRes.failed) localBlocking.push({ check: 'screenshots', problem: `${setRes.failed} screenshot(s) in ${loc.attributes?.locale} failed to deliver.`, fixWith: MEDIA_NAMES.upload });
+          }
+          return { localImages, localBlocking };
+        })
+      );
+      return { localizations, localeResults };
+    })(),
+    limitedGet(
+      `/v1/apps/${encodeURIComponent(app.id)}/reviewSubmissions`,
+      { 'filter[state]': 'READY_FOR_REVIEW', include: 'items', limit: 5 }
+    ) as Promise<any>,
+  ]);
+
   // --- localizations -------------------------------------------------------
   checked.push('every locale has a description and keywords');
-  const locs: any = await http.get(
-    `/v1/appStoreVersions/${encodeURIComponent(version.id)}/appStoreVersionLocalizations`,
-    {
-      'fields[appStoreVersionLocalizations]': 'locale,description,keywords,whatsNew,appScreenshotSets',
-      include: 'appScreenshotSets',
-      'fields[appScreenshotSets]': 'screenshotDisplayType',
-      limit: 200,
-    }
-  );
-  const localizations = (locs?.data ?? []) as any[];
   const emptyDescription = localizations
     .filter((l) => !String(l.attributes?.description ?? '').trim())
     .map((l) => l.attributes?.locale);
@@ -470,44 +566,10 @@ export async function executePreflightTool(
   checked.push('screenshots exist');
   let images = 0;
   let carrying = 0;
-  for (const loc of localizations) {
-    let localImages = 0;
-    const path = mediaPath(MEDIA_TARGETS.version.placements, loc.id);
-    let next: string | undefined = path;
-    const seen = new Set<string>();
-    let inspected = 0, total = 0;
-    for (let page = 0; next && page < 10; page++) {
-      if (seen.has(next)) throw new AscApiError('Screenshot placements response has a repeated cursor.', 0);
-      seen.add(next);
-      const placements: any = await http.get(next, page === 0 ? { include: 'image', limit: 200 } : undefined);
-      if (!Array.isArray(placements?.data)) throw new AscApiError('Screenshot placements response is missing.', 0);
-      inspected += placements.data.length;
-      total = Math.max(total, Number(placements.meta?.paging?.total ?? 0));
-      for (const p of placements.data) {
-        if (!['APP_SCREENSHOT', 'IMESSAGE_APP_SCREENSHOT'].includes(p.attributes?.placementType) || !p.relationships?.image?.data?.id) continue;
-        const asset = (placements.included ?? []).find((a: any) => a.type === 'appAssetLibraryImages' && a.id === p.relationships.image.data.id);
-        localImages++;
-        if (p.attributes?.state === 'FAILED' || asset?.attributes?.state === 'FAILED') blocking.push({
-          check: 'screenshots', problem: `Screenshot placement ${p.id} in ${loc.attributes?.locale} failed.`, fixWith: MEDIA_NAMES.upload,
-        });
-        // Apple answers a submission with 409 while any placement is still processing.
-        else if (p.attributes?.state === 'ASSET_PROCESSING' || ['AWAITING_UPLOAD', 'UPLOAD_COMPLETE'].includes(asset?.attributes?.state)) blocking.push({
-          check: 'screenshots', problem: `Screenshot placement ${p.id} in ${loc.attributes?.locale} is still processing; Apple refuses the submission until it finishes. Check again later, and replace it if it stays stuck.`, fixWith: MEDIA_NAMES.list,
-        });
-      }
-      next = placements.links?.next || undefined;
-    }
-    if (next || total > inspected) throw new AscApiError('Screenshot placements response is truncated; cannot check readiness.', 0);
-    for (const ref of loc.relationships?.appScreenshotSets?.data ?? []) {
-      const shots: any = await http.get(`/v1/appScreenshotSets/${encodeURIComponent(ref.id)}/appScreenshots`, {
-        'fields[appScreenshots]': 'assetDeliveryState', limit: 50,
-      });
-      localImages += (shots?.data ?? []).length;
-      const failed = (shots?.data ?? []).filter((s: any) => s.attributes?.assetDeliveryState?.state === 'FAILED').length;
-      if (failed) blocking.push({ check: 'screenshots', problem: `${failed} screenshot(s) in ${loc.attributes?.locale} failed to deliver.`, fixWith: MEDIA_NAMES.upload });
-    }
-    images += localImages;
-    if (localImages) carrying++;
+  for (const res of localeResults) {
+    blocking.push(...res.localBlocking);
+    images += res.localImages;
+    if (res.localImages) carrying++;
   }
   if (!images) blocking.push({ check: 'screenshots', problem: 'No locale has screenshot images in sets or asset library placements.', fixWith: MEDIA_NAMES.upload });
   if (carrying && carrying < localizations.length) warnings.push(`${carrying} of ${localizations.length} locales carry their own screenshots; the rest inherit from the primary locale.`);
@@ -517,10 +579,6 @@ export async function executePreflightTool(
   // subscription or in-app purchase that the release depends on is the failure
   // this catches: both halves look complete on their own.
   checked.push('open review submission contents');
-  const submissions: any = await http.get(
-    `/v1/apps/${encodeURIComponent(app.id)}/reviewSubmissions`,
-    { 'filter[state]': 'READY_FOR_REVIEW', include: 'items', limit: 5 }
-  );
   const open = (submissions?.data ?? [])[0];
   if (open) {
     const items = (submissions?.included ?? []).filter((i: any) => i.type === 'reviewSubmissionItems');
@@ -594,15 +652,17 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
   }
   const app = await resolveApp(http, args.app);
   const truncated: string[] = [];
+  const limit = createConcurrencyLimiter();
+  const limitedGet = (path: string, params?: Query) => limit(() => http.get(path, params));
 
   // Presence is conclusive after one row. Other checks need every row within
   // their cap; an empty partial page cannot establish absence in either case.
-  const page = async (path: string, limit: number, notes: string[], params: Record<string, string> = {}, presenceOnly = false) => {
-    const res: any = await http.get(path, { ...params, limit });
-    const rows: any[] = (res?.data ?? []).slice(0, limit);
+  const page = async (path: string, limitCount: number, notes: string[], params: Record<string, string> = {}, presenceOnly = false) => {
+    const res: any = await limitedGet(path, { ...params, limit: limitCount });
+    const rows: any[] = (res?.data ?? []).slice(0, limitCount);
     const more = Boolean(res?.links?.next) || Number(res?.meta?.paging?.total ?? 0) > rows.length ||
-      (res?.data ?? []).length > limit;
-    if (more && !(presenceOnly && rows.length)) notes.push(`${path}: truncated at one page (${limit} rows); additional rows were not inspected.`);
+      (res?.data ?? []).length > limitCount;
+    if (more && !(presenceOnly && rows.length)) notes.push(`${path}: truncated at one page (${limitCount} rows); additional rows were not inspected.`);
     return { rows, more };
   };
   const groups = await page(`/v1/apps/${encodeURIComponent(app.id)}/subscriptionGroups`, 20, truncated, {
@@ -623,40 +683,11 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
     }
     return hits[0];
   };
-  const fields = 'name,productId,state,subscriptionPeriod,familySharable,reviewNote';
-  let group: any;
-  let selected: any[];
-  let subscriptionsTruncated = false;
-  const groupTruncated: string[] = [];
-  const versionStates = new Map<string, Array<{ id: string; number: number; state: string }>>();
-  if (groupMode) {
-    group = choose(groups.rows.filter((g) => g.id === wanted || same(g.attributes?.referenceName)), 'group', groups.more);
-    const subs = await page(`/v1/subscriptionGroups/${encodeURIComponent(group.id)}/subscriptions`, 20, groupTruncated, {
-      'fields[subscriptions]': fields,
-    });
-    selected = subs.rows;
-    subscriptionsTruncated = subs.more;
-  } else {
-    const matches: any[] = [];
-    for (const g of groups.rows) {
-      const subs = await page(`/v1/subscriptionGroups/${encodeURIComponent(g.id)}/subscriptions`, 50, truncated, {
-        'fields[subscriptions]': fields,
-      });
-      for (const sub of subs.rows) {
-        if (sub.id === wanted || sub.attributes?.productId === wanted || same(sub.attributes?.name)) {
-          matches.push({ ...sub, catalogGroup: g });
-        }
-      }
-    }
-    const sub = choose(matches, 'subscription', truncated.length > 0);
-    group = sub.catalogGroup;
-    selected = [sub];
-  }
 
   // Apple 4.4.1 moved editable group localization to a version resource.
   const selectDraft = async (path: string, kind: string, notes: string[], explicit?: string) => {
     const versions = await page(path, 100, notes, { [`fields[${kind}]`]: 'version,state' });
-    versionStates.set(path, versions.rows.map((v) => ({ id: String(v.id), number: Number(v.attributes?.version), state: String(v.attributes?.state ?? 'UNKNOWN') })));
+    const allVersions = versions.rows.map((v) => ({ id: String(v.id), number: Number(v.attributes?.version), state: String(v.attributes?.state ?? 'UNKNOWN') }));
     // These enums also contain rejected and queued versions. They are existing
     // drafts/submissions, not permission to create another undeletable draft.
     const editable = versions.rows.filter((v) => ['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED', 'REJECTED'].includes(v.attributes?.state));
@@ -665,20 +696,80 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
       const found = versions.rows.find((v) => v.id === explicit);
       if (!found && versions.more) throw new AscApiError(`Version ${explicit} may be beyond the inspected page; cannot verify ownership.`, 0);
       if (!found) throw new AscApiError(`Version ${explicit} does not belong to this product.`, 0);
-      return found;
+      return { draft: found, allVersions };
     }
     if (versions.more) throw new AscApiError(`Version list for ${path} was truncated; cannot choose a draft safely.`, 0);
     if (editable.length > 1) throw new AscApiError(`Multiple editable ${kind} drafts: ${editable.map((v) => v.id).join(', ')}. ${kind === 'subscriptionGroupVersions' ? 'Resolve the duplicate group drafts in App Store Connect before checking this group.' : 'Pass version_id.'}`, 0);
-    return editable[0] ?? pending[0];
+    return { draft: editable[0] ?? pending[0], allVersions };
   };
-  const groupVersion = await selectDraft(`/v1/subscriptionGroups/${encodeURIComponent(group.id)}/versions`, 'subscriptionGroupVersions', groupTruncated);
-  const groupLocs = groupVersion
-    ? await page(`/v1/subscriptionGroupVersions/${encodeURIComponent(groupVersion.id)}/localizations`, 200, groupTruncated, {
-      'fields[subscriptionGroupLocalizations]': 'locale,name',
-    })
-    : { rows: [], more: false };
+
+  const fetchGroupMeta = async (groupId: string, notes: string[]) => {
+    const { draft: groupVersion, allVersions: groupVersions } = await selectDraft(
+      `/v1/subscriptionGroups/${encodeURIComponent(groupId)}/versions`,
+      'subscriptionGroupVersions',
+      notes
+    );
+    const groupLocs = groupVersion
+      ? await page(`/v1/subscriptionGroupVersions/${encodeURIComponent(groupVersion.id)}/localizations`, 200, notes, {
+        'fields[subscriptionGroupLocalizations]': 'locale,name',
+      })
+      : { rows: [], more: false };
+    return { groupVersion, groupVersions, groupLocs };
+  };
+
+  const fields = 'name,productId,state,subscriptionPeriod,familySharable,reviewNote';
+  let group: any;
+  let selected: any[];
+  let subscriptionsTruncated = false;
+  let groupVersion: any;
+  let groupVersions: Array<{ id: string; number: number; state: string }>;
+  let groupLocs: { rows: any[]; more: boolean };
+  const groupTruncated: string[] = [];
+
+  if (groupMode) {
+    group = choose(groups.rows.filter((g) => g.id === wanted || same(g.attributes?.referenceName)), 'group', groups.more);
+    const subsNotes: string[] = [];
+    const groupMetaNotes: string[] = [];
+    const [subs, groupMeta] = await Promise.all([
+      page(`/v1/subscriptionGroups/${encodeURIComponent(group.id)}/subscriptions`, 20, subsNotes, {
+        'fields[subscriptions]': fields,
+      }),
+      fetchGroupMeta(group.id, groupMetaNotes),
+    ]);
+    groupTruncated.push(...subsNotes, ...groupMetaNotes);
+    selected = subs.rows;
+    subscriptionsTruncated = subs.more;
+    groupVersion = groupMeta.groupVersion;
+    groupVersions = groupMeta.groupVersions;
+    groupLocs = groupMeta.groupLocs;
+  } else {
+    const groupScans = await Promise.all(
+      groups.rows.map(async (g) => {
+        const scanNotes: string[] = [];
+        const subs = await page(`/v1/subscriptionGroups/${encodeURIComponent(g.id)}/subscriptions`, 50, scanNotes, {
+          'fields[subscriptions]': fields,
+        });
+        const groupMatches = subs.rows
+          .filter((sub) => sub.id === wanted || sub.attributes?.productId === wanted || same(sub.attributes?.name))
+          .map((sub) => ({ ...sub, catalogGroup: g }));
+        return { groupMatches, scanNotes };
+      })
+    );
+    const matches: any[] = [];
+    for (const scan of groupScans) {
+      truncated.push(...scan.scanNotes);
+      matches.push(...scan.groupMatches);
+    }
+    const sub = choose(matches, 'subscription', truncated.length > 0);
+    group = sub.catalogGroup;
+    selected = [sub];
+    const groupMeta = await fetchGroupMeta(group.id, groupTruncated);
+    groupVersion = groupMeta.groupVersion;
+    groupVersions = groupMeta.groupVersions;
+    groupLocs = groupMeta.groupLocs;
+  }
+
   const groupFindings: SubscriptionFinding[] = [];
-  const groupVersions = versionStates.get(`/v1/subscriptionGroups/${encodeURIComponent(group.id)}/versions`) ?? [];
   const approvedGroupExists = groupVersions.some((v) => APPROVED_STATES.has(v.state));
   if (!groupVersion && !approvedGroupExists) {
     groupFindings.push({ check: 'group version', severity: 'blocking', problem: 'The group has no editable draft version; in-review and approved versions are separate.', fixWith: 'sub_group_vers__create' });
@@ -698,95 +789,135 @@ async function checkSubscription(args: Record<string, unknown>, http: AscHttpCli
     groupFindings.push({ check: 'subscriptions', severity: 'blocking', problem: 'The subscription group has no subscriptions.', fixWith: 'subs__create' });
   }
 
-  const subscriptions = [];
-  for (const sub of selected) {
-    const findings: SubscriptionFinding[] = [...groupFindings];
-    const notes: string[] = [...groupTruncated];
-    const add = (check: string, severity: SubscriptionFinding['severity'], problem: string, fixWith: string) =>
-      findings.push({ check, severity, problem, fixWith });
+  const subscriptions = await Promise.all(selected.map(async (sub) => {
+    const attrFindings: SubscriptionFinding[] = [];
     const base = `/v1/subscriptions/${encodeURIComponent(sub.id)}`;
     const a = sub.attributes ?? {};
     for (const field of ['name', 'productId', 'subscriptionPeriod']) {
       if (!String(a[field] ?? '').trim()) {
-        add(field, 'blocking', `Subscription ${field} is missing.`, field === 'productId' ? 'subs__create' : 'subs__update');
+        attrFindings.push({ check: field, severity: 'blocking', problem: `Subscription ${field} is missing.`, fixWith: field === 'productId' ? 'subs__create' : 'subs__update' });
       }
     }
     // False is a valid answer. Neither family sharing nor review notes is
     // required by the create schema, so absence alone is only a warning.
-    if (a.familySharable == null) add('family sharing', 'warning', 'Subscription familySharable is unset.', 'subs__update');
-    if (!String(a.reviewNote ?? '').trim()) add('review note', 'warning', 'Subscription reviewNote is empty.', 'subs__update');
+    if (a.familySharable == null) attrFindings.push({ check: 'family sharing', severity: 'warning', problem: 'Subscription familySharable is unset.', fixWith: 'subs__update' });
+    if (!String(a.reviewNote ?? '').trim()) attrFindings.push({ check: 'review note', severity: 'warning', problem: 'Subscription reviewNote is empty.', fixWith: 'subs__update' });
 
-    const selectedVersion = await selectDraft(`${base}/versions`, 'subscriptionVersions', notes,
-      typeof args.version_id === 'string' ? args.version_id : undefined);
-    if (!selectedVersion) {
-      add('version', 'blocking', 'No editable draft version; in-review and approved versions are reported separately.', 'sub_vers__create');
-    } else if (!['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED'].includes(selectedVersion.attributes?.state)) {
-      add('version state', 'blocking', `Version ${selectedVersion.id} is ${selectedVersion.attributes?.state}. Resolve the rejection or wait for review in App Store Connect; reuse this version.`, 'sub_vers__get');
-    }
-    const locs = selectedVersion
-      ? await page(`/v1/subscriptionVersions/${encodeURIComponent(selectedVersion.id)}/localizations`, 200, notes, {
-        'fields[subscriptionLocalizations]': 'locale,name,description',
-      })
-      : { rows: [], more: false };
-    if (selectedVersion && !locs.rows.length && !locs.more) {
-      add('localizations', 'blocking', 'The subscription draft has no localization with a display name and description.', 'sub_locs_v2__create');
-    }
-    for (const loc of locs.rows) {
-      const missing = ['name', 'description'].filter((f) => !String(loc.attributes?.[f] ?? '').trim());
-      if (missing.length) add('localizations', 'blocking', `Localization ${loc.attributes?.locale ?? loc.id} is missing ${missing.join(' and ')}.`, 'sub_locs_v2__update');
-    }
-    if (selectedVersion && !locs.more) {
-      const locales = new Set(locs.rows.map((l) => l.attributes?.locale));
-      const missing = [...new Set(groupLocs.rows.map((l) => l.attributes?.locale))].filter((l) => l && !locales.has(l));
-      if (missing.length) add('locale coverage', 'warning', `Group locales missing on the subscription: ${missing.join(', ')}.`, 'sub_locs_v2__create');
-    }
+    const [versionRes, pricesRes, plansRes, screenshotRes] = await Promise.all([
+      (async () => {
+        const branchFindings: SubscriptionFinding[] = [];
+        const branchNotes: string[] = [];
+        const { draft: selectedVersion, allVersions } = await selectDraft(
+          `${base}/versions`,
+          'subscriptionVersions',
+          branchNotes,
+          typeof args.version_id === 'string' ? args.version_id : undefined
+        );
+        if (!selectedVersion) {
+          branchFindings.push({ check: 'version', severity: 'blocking', problem: 'No editable draft version; in-review and approved versions are reported separately.', fixWith: 'sub_vers__create' });
+        } else if (!['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED'].includes(selectedVersion.attributes?.state)) {
+          branchFindings.push({ check: 'version state', severity: 'blocking', problem: `Version ${selectedVersion.id} is ${selectedVersion.attributes?.state}. Resolve the rejection or wait for review in App Store Connect; reuse this version.`, fixWith: 'sub_vers__get' });
+        }
+        const locs = selectedVersion
+          ? await page(`/v1/subscriptionVersions/${encodeURIComponent(selectedVersion.id)}/localizations`, 200, branchNotes, {
+            'fields[subscriptionLocalizations]': 'locale,name,description',
+          })
+          : { rows: [], more: false };
+        if (selectedVersion && !locs.rows.length && !locs.more) {
+          branchFindings.push({ check: 'localizations', severity: 'blocking', problem: 'The subscription draft has no localization with a display name and description.', fixWith: 'sub_locs_v2__create' });
+        }
+        for (const loc of locs.rows) {
+          const missing = ['name', 'description'].filter((f) => !String(loc.attributes?.[f] ?? '').trim());
+          if (missing.length) branchFindings.push({ check: 'localizations', severity: 'blocking', problem: `Localization ${loc.attributes?.locale ?? loc.id} is missing ${missing.join(' and ')}.`, fixWith: 'sub_locs_v2__update' });
+        }
+        if (selectedVersion && !locs.more) {
+          const locales = new Set(locs.rows.map((l) => l.attributes?.locale));
+          const missing = [...new Set(groupLocs.rows.map((l) => l.attributes?.locale))].filter((l) => l && !locales.has(l));
+          if (missing.length) branchFindings.push({ check: 'locale coverage', severity: 'warning', problem: `Group locales missing on the subscription: ${missing.join(', ')}.`, fixWith: 'sub_locs_v2__create' });
+        }
+        return { selectedVersion, allVersions, findings: branchFindings, notes: branchNotes };
+      })(),
+      (async () => {
+        const branchFindings: SubscriptionFinding[] = [];
+        const branchNotes: string[] = [];
+        const prices = await page(`${base}/prices`, 1, branchNotes, { 'fields[subscriptionPrices]': 'startDate' }, true);
+        if (!prices.rows.length && !prices.more) branchFindings.push({ check: 'price', severity: 'blocking', problem: 'The subscription has no price in any territory.', fixWith: 'sub_prices__create' });
+        return { findings: branchFindings, notes: branchNotes };
+      })(),
+      (async () => {
+        const branchFindings: SubscriptionFinding[] = [];
+        const branchNotes: string[] = [];
+        const plans = await page(`${base}/planAvailabilities`, 5, branchNotes, { 'fields[subscriptionPlanAvailabilities]': 'planType' });
+        if (!plans.rows.length && !plans.more) {
+          branchFindings.push({ check: 'availability', severity: 'blocking', problem: 'The subscription has no plan availability.', fixWith: 'sub_plan_avails__create' });
+        } else if (plans.rows.length) {
+          const territoryResults = await Promise.all(
+            plans.rows.map(async (plan) => {
+              const planNotes: string[] = [];
+              const territories = await page(`/v1/subscriptionPlanAvailabilities/${encodeURIComponent(plan.id)}/availableTerritories`, 1, planNotes, {}, true);
+              return { hasTerritory: territories.rows.length > 0, more: territories.more, notes: planNotes };
+            })
+          );
+          let hasTerritory = false;
+          let incomplete = plans.more;
+          for (const t of territoryResults) {
+            branchNotes.push(...t.notes);
+            hasTerritory ||= t.hasTerritory;
+            incomplete ||= t.more;
+          }
+          if (!hasTerritory && !incomplete) branchFindings.push({ check: 'territories', severity: 'blocking', problem: 'No subscription plan availability has an available territory.', fixWith: 'sub_plan_avails__available_terrs__replace' });
+        }
+        return { findings: branchFindings, notes: branchNotes };
+      })(),
+      (async () => {
+        const branchFindings: SubscriptionFinding[] = [];
+        let screenshot: any;
+        try {
+          screenshot = await limitedGet(`${base}/appStoreReviewScreenshot`, {
+            'fields[subscriptionAppStoreReviewScreenshots]': 'assetDeliveryState',
+          });
+        } catch (err) {
+          // Apple can represent an absent to-one relation with 404 or data:null.
+          // Permission, network and server failures must remain errors, not gaps.
+          if (!(err instanceof AscApiError) || err.status !== 404) throw err;
+        }
+        if (!screenshot?.data) branchFindings.push({ check: 'review screenshot', severity: 'blocking', problem: 'The subscription has no App Store review screenshot. Upload with target subscription_review_screenshot and page_id set to the subscription ID.', fixWith: 'media__upload' });
+        else if (screenshot.data.attributes?.assetDeliveryState?.state === 'FAILED') {
+          branchFindings.push({ check: 'review screenshot', severity: 'blocking', problem: 'The App Store review screenshot failed asset delivery. Upload with target subscription_review_screenshot and page_id set to the subscription ID.', fixWith: 'media__upload' });
+        }
+        return { findings: branchFindings };
+      })(),
+    ]);
 
-    const prices = await page(`${base}/prices`, 1, notes, { 'fields[subscriptionPrices]': 'startDate' }, true);
-    if (!prices.rows.length && !prices.more) add('price', 'blocking', 'The subscription has no price in any territory.', 'sub_prices__create');
-
-    const plans = await page(`${base}/planAvailabilities`, 5, notes, { 'fields[subscriptionPlanAvailabilities]': 'planType' });
-    if (!plans.rows.length && !plans.more) {
-      add('availability', 'blocking', 'The subscription has no plan availability.', 'sub_plan_avails__create');
-    } else if (plans.rows.length) {
-      let hasTerritory = false;
-      let incomplete = plans.more;
-      for (const plan of plans.rows) {
-        const territories = await page(`/v1/subscriptionPlanAvailabilities/${encodeURIComponent(plan.id)}/availableTerritories`, 1, notes, {}, true);
-        hasTerritory ||= territories.rows.length > 0;
-        incomplete ||= territories.more;
-      }
-      if (!hasTerritory && !incomplete) add('territories', 'blocking', 'No subscription plan availability has an available territory.', 'sub_plan_avails__available_terrs__replace');
-    }
-
-    let screenshot: any;
-    try {
-      screenshot = await http.get(`${base}/appStoreReviewScreenshot`, {
-        'fields[subscriptionAppStoreReviewScreenshots]': 'assetDeliveryState',
-      });
-    } catch (err) {
-      // Apple can represent an absent to-one relation with 404 or data:null.
-      // Permission, network and server failures must remain errors, not gaps.
-      if (!(err instanceof AscApiError) || err.status !== 404) throw err;
-    }
-    if (!screenshot?.data) add('review screenshot', 'blocking', 'The subscription has no App Store review screenshot. Upload with target subscription_review_screenshot and page_id set to the subscription ID.', 'media__upload');
-    else if (screenshot.data.attributes?.assetDeliveryState?.state === 'FAILED') {
-      add('review screenshot', 'blocking', 'The App Store review screenshot failed asset delivery. Upload with target subscription_review_screenshot and page_id set to the subscription ID.', 'media__upload');
-    }
-    subscriptions.push({
+    const findings: SubscriptionFinding[] = [
+      ...groupFindings,
+      ...attrFindings,
+      ...versionRes.findings,
+      ...pricesRes.findings,
+      ...plansRes.findings,
+      ...screenshotRes.findings,
+    ];
+    const notes: string[] = [
+      ...groupTruncated,
+      ...versionRes.notes,
+      ...pricesRes.notes,
+      ...plansRes.notes,
+    ];
+    return {
       id: String(sub.id), productId: String(a.productId ?? ''), name: String(a.name ?? ''),
       state: String(a.state ?? 'UNKNOWN'),
-      version: selectedVersion ? { id: String(selectedVersion.id), number: Number(selectedVersion.attributes?.version), state: String(selectedVersion.attributes?.state) } : null,
-      otherVersions: (versionStates.get(`${base}/versions`) ?? []).filter((v) => v.id !== selectedVersion?.id),
+      version: versionRes.selectedVersion ? { id: String(versionRes.selectedVersion.id), number: Number(versionRes.selectedVersion.attributes?.version), state: String(versionRes.selectedVersion.attributes?.state) } : null,
+      otherVersions: versionRes.allVersions.filter((v) => v.id !== versionRes.selectedVersion?.id),
       ready: !findings.some((f) => f.severity === 'blocking') && !notes.length && !truncated.length,
       findings, truncated: notes,
-    });
-  }
+    };
+  }));
   return {
     app: `${app.name} (${app.id})`, subscriptions,
     ...(groupMode ? { group: {
       id: String(group.id), referenceName: String(group.attributes?.referenceName ?? ''),
       version: groupVersion ? { id: String(groupVersion.id), number: Number(groupVersion.attributes?.version), state: String(groupVersion.attributes?.state) } : null,
-      otherVersions: (versionStates.get(`/v1/subscriptionGroups/${encodeURIComponent(group.id)}/versions`) ?? []).filter((v) => v.id !== groupVersion?.id),
+      otherVersions: groupVersions.filter((v) => v.id !== groupVersion?.id),
       ready: !groupFindings.some((f) => f.severity === 'blocking') && subscriptions.every((s) => s.ready) && !groupTruncated.length && !truncated.length,
       checkedSubscriptions: subscriptions.length, findings: groupFindings, truncated: groupTruncated,
     } } : {}),
