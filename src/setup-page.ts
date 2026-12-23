@@ -124,7 +124,7 @@ label.field .hint { font-weight: 400; color: var(--fg-muted); }
 textarea.input { height: auto; min-height: calc(var(--sp-6) * 3); padding: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-label); resize: vertical; }
 .drop { border: 1px dashed var(--border-control); border-radius: var(--r-md); padding: var(--sp-4); text-align: center;
   color: var(--fg-muted); background: var(--bg); cursor: pointer; font-size: var(--fs-ui); }
-.drop:hover, .drop.over { border-color: var(--border-hover); background: var(--bg-hover); }
+.drop:hover, .drop.over { border-color: var(--fg-secondary); background: var(--bg-hover); }
 .drop.has { border-style: solid; color: var(--fg); }
 .drop.locked { cursor: default; pointer-events: none; }
 

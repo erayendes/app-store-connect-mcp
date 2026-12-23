@@ -364,7 +364,7 @@ textarea:focus-visible,
 }
 .btn-secondary:hover {
   background: var(--bg-active);
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .btn-success {
   background: var(--green-bg);
@@ -457,7 +457,7 @@ textarea:focus-visible,
 }
 .select:hover {
   background-color: var(--bg-active);
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .select:focus-visible {
   border-color: var(--accent);
@@ -517,7 +517,7 @@ textarea:focus-visible,
   color: var(--fg-faint);
 }
 .input:hover {
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .input:focus-visible {
   border-color: var(--accent);
