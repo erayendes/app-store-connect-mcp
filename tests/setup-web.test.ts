@@ -218,6 +218,33 @@ describe('setup page script', () => {
     }
   });
 
+  it('allows shared button and link-button tokens to wrap cleanly inside narrow viewports', () => {
+    const btnRule = SETUP_PAGE.match(/\.btn\s*\{[^}]+\}/)?.[0];
+    expect(btnRule).toBeDefined();
+    expect(btnRule).toContain('min-height: var(--control-h);');
+    expect(btnRule).toContain('height: auto;');
+    expect(btnRule).toContain('max-width: 100%;');
+    expect(btnRule).toContain('padding: 4px 11px;');
+    expect(btnRule).toContain('line-height: 1.3;');
+    expect(btnRule).toContain('white-space: normal;');
+    expect(btnRule).toContain('overflow-wrap: break-word;');
+    expect(btnRule).not.toContain('white-space: nowrap;');
+    expect(btnRule).not.toMatch(/(?<!min-)height:\s*var\(--control-h\);/);
+
+    const linkBtnRule = SETUP_PAGE.match(/\.btn-link-primary,\s*\.btn-link-success,\s*\.btn-link-warning,\s*\.btn-link-danger\s*\{[^}]+\}/)?.[0];
+    expect(linkBtnRule).toBeDefined();
+    expect(linkBtnRule).toContain('min-height: var(--control-h);');
+    expect(linkBtnRule).toContain('height: auto;');
+    expect(linkBtnRule).toContain('padding: 4px 12px;');
+    expect(linkBtnRule).toContain('justify-content: flex-start;');
+    expect(linkBtnRule).toContain('text-align: left;');
+    expect(linkBtnRule).not.toMatch(/(?<!min-)height:\s*var\(--control-h\);/);
+
+    const sectionRule = SETUP_PAGE.match(/section\s*\{[^}]+\}/)?.[0];
+    expect(sectionRule).toBeDefined();
+    expect(sectionRule).toContain('min-width: 0;');
+  });
+
   it('enforces a 24px minimum target size on secondary wizard buttons', () => {
     expect(DESIGN_TOKENS).toMatch(/--target-min:\s*24px;/);
     for (const selector of ['.stepback', '.help-link', '.copy']) {
