@@ -78,6 +78,10 @@ h1 { margin: 0 0 var(--sp-1); }
 .lead { color: var(--fg-muted); margin: 0 0 var(--sp-4); }
 .filters { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-4); }
 .filters label { display: grid; gap: var(--sp-1); font-size: var(--fs-label); color: var(--fg-muted); }
+.status { color: var(--fg-muted); font-size: var(--fs-ui); margin: 0 0 var(--sp-3); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.table-wrap { overflow-x: auto; max-width: 100%; border-radius: var(--r-sm); }
+.table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 3px var(--accent-ring); }
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
 th, td { text-align: left; vertical-align: top; padding: var(--sp-2); border-top: 1px solid var(--border); }
 th { font-weight: 500; color: var(--fg-muted); font-size: var(--fs-label); }
@@ -90,6 +94,12 @@ tr.failed td { background: var(--red-bg); }
 .pill.error { border-color: var(--red-border); color: var(--red); }
 .err { color: var(--red); font-size: var(--fs-label); margin-top: var(--sp-1); }
 .empty { color: var(--fg-muted); padding: var(--sp-6) 0; }
+@media (max-width: 640px) {
+  main { padding: var(--sp-4) var(--sp-3); }
+  .filters { gap: var(--sp-2); }
+  .filters label { flex: 1 1 100%; min-width: 0; }
+  .change { min-width: 12em; }
+}
 </style>
 </head>
 <body>
@@ -103,6 +113,7 @@ tr.failed td { background: var(--red-bg); }
       <option value="">All</option><option value="ok">Done</option><option value="error">Failed</option><option value="not run">Not run</option>
     </select></label>
   </div>
+  <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
   <div id="list"></div>
 </main>
 <script>
@@ -127,16 +138,33 @@ function fill(select, values, all) {
 var rows = ENTRIES.slice().reverse();
 fill($('app'), Array.from(new Set(rows.map(appOf).filter(Boolean))).sort(), 'All apps');
 fill($('day'), Array.from(new Set(rows.map(function (e) { return day(e.at); }))), 'All days');
+function countLabel(n) { return n + (n === 1 ? ' write' : ' writes'); }
 function render() {
   var a = $('app').value, d = $('day').value, o = $('outcome').value;
   var shown = rows.filter(function (e) {
     return (!a || appOf(e) === a) && (!d || day(e.at) === d) && (!o || e.outcome === o);
   });
+  var status = $('status');
+  if (!ENTRIES.length) status.textContent = '0 writes in the log.';
+  else if (shown.length === ENTRIES.length) status.textContent = 'Showing ' + countLabel(shown.length) + '.';
+  else status.textContent = 'Showing ' + shown.length + ' of ' + countLabel(ENTRIES.length) + '.';
   var list = $('list'); list.innerHTML = '';
   if (!shown.length) { list.appendChild(el('p', 'empty', ENTRIES.length ? 'No writes match these filters.' : 'Heimdall has not been asked to change anything yet.')); return; }
-  var table = el('table'), head = el('tr');
-  ['When', 'What', 'Change', 'Asked', 'Result'].forEach(function (h) { head.appendChild(el('th', null, h)); });
-  table.appendChild(head);
+  var wrap = el('div', 'table-wrap');
+  wrap.setAttribute('tabindex', '0');
+  wrap.setAttribute('role', 'region');
+  wrap.setAttribute('aria-label', 'Write log entries');
+  var table = el('table');
+  table.appendChild(el('caption', 'sr-only', 'Write log entries'));
+  var thead = el('thead'), head = el('tr');
+  ['When', 'What', 'Change', 'Asked', 'Result'].forEach(function (h) {
+    var th = el('th', null, h);
+    th.setAttribute('scope', 'col');
+    head.appendChild(th);
+  });
+  thead.appendChild(head);
+  table.appendChild(thead);
+  var tbody = el('tbody');
   shown.forEach(function (e) {
     var tr = el('tr', e.outcome === 'error' ? 'failed' : null);
     tr.appendChild(el('td', 'when', new Date(e.at).toLocaleString()));
@@ -148,9 +176,11 @@ function render() {
     if (e.error) result.appendChild(el('div', 'err', e.error));
     if (e.appleRequestId) result.appendChild(el('div', 'tool', 'x-request-id ' + e.appleRequestId));
     tr.appendChild(result);
-    table.appendChild(tr);
+    tbody.appendChild(tr);
   });
-  list.appendChild(table);
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  list.appendChild(wrap);
 }
 ['app', 'day', 'outcome'].forEach(function (id) { $(id).addEventListener('change', render); });
 render();
