@@ -23,7 +23,9 @@
  * words. No second API key, and nothing goes to a model the user did not
  * already choose.
  */
-import { readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open, type FileHandle } from 'node:fs/promises';
+import { extname, isAbsolute } from 'node:path';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { McpToolDefinition } from '../core/registry.js';
 import type { AscHttpClient } from '../core/http.js';
@@ -183,6 +185,65 @@ async function localizationsFor(
   };
 }
 
+/** Bounded read limits for localization files to prevent memory exhaustion and unsafe device reads. */
+const MAX_LOCALIZATION_BYTES = 1024 * 1024; // 1 MiB
+const READ_CHUNK_BYTES = 64 * 1024; // 64 KiB
+const ALLOWED_LOCALIZATION_EXTENSIONS = new Set(['.csv', '.json']);
+
+/**
+ * Validate path and read a regular localization file without blocking on FIFOs
+ * or devices, enforcing a strict byte cap on the opened file descriptor.
+ */
+async function readLocalizationFile(filePath: string): Promise<string> {
+  if (!isAbsolute(filePath)) {
+    throw new AscApiError('"file_path" must be an absolute path.', 0);
+  }
+  if (!ALLOWED_LOCALIZATION_EXTENSIONS.has(extname(filePath).toLowerCase())) {
+    throw new AscApiError('"file_path" must end in .csv or .json.', 0);
+  }
+
+  let fd: FileHandle;
+  try {
+    fd = await open(filePath, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  } catch (err) {
+    throw new AscApiError(`Could not read ${filePath}: ${(err as Error).message}`, 0);
+  }
+
+  try {
+    const info = await fd.stat();
+    if (!info.isFile()) {
+      throw new AscApiError(`${filePath} is not a regular file.`, 0);
+    }
+    if (info.size > MAX_LOCALIZATION_BYTES) {
+      throw new AscApiError(`${filePath} exceeds the ${MAX_LOCALIZATION_BYTES}-byte limit.`, 0);
+    }
+    if (info.size === 0) {
+      return '';
+    }
+
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const buf = Buffer.alloc(Math.min(READ_CHUNK_BYTES, MAX_LOCALIZATION_BYTES));
+    while (true) {
+      const remaining = MAX_LOCALIZATION_BYTES - total;
+      const toRead = Math.min(buf.length, remaining + 1);
+      const { bytesRead } = await fd.read(buf, 0, toRead, total);
+      if (bytesRead === 0) break;
+      total += bytesRead;
+      if (total > MAX_LOCALIZATION_BYTES) {
+        throw new AscApiError(`${filePath} exceeds the ${MAX_LOCALIZATION_BYTES}-byte limit.`, 0);
+      }
+      chunks.push(Buffer.from(buf.subarray(0, bytesRead)));
+    }
+    return Buffer.concat(chunks, total).toString('utf8');
+  } catch (err) {
+    if (err instanceof AscApiError) throw err;
+    throw new AscApiError(`Could not read ${filePath}: ${(err as Error).message}`, 0);
+  } finally {
+    await fd.close().catch(() => undefined);
+  }
+}
+
 /**
  * CSV with quoted fields, because a description contains commas and newlines
  * and a person edits this file in a spreadsheet. Not a dependency: the format
@@ -190,10 +251,29 @@ async function localizationsFor(
  * Heimdall to carry a parser for it.
  */
 export function parseDelimited(text: string): Record<string, Record<string, string>> {
-  const trimmed = text.replace(/^﻿/, '').trim();
+  const trimmed = text.replace(/^\uFEFF/, '').trim();
+  if (!trimmed) {
+    throw new AscApiError(
+      'The file is empty; expected a CSV header row with a "locale" column or a JSON object keyed by locale.',
+      0
+    );
+  }
   if (trimmed.startsWith('{')) {
-    const parsed = JSON.parse(trimmed) as Record<string, Record<string, string>>;
-    return parsed;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new AscApiError('The file is not valid JSON.', 0);
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new AscApiError('Expected a JSON object keyed by locale.', 0);
+    }
+    for (const value of Object.values(parsed as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new AscApiError('Expected a JSON object mapping each locale to an object of field values.', 0);
+      }
+    }
+    return parsed as Record<string, Record<string, string>>;
   }
 
   const rows: string[][] = [];
@@ -213,13 +293,16 @@ export function parseDelimited(text: string): Record<string, Record<string, stri
     else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
     else if (ch !== '\r') cell += ch;
   }
+  if (quoted) {
+    throw new AscApiError('Invalid CSV syntax: unterminated quoted field.', 0);
+  }
   row.push(cell);
   rows.push(row);
 
   const header = rows[0]?.map((h) => h.trim());
   if (!header?.length || !header.includes('locale')) {
     throw new AscApiError(
-      `The file needs a header row with a "locale" column. Found: ${header?.join(', ') || '(nothing)'}.`,
+      'The file needs a CSV header row with a "locale" column.',
       0
     );
   }
@@ -347,12 +430,7 @@ export async function executeMetadataI18nTool(
   const filePath = String(args.file_path ?? '');
   if (!filePath) throw new AscApiError('"file_path" is required.', 0);
 
-  let text: string;
-  try {
-    text = await readFile(filePath, 'utf8');
-  } catch (err) {
-    throw new AscApiError(`Could not read ${filePath}: ${(err as Error).message}`, 0);
-  }
+  const text = await readLocalizationFile(filePath);
   const wanted = parseDelimited(text);
 
   const { app: resolved, versionString, rows } = await localizationsFor(ctx.http, app, version);
