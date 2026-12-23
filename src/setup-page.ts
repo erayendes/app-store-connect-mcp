@@ -17,6 +17,8 @@ header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; 
 h1 { font-size: var(--fs-title); font-weight: 600; margin: 0; flex: 1; }
 section { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); }
 h2 { font-size: var(--fs-heading); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: baseline; }
+h2[tabindex="-1"]:focus { outline: none; }
+h2[tabindex="-1"]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); border-radius: var(--r-sm); }
 h2 .n { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); font-weight: 500; white-space: nowrap; }
 h2 .n.done { color: var(--green); }
 .stepback { font: inherit; line-height: 1; background: none; border: 0; padding: 0 var(--sp-1); color: var(--fg-muted); cursor: pointer; }
@@ -148,6 +150,7 @@ pre.out { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-i
   padding: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-label); margin: var(--sp-3) 0 0; }
 a { color: var(--fg); }
 .hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 </style>
 </head>
 <body>
@@ -161,7 +164,7 @@ a { color: var(--fg); }
   <p id="desktopNote" class="note hidden"></p>
 
   <section id="s1">
-    <h2><span class="n">1/4</span>Where should Heimdall go?</h2>
+    <h2 tabindex="-1"><span class="n">1/4</span>Where should Heimdall go?</h2>
     <div id="scopes">
       <label class="opt"><input type="radio" name="scope" value="user"><div>
         <div class="t">All projects</div>
@@ -187,7 +190,7 @@ a { color: var(--fg); }
   </section>
 
   <section id="s2" class="hidden">
-    <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">2/4</span>What should Heimdall help with?</h2>
+    <h2 tabindex="-1"><button class="stepback" data-back aria-label="Back">←</button><span class="n">2/4</span>What should Heimdall help with?</h2>
     <p class="lead">Pick only what you use. Every extra tool is more for the AI to read.</p>
     <div id="tabs" class="tabs hidden" aria-label="Project profiles"></div>
     <div id="editor" class="box"></div>
@@ -199,13 +202,13 @@ a { color: var(--fg); }
   </section>
 
   <section id="s3" class="hidden">
-    <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">3/4</span>Your App Store Connect key</h2>
+    <h2 tabindex="-1"><button class="stepback" data-back aria-label="Back">←</button><span class="n">3/4</span>Your App Store Connect key</h2>
     <div class="need">
       <div id="need"></div>
       <button type="button" class="btn btn-link-primary" id="adminHelp">I don’t have an API key / I am not an Admin</button>
       <div id="reuseBox" class="saved hidden">
         <div>Using your saved key: <span class="mono" id="savedKey"></span><span id="savedRole" class="role-tag"></span></div>
-        <p id="reuseMsg" class="msg"></p>
+        <p id="reuseMsg" class="msg" role="status" aria-live="polite"></p>
         <div class="row reuse-actions">
           <button class="btn btn-link-primary" id="reuseNo">Use a new key instead</button>
         </div>
@@ -213,7 +216,7 @@ a { color: var(--fg); }
       <div id="keyBox" class="saved hidden">
         <div id="mogutBox" class="hidden">
           <div>Mogut already has a key: <span class="mono" id="mogutKey"></span></div>
-          <p id="mogutHint" class="msg"></p>
+          <p id="mogutHint" class="msg" role="status" aria-live="polite"></p>
           <div class="row reuse-actions"><button class="btn btn-secondary" id="useMogut">Use Mogut’s key</button></div>
         </div>
         <div class="field-row">
@@ -239,8 +242,8 @@ a { color: var(--fg); }
         <textarea class="input help hidden" id="pem" placeholder="Only if you can't use the file: -----BEGIN PRIVATE KEY-----" spellcheck="false"></textarea>
         <div class="drop" id="drop" tabindex="0">Drop the .p8 file here, or click to choose it</div>
         <input type="file" id="file" accept=".p8" class="hidden">
-        <div class="row"><button class="btn btn-secondary" id="verify">Check with Apple</button><button class="btn btn-link-primary hidden" id="backToSaved">Use the saved key instead</button><span id="vmsg" class="msg"></span></div>
-        <p id="fitMsg" class="msg"></p>
+        <div class="row"><button class="btn btn-secondary" id="verify">Check with Apple</button><button class="btn btn-link-primary hidden" id="backToSaved">Use the saved key instead</button><span id="vmsg" class="msg" role="status" aria-live="polite"></span></div>
+        <p id="fitMsg" class="msg" role="status" aria-live="polite"></p>
       </div>
     </div>
 
@@ -261,7 +264,7 @@ a { color: var(--fg); }
   </section>
 
   <section id="s4" class="hidden">
-    <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">4/4</span>Check before installing</h2>
+    <h2 tabindex="-1"><button class="stepback" data-back aria-label="Back">←</button><span class="n">4/4</span>Check before installing</h2>
     <p class="lead">This is everything Install will change. Nothing has been written yet.</p>
     <div id="planList"></div>
     <p id="unchanged" class="same"></p>
@@ -287,7 +290,7 @@ a { color: var(--fg); }
   </section>
 
   <section id="s5" class="hidden">
-    <h2 id="doneTitle"><span class="n done">✓</span>Heimdall is set up</h2>
+    <h2 id="doneTitle" tabindex="-1"><span class="n done">✓</span>Heimdall is set up</h2>
     <ul id="res" class="res"></ul>
     <div class="copywrap">
       <pre id="out" class="out hidden"></pre>
@@ -300,6 +303,7 @@ a { color: var(--fg); }
     <p class="hint">You can close this tab.</p>
   </section>
 </main>
+<div id="srStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 </div>
 <script>
 (function () {
@@ -327,7 +331,40 @@ a { color: var(--fg); }
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function check() { var b = el('input', 'kx-req-check'); b.type = 'checkbox'; return b; }
-  function setMsg(id, text, kind) { var m = $(id); m.textContent = text; m.className = 'msg ' + (kind || ''); }
+  function focusHeading(heading) {
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    if (typeof heading.focus === 'function') heading.focus({ preventScroll: true });
+  }
+  var announceTimer;
+  function announce(text) {
+    var live = $('srStatus');
+    if (!live) return;
+    clearTimeout(announceTimer);
+    live.textContent = '';
+    announceTimer = setTimeout(function () { live.textContent = text; }, 0);
+  }
+  function setMsg(id, text, kind) {
+    var m = $(id);
+    var isAlert = kind === 'bad';
+    var nextRole = isAlert ? 'alert' : 'status';
+    var nextLive = isAlert ? 'assertive' : 'polite';
+    var roleChanged = m.getAttribute('role') !== nextRole || m.getAttribute('aria-live') !== nextLive;
+    m.setAttribute('role', nextRole);
+    m.setAttribute('aria-live', nextLive);
+    m.className = 'msg ' + (kind || '');
+    clearTimeout(m._msgTimer);
+    if (!text) {
+      m.textContent = '';
+      return;
+    }
+    if (roleChanged) {
+      m.textContent = '';
+      m._msgTimer = setTimeout(function () { m.textContent = text; }, 0);
+    } else {
+      m.textContent = text;
+    }
+  }
   function updateKeyNeeds() {
     var picked = leaves(allPicks());
     var need = $('need'); need.replaceChildren();
@@ -442,6 +479,7 @@ a { color: var(--fg); }
   var verdictResults = { ok: 'ok', skipped: 'skipped', unreachable: 'unreachable', invalid: 'invalid',
     'bad-key-id': 'bad_input', 'bad-issuer-id': 'bad_input', 'bad-key-file': 'bad_input' };
   function verifyKey(btn, body) {
+    var restoreFocus = document.activeElement === btn;
     btn.disabled = true; setMsg('vmsg', 'Checking with Apple…');
     call('verify', body)
       .then(function (r) {
@@ -456,9 +494,16 @@ a { color: var(--fg); }
           newKeyReady = true;
           if (reuse) checkAdmin(false);
           else keyDone();
-        } else btn.disabled = false;
+        } else {
+          btn.disabled = false;
+          if (restoreFocus && document.activeElement === document.body) btn.focus({ preventScroll: true });
+        }
       })
-      .catch(function (e) { if (!finished) setMsg('vmsg', e.message, 'bad'); btn.disabled = false; });
+      .catch(function (e) {
+        if (!finished) setMsg('vmsg', e.message, 'bad');
+        btn.disabled = false;
+        if (restoreFocus && document.activeElement === document.body) btn.focus({ preventScroll: true });
+      });
   }
   $('verify').onclick = function () { verifyKey(this, { keyId: $('keyId').value, issuerId: $('issuerId').value, pem: pem || $('pem').value }); };
   $('useMogut').onclick = function () { verifyKey(this, { mogut: true }); };
@@ -808,6 +853,7 @@ a { color: var(--fg); }
     showDesktopNote();
     invalidatePlan();
     window.scrollTo(0, 0);
+    focusHeading($('s' + n).querySelector('h2'));
     track('setup_step_viewed', { step: 's' + n });
   }
   document.querySelectorAll('[data-next]').forEach(function (button) {
@@ -969,6 +1015,7 @@ a { color: var(--fg); }
     navigator.clipboard.writeText(text).then(function () {
       clearTimeout(button.copyTimer);
       button.textContent = 'Copied';
+      announce('Copied to clipboard');
       button.copyTimer = setTimeout(function () { button.textContent = label; }, 1500);
     });
   }
@@ -1063,11 +1110,15 @@ a { color: var(--fg); }
     call('admin-help', Object.assign(selection(), event('setup_abandoned', { reason: 'admin_help', step: 's' + step }))).then(function (r) {
       finished = true;
       const main = document.querySelector('main'), copy = el('button', 'btn btn-secondary', 'Copy message');
+      const heading = el('h2', '', 'Send this message to your App Store Connect admin');
+      heading.setAttribute('tabindex', '-1');
       copy.onclick = function () { copyText(copy, r.message); };
       main.replaceChildren(
-        el('h2', '', 'Send this message to your App Store Connect admin'),
+        heading,
         el('pre', 'out', r.message), copy,
         el('p', '', 'Setup stopped. Nothing was changed. Run setup again when the key is ready.'));
+      window.scrollTo(0, 0);
+      focusHeading(heading);
     }).catch(function (e) {
       if (finished) return;
       stepMessage(e.message);
@@ -1078,9 +1129,16 @@ a { color: var(--fg); }
     finished = true;
     document.querySelector('main').inert = true;
     function end() {
-      document.querySelector('main').textContent = 'Setup cancelled. Nothing was changed. To start again, run ' +
-        ((state && state.setupCommand) || 'npx -y ${PACKAGE} setup') + ' --web in your terminal; it prints a new link.';
-      document.querySelector('main').inert = false;
+      const main = document.querySelector('main');
+      const heading = el('h2', '', 'Setup cancelled');
+      heading.setAttribute('tabindex', '-1');
+      main.replaceChildren(
+        heading,
+        el('p', '', 'Nothing was changed. To start again, run ' +
+          ((state && state.setupCommand) || 'npx -y ${PACKAGE} setup') + ' --web in your terminal; it prints a new link.'));
+      main.inert = false;
+      window.scrollTo(0, 0);
+      focusHeading(heading);
     }
     call('cancel', event('setup_abandoned', { reason: 'cancel', step: 's' + step })).then(end, end);
   };
@@ -1142,7 +1200,14 @@ a { color: var(--fg); }
     track('setup_step_viewed', { step: 's1' });
   }).catch(function (e) {
     if (finished) return;
-    document.querySelector('main').textContent = 'This link has expired or is invalid. To start again, run npx -y ${PACKAGE} setup --web in your terminal. (' + e.message + ')';
+    const main = document.querySelector('main');
+    const heading = el('h2', '', 'This link has expired or is invalid');
+    heading.setAttribute('tabindex', '-1');
+    main.replaceChildren(
+      heading,
+      el('p', '', 'To start again, run npx -y ${PACKAGE} setup --web in your terminal. (' + e.message + ')'));
+    window.scrollTo(0, 0);
+    focusHeading(heading);
   });
 })();
 </script>

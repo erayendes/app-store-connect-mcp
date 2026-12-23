@@ -205,6 +205,43 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("scope() !== 'user'");
     expect(SETUP_PAGE).toContain("'Choose where Heimdall should go.'");
   });
+
+  it('adds tabindex="-1" to every step heading and focuses headings on step and terminal transitions', () => {
+    for (const id of ['s1', 's2', 's3', 's4', 's5']) {
+      const sectionStart = SETUP_PAGE.indexOf(`<section id="${id}"`);
+      expect(sectionStart).toBeGreaterThan(-1);
+      const heading = SETUP_PAGE.slice(sectionStart, SETUP_PAGE.indexOf('</h2>', sectionStart));
+      expect(heading).toContain('tabindex="-1"');
+    }
+    expect(SETUP_PAGE).toContain('function focusHeading(heading)');
+    expect(SETUP_PAGE).toContain("focusHeading($('s' + n).querySelector('h2'))");
+    expect(SETUP_PAGE).toContain("el('h2', '', 'Send this message to your App Store Connect admin')");
+    expect(SETUP_PAGE).toContain("el('h2', '', 'Setup cancelled')");
+    expect(SETUP_PAGE).toContain("el('h2', '', 'This link has expired or is invalid')");
+  });
+
+  it('marks dynamic status containers as live regions, switches errors to alert, and includes an .sr-only announcer outside <main>', () => {
+    for (const id of ['reuseMsg', 'mogutHint', 'vmsg', 'fitMsg']) {
+      const match = SETUP_PAGE.match(new RegExp(`<[^>]+id="${id}"[^>]*>`));
+      expect(match?.[0]).toBeDefined();
+      expect(match?.[0]).toContain('role="status"');
+      expect(match?.[0]).toContain('aria-live="polite"');
+    }
+
+    const mainClose = SETUP_PAGE.indexOf('</main>');
+    const srStatusIdx = SETUP_PAGE.indexOf('id="srStatus"');
+    expect(mainClose).toBeGreaterThan(-1);
+    expect(srStatusIdx).toBeGreaterThan(mainClose);
+    const srTag = SETUP_PAGE.match(/<div id="srStatus"[^>]*>/)?.[0];
+    expect(srTag).toContain('class="sr-only"');
+    expect(srTag).toContain('role="status"');
+    expect(srTag).toContain('aria-live="polite"');
+    expect(srTag).toContain('aria-atomic="true"');
+    expect(SETUP_PAGE).toContain('.sr-only {');
+    expect(SETUP_PAGE).toContain("var nextRole = isAlert ? 'alert' : 'status';");
+    expect(SETUP_PAGE).toContain("var nextLive = isAlert ? 'assertive' : 'polite';");
+    expect(SETUP_PAGE).toContain("announce('Copied to clipboard')");
+  });
 });
 
 describe('setup --web, registration confirmation', () => {
