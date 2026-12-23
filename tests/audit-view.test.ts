@@ -41,4 +41,12 @@ describe('the audit page', () => {
     if (process.platform !== 'win32') expect(statSync(path).mode & 0o777).toBe(0o600);
     vi.restoreAllMocks();
   });
+
+  it('uses --fg-secondary instead of --fg-muted in page-level styles for WCAG contrast', async () => {
+    const { DESIGN_TOKENS } = await import('../src/setup-tokens.js');
+    const page = renderAuditPage([entry()]);
+    const style = page.slice(page.indexOf('<style>') + '<style>'.length, page.indexOf('</style>'));
+    const pageCss = style.replace(DESIGN_TOKENS, '');
+    expect(pageCss).not.toContain('--fg-muted');
+  });
 });

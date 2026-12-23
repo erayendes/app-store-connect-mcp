@@ -451,3 +451,18 @@ describe('which store platforms a project builds', () => {
     }
   });
 });
+
+describe('setup page contrast overrides', () => {
+  it('avoids --fg-muted in page rules and scopes light-mode amber and placeholder overrides', async () => {
+    const { DESIGN_TOKENS } = await import('../src/setup-tokens.js');
+    const style = SETUP_PAGE.slice(SETUP_PAGE.indexOf('<style>') + '<style>'.length, SETUP_PAGE.indexOf('</style>'));
+    const pageCss = style.replace(DESIGN_TOKENS, '');
+    expect(pageCss).not.toContain('--fg-muted');
+    expect(pageCss).toContain(':root { --amber-text: #8a5c0e; }');
+    expect(pageCss).toContain(":root[data-theme='dark'] { --amber-text: var(--amber); }");
+    expect(pageCss).toContain("@media (prefers-color-scheme: dark)");
+    expect(pageCss).toContain(":root:not([data-theme='light']) { --amber-text: var(--amber); }");
+    expect(pageCss).toContain('.input::placeholder { color: var(--fg-secondary);');
+    expect(pageCss).not.toMatch(/color:\s*var\(--amber\)/);
+  });
+});

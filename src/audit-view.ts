@@ -75,21 +75,21 @@ export function renderAuditPage(entries: LoggedWrite[]): string {
 ${DESIGN_TOKENS}
 main { max-width: 1100px; margin: 0 auto; padding: var(--sp-6) var(--sp-4); }
 h1 { margin: 0 0 var(--sp-1); }
-.lead { color: var(--fg-muted); margin: 0 0 var(--sp-4); }
+.lead { color: var(--fg-secondary); margin: 0 0 var(--sp-4); }
 .filters { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-4); }
-.filters label { display: grid; gap: var(--sp-1); font-size: var(--fs-label); color: var(--fg-muted); }
+.filters label { display: grid; gap: var(--sp-1); font-size: var(--fs-label); color: var(--fg-secondary); }
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
 th, td { text-align: left; vertical-align: top; padding: var(--sp-2); border-top: 1px solid var(--border); }
-th { font-weight: 500; color: var(--fg-muted); font-size: var(--fs-label); }
-td.when { white-space: nowrap; color: var(--fg-muted); }
-.tool { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); }
+th { font-weight: 500; color: var(--fg-secondary); font-size: var(--fs-label); }
+td.when { white-space: nowrap; color: var(--fg-secondary); }
+.tool { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-secondary); }
 .change { font-family: var(--font-mono); font-size: var(--fs-label); white-space: pre-line; overflow-wrap: anywhere; min-width: 16em; }
 tr.failed td { background: var(--red-bg); }
 .pill { display: inline-block; padding: 0 var(--sp-2); border-radius: 999px; border: 1px solid var(--border); font-size: var(--fs-label); white-space: nowrap; }
 .pill.ok { border-color: var(--accent); }
 .pill.error { border-color: var(--red-border); color: var(--red); }
 .err { color: var(--red); font-size: var(--fs-label); margin-top: var(--sp-1); }
-.empty { color: var(--fg-muted); padding: var(--sp-6) 0; }
+.empty { color: var(--fg-secondary); padding: var(--sp-6) 0; }
 </style>
 </head>
 <body>
