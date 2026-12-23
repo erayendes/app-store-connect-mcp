@@ -37,7 +37,7 @@ h2 .n.done { color: var(--green); }
 .platforms { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
 .plat, .pf { border-radius: var(--r-pill); padding: 0 var(--sp-2); }
 .plat { font-size: var(--fs-micro); font-weight: 500; color: var(--blue); background: var(--blue-bg); border: 1px solid var(--blue-border); }
-.pf { font: inherit; font-size: var(--fs-label); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border-strong);
+.pf { font: inherit; font-size: var(--fs-label); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border-control);
   background: var(--bg); color: var(--fg-secondary); cursor: pointer; }
 .pf[aria-pressed=true] { background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue); font-weight: 500; }
 .box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); }
@@ -95,8 +95,8 @@ h2 .n.done { color: var(--green); }
 .next li { margin: var(--sp-1) 0; }
 .tips li { margin: var(--sp-2) 0; }
 .qwrap { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; margin: var(--sp-1) var(--sp-1) var(--sp-1) 0; vertical-align: middle; }
-.copy { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min); min-height: var(--target-min); font: inherit; font-size: var(--fs-micro); color: var(--fg-muted); background: none; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0 var(--sp-2); cursor: pointer; }
-.copy:hover { color: var(--fg); border-color: var(--border-strong); }
+.copy { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min); min-height: var(--target-min); font: inherit; font-size: var(--fs-micro); color: var(--fg-muted); background: none; border: 1px solid var(--border-control); border-radius: var(--r-sm); padding: 0 var(--sp-2); cursor: pointer; }
+.copy:hover { color: var(--fg); border-color: var(--accent); }
 .q { font-family: var(--font-mono); font-size: var(--fs-label); background: var(--bg-inset); border: 1px solid var(--border);
   border-radius: var(--r-sm); padding: 0 var(--sp-2); overflow-wrap: anywhere; }
 .saved { border-top: 1px solid var(--border); margin-top: var(--sp-3); padding-top: var(--sp-3); }
@@ -122,12 +122,11 @@ label.field, span.field { display: block; margin: var(--sp-3) 0 var(--sp-1); fon
 label.field .hint, span.field .hint { font-weight: 400; color: var(--fg-muted); }
 .input { width: 100%; }
 textarea.input { height: auto; min-height: calc(var(--sp-6) * 3); padding: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-label); resize: vertical; }
-.drop { border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-4); text-align: center;
+.drop { border: 1px dashed var(--border-control); border-radius: var(--r-md); padding: var(--sp-4); text-align: center;
   color: var(--fg-muted); background: var(--bg); cursor: pointer; font-size: var(--fs-ui); }
-.drop:hover, .drop.over { border-color: var(--border-hover); background: var(--bg-hover); }
+.drop:hover, .drop.over { border-color: var(--fg-secondary); background: var(--bg-hover); }
 .drop.has { border-style: solid; color: var(--fg); }
 .drop.locked { cursor: default; pointer-events: none; }
-.drop:focus-visible { outline: none; box-shadow: 0 0 0 var(--sp-1) var(--accent-ring); }
 
 .row { display: flex; gap: var(--sp-2); align-items: center; margin-top: var(--sp-3); flex-wrap: wrap; }
 .msg { font-size: var(--fs-ui); }
