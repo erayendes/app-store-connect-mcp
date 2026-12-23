@@ -658,8 +658,14 @@ export async function executeMetaTool(
         // gets a 403 here — report it instead of failing the whole status.
         try {
           const [certs, profiles] = await Promise.all([
-            ctx.http.get<any>('/v1/certificates', { limit: 200 }),
-            ctx.http.get<any>('/v1/profiles', { limit: 200 }),
+            ctx.http.get<any>('/v1/certificates', {
+              limit: 200,
+              'fields[certificates]': 'displayName,name,expirationDate',
+            }),
+            ctx.http.get<any>('/v1/profiles', {
+              limit: 200,
+              'fields[profiles]': 'name,expirationDate',
+            }),
           ]);
           certificatesProbe = 'ok';
           result.expirations = summarizeExpirations(certs?.data ?? [], profiles?.data ?? []);
