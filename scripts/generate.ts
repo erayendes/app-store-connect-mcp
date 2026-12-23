@@ -662,6 +662,56 @@ export const BODY_SCHEMAS: Record<string, unknown> = ${JSON.stringify(bodySchema
 `
   );
 
+  // Compact catalog metadata loaded on CLI startup and confirmation paths
+  // without parsing the full operations or body-schema catalogs.
+  const getByIdMap = new Map<string, string>();
+  for (const op of tools) {
+    const m = /^\/(v\d+)\/([A-Za-z0-9]+)\/\{id\}$/.exec(op.path);
+    if (op.method === 'GET' && m && !getByIdMap.has(m[2])) {
+      getByIdMap.set(m[2], `/${m[1]}/${m[2]}`);
+    }
+  }
+  const getByIdEntries = [...getByIdMap.entries()].sort(([a], [b]) => a.localeCompare(b));
+
+  const toolsByName = new Map(tools.map((t) => [t.name, t]));
+  const mediaAttrEnum = (opName: string, attr: string): string[] => {
+    const ref = toolsByName.get(opName)?.bodyRef;
+    const schema = (ref ? bodySchemas[ref] : undefined) as any;
+    const values = schema?.properties?.data?.properties?.attributes?.properties?.[attr]?.enum;
+    return Array.isArray(values) ? values.map(String) : [];
+  };
+  const mediaEnums = {
+    categories: mediaAttrEnum('app_asset_library_images.create', 'category'),
+    placementTypes: mediaAttrEnum('app_asset_library_placements.create', 'placementType'),
+    fileAssetTypes: [
+      ...new Set([
+        ...mediaAttrEnum('background_asset_upload_files.create', 'assetType'),
+        ...mediaAttrEnum('build_upload_files.create', 'assetType'),
+      ]),
+    ],
+    buildUtis: mediaAttrEnum('build_upload_files.create', 'uti'),
+  };
+
+  writeFileSync(
+    resolve(ROOT, 'src/generated/catalog-meta.ts'),
+    `${header}
+export const SPEC_VERSION = ${JSON.stringify(spec.info?.version ?? 'unknown')};
+
+export const TOTAL_OPERATIONS = ${tools.length};
+
+/** Precomputed resource type -> GET-by-id base path map (e.g. "apps" -> "/v1/apps"). */
+export const GET_BY_ID: ReadonlyMap<string, string> = new Map<string, string>(${JSON.stringify(getByIdEntries, null, 2)});
+
+/** Media schema enums derived from Apple's spec for tool definitions without loading body-schemas. */
+export const MEDIA_ENUMS: {
+  categories: string[];
+  placementTypes: string[];
+  fileAssetTypes: string[];
+  buildUtis: string[];
+} = ${JSON.stringify(mediaEnums, null, 2)};
+`
+  );
+
   // Emit domain descriptions alongside operations so the runtime has no
   // dependency on the scripts/ directory.
   const domainInfoSource = readFileSync(resolve(__dirname, 'domains.ts'), 'utf8');

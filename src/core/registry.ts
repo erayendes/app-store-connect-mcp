@@ -6,8 +6,11 @@ import { CORE_SPEC, serverName } from '../clients.js';
 import type { JSONValue } from '@modelcontextprotocol/server';
 import type { Operation } from './types.js';
 import type { AscHttpClient, Query } from './http.js';
-import { OPERATIONS } from '../generated/operations.js';
-import { BODY_SCHEMAS } from '../generated/body-schemas.js';
+import {
+  loadFullBodySchemasSync,
+  loadFullOperations,
+  loadFullOperationsSync,
+} from './catalog-loader.js';
 import { AscApiError } from './errors.js';
 import { resolveApp } from './resolve-app.js';
 import { validateBody } from './validate.js';
@@ -45,6 +48,10 @@ export interface RegistryOptions {
   dryRun?: boolean;
   /** What to do about a refused write; the default is restarting without --read-only. */
   readOnlyRemedy?: string;
+  /** Pre-loaded operation definitions (e.g. from a profile chunk); falls back to full catalog when omitted. */
+  catalogOperations?: readonly Operation[];
+  /** Pre-loaded request body schemas (e.g. from a profile chunk); falls back to full catalog when omitted. */
+  catalogBodySchemas?: Readonly<Record<string, unknown>>;
 }
 
 export interface McpToolDefinition {
@@ -298,7 +305,8 @@ function announcesRisk(op: Operation): boolean {
 
 export function toMcpTool(
   op: Operation,
-  paramDefaults?: Record<string, string>
+  paramDefaults?: Record<string, string>,
+  bodySchemas?: Readonly<Record<string, unknown>>
 ): McpToolDefinition {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
@@ -356,7 +364,7 @@ export function toMcpTool(
   }
 
   if (op.hasBody) {
-    const schema = op.bodyRef ? BODY_SCHEMAS[op.bodyRef] : undefined;
+    const schema = op.bodyRef ? (bodySchemas ?? loadFullBodySchemasSync())[op.bodyRef] : undefined;
     properties.body = schema
       ? {
           description: `JSON:API request body (Apple schema: ${op.bodyRef}).`,
@@ -415,10 +423,15 @@ export class ToolRegistry {
   private readonly byToolName = new Map<string, Operation>();
   /** A name from before 3.4.1 -> operation, so saved prompts and logs keep working. */
   private readonly byLegacyName = new Map<string, Operation>();
+  private readonly catalogOperations?: readonly Operation[];
+  private readonly catalogBodySchemas?: Readonly<Record<string, unknown>>;
 
   constructor(private readonly options: RegistryOptions) {
+    this.catalogOperations = options.catalogOperations;
+    this.catalogBodySchemas = options.catalogBodySchemas;
     const wanted = new Set([...options.operations, ...(options.extraOperations ?? [])]);
-    for (const op of OPERATIONS) if (wanted.has(op.name)) this.add(op);
+    const source = this.catalogOperations ?? loadFullOperationsSync();
+    for (const op of source) if (wanted.has(op.name)) this.add(op);
   }
 
   /** Returns the public tool name if the operation was added, undefined if filtered out. */
@@ -450,7 +463,8 @@ export class ToolRegistry {
     const wanted = new Set(names.filter((n) => !this.ops.has(n)));
     if (!wanted.size) return [];
     const added: string[] = [];
-    for (const op of OPERATIONS) {
+    const source = this.catalogOperations ?? loadFullOperationsSync();
+    for (const op of source) {
       if (!wanted.has(op.name)) continue;
       const toolName = this.add(op);
       if (toolName) added.push(toolName);
@@ -463,7 +477,9 @@ export class ToolRegistry {
   }
 
   listTools(): McpToolDefinition[] {
-    return [...this.ops.values()].map((op) => toMcpTool(op, this.options.paramDefaults));
+    return [...this.ops.values()].map((op) =>
+      toMcpTool(op, this.options.paramDefaults, this.catalogBodySchemas)
+    );
   }
 
   get(name: string): Operation | undefined {
@@ -554,7 +570,11 @@ export class ToolRegistry {
     if (!op) {
       // A missing tool has three very different causes and the caller cannot
       // tell them apart. Each one points at a different fix.
-      const known = OPERATIONS.find((o) => isToolNameOf(o, name) || o.name === decodeToolName(name));
+      const match = (ops: readonly Operation[]) =>
+        ops.find((o) => isToolNameOf(o, name) || o.name === decodeToolName(name));
+      const known =
+        (this.catalogOperations ? match(this.catalogOperations) : undefined) ??
+        match(await loadFullOperations());
       if (!known) throw new AscApiError(`Unknown tool: ${name}`, 0);
       if (MACRO_COVERED[known.name]) throw new AscApiError(`Use ${MACRO_COVERED[known.name]} on ASC-Core; it replaces ${name}.`, 0);
 
@@ -650,7 +670,7 @@ export class ToolRegistry {
     // the machine — a typo'd field or wrong enum comes back with a field path
     // instead of an opaque Apple 409.
     if (op.hasBody && op.bodyRef && args.body !== undefined) {
-      const schema = BODY_SCHEMAS[op.bodyRef];
+      const schema = (this.catalogBodySchemas ?? loadFullBodySchemasSync())[op.bodyRef];
       if (schema) {
         const problems = validateBody(schema, args.body);
         if (problems.length) {

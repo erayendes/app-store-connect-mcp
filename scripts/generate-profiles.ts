@@ -14,10 +14,11 @@
  *
  * Run with `npm run generate`.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OPERATIONS } from '../src/generated/operations.js';
+import { BODY_SCHEMAS } from '../src/generated/body-schemas.js';
 import { MANUAL_MARKER, PROFILELESS_MARKER, TWIN_OF, readRows, type Row } from './profile-sheet.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -301,6 +302,29 @@ function emit(profiles: ProfileData[]): string {
   );
 }
 
+function emitProfileChunk(profile: ProfileData): string {
+  const opNames = new Set(profile.subProfiles.flatMap((s) => s.operations));
+  const ops = OPERATIONS.filter((op) => opNames.has(op.name));
+  const refs = [
+    ...new Set(
+      ops
+        .map((op) => (op.hasBody ? op.bodyRef : undefined))
+        .filter((ref): ref is string => Boolean(ref && ref in BODY_SCHEMAS))
+    ),
+  ].sort();
+  const schemas: Record<string, unknown> = {};
+  for (const ref of refs) schemas[ref] = BODY_SCHEMAS[ref];
+
+  return (
+    `// AUTO-GENERATED — do not edit by hand.\n` +
+    `// Profile chunk: ${profile.name} (${ops.length} operations, ${refs.length} body schemas)\n` +
+    `// Regenerate with: npm run generate\n\n` +
+    `import type { Operation } from '../../core/types.js';\n\n` +
+    `export const OPERATIONS: Operation[] = ${JSON.stringify(ops, null, 2)};\n\n` +
+    `export const BODY_SCHEMAS: Record<string, unknown> = ${JSON.stringify(schemas, null, 1)};\n`
+  );
+}
+
 function main(): void {
   const rows = readRows();
   validate(rows);
@@ -308,6 +332,18 @@ function main(): void {
   const profileless = rows.filter((r) => r.profile === PROFILELESS_MARKER);
 
   writeFileSync(resolve(ROOT, 'src/generated/profiles-data.ts'), emit(profiles));
+
+  const chunksDir = resolve(ROOT, 'src/generated/profiles');
+  mkdirSync(chunksDir, { recursive: true });
+  const expectedFiles = new Set(profiles.map((p) => `${p.name}.ts`));
+  for (const existing of readdirSync(chunksDir)) {
+    if (existing.endsWith('.ts') && !expectedFiles.has(existing)) {
+      unlinkSync(resolve(chunksDir, existing));
+    }
+  }
+  for (const profile of profiles) {
+    writeFileSync(resolve(chunksDir, `${profile.name}.ts`), emitProfileChunk(profile));
+  }
 
   const named = profiles.reduce((n, p) => n + p.subProfiles.filter((s) => s.name).length, 0);
   const report = [

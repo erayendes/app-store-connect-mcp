@@ -6,28 +6,41 @@
  * Built on Apple's own @apple/app-store-server-library so that JWS payload
  * verification is handled by first-party code.
  */
-import {
+import type {
   APIException,
   AppStoreServerAPIClient,
-  Environment,
+  ConsumptionRequest,
   ExtendReasonCode,
+  ExtendRenewalDateRequest,
   GetTransactionHistoryVersion,
+  HistoryResponse,
+  MassExtendRenewalDateRequest,
+  NotificationHistoryRequest,
+  NotificationTypeV2,
+  Order,
+  ProductType,
+  RefundHistoryResponse,
   SignedDataVerifier,
   Status,
-  type ConsumptionRequest,
-  type ExtendRenewalDateRequest,
-  type HistoryResponse,
-  type MassExtendRenewalDateRequest,
-  type UploadMessageRequestBody,
-  type NotificationHistoryRequest,
-  type NotificationTypeV2,
-  type Order,
-  type ProductType,
-  type RefundHistoryResponse,
-  type StatusResponse,
-  type SubscriptionGroupIdentifierItem,
-  type TransactionHistoryRequest,
+  StatusResponse,
+  SubscriptionGroupIdentifierItem,
+  TransactionHistoryRequest,
+  UploadMessageRequestBody,
 } from '@apple/app-store-server-library';
+
+type StoreKitLib = typeof import('@apple/app-store-server-library');
+let storeKitLibPromise: Promise<StoreKitLib> | undefined;
+function loadStoreKitLib(): Promise<StoreKitLib> {
+  return (storeKitLibPromise ??= import('@apple/app-store-server-library'));
+}
+
+// Numeric enum values from @apple/app-store-server-library so dialog/status
+// helpers never trigger an eager ~140 ms load of the StoreKit SDK at boot.
+const EXTEND_CUSTOMER_SATISFACTION = 1 as ExtendReasonCode;
+const EXTEND_SERVICE_ISSUE_OR_OUTAGE = 3 as ExtendReasonCode;
+const STATUS_ACTIVE = 1 as Status;
+const STATUS_BILLING_GRACE_PERIOD = 4 as Status;
+const HISTORY_VERSION_V2 = 'v2' as GetTransactionHistoryVersion;
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { AscApiError } from '../core/errors.js';
@@ -700,14 +713,14 @@ export function storekitDialog(
     case 'storekit__extend_renewal_date':
       return dialog(`Extend one subscription by ${dayCount(args.extend_by_days)}?`, 'Extend', [
         `Transaction ${ending(args.original_transaction_id)}`,
-        `Reason: ${reasonText(args.reason, ExtendReasonCode.CUSTOMER_SATISFACTION)}`,
+        `Reason: ${reasonText(args.reason, EXTEND_CUSTOMER_SATISFACTION)}`,
       ], `This subscriber's next charge moves ${dayCount(args.extend_by_days)} later.`);
 
     case 'storekit__mass_extend_renewal_date': {
       const codes = storefrontCodes(args.storefront_country_codes);
       return dialog(`Extend every ${args.product_id} subscription by ${dayCount(args.extend_by_days)}?`, 'Extend', [
         `Countries: ${codes.length ? andList(codes.map((c) => TERRITORY_NAMES[c] ?? clip(c, 12))) : 'all'}`,
-        `Reason: ${reasonText(args.reason, ExtendReasonCode.SERVICE_ISSUE_OR_OUTAGE)}`,
+        `Reason: ${reasonText(args.reason, EXTEND_SERVICE_ISSUE_OR_OUTAGE)}`,
       ], `Each subscriber's next charge moves ${dayCount(args.extend_by_days)} later.`);
     }
 
@@ -925,12 +938,12 @@ export class StoreKitService {
   }
 
 
-  private verifierFor(env: 'Production' | 'Sandbox', app: AppTarget): SignedDataVerifier {
+  private async verifierFor(env: 'Production' | 'Sandbox', app: AppTarget): Promise<SignedDataVerifier> {
     const key = `${app.bundleId}|${env}`;
     let verifier = this.verifiers.get(key);
     if (!verifier) {
       try {
-        verifier = this.buildVerifier(env, app);
+        verifier = await this.buildVerifier(env, app);
       } catch (err) {
         // A file that is not a DER certificate fails here, inside OpenSSL, with
         // a message nobody can act on ("PEM routines::no start line"). Say what
@@ -947,7 +960,8 @@ export class StoreKitService {
     return verifier;
   }
 
-  private buildVerifier(env: 'Production' | 'Sandbox', app: AppTarget): SignedDataVerifier {
+  private async buildVerifier(env: 'Production' | 'Sandbox', app: AppTarget): Promise<SignedDataVerifier> {
+    const { SignedDataVerifier, Environment } = await loadStoreKitLib();
     return new SignedDataVerifier(
       this.rootCertificates,
       // Online checks fetch Apple's CRLs on every call. Off: the roots pin the
@@ -976,7 +990,7 @@ export class StoreKitService {
     kind: 'transaction' | 'renewal' = 'transaction'
   ): Promise<unknown[]> {
     if (raw) return signed;
-    const verifier = this.verifierFor(env, app);
+    const verifier = await this.verifierFor(env, app);
     const out: unknown[] = [];
     for (const jws of signed) {
       try {
@@ -1036,11 +1050,12 @@ export class StoreKitService {
   }
 
   /** Client for one app in the requested environment, or the configured default. */
-  private clientFor(environment: unknown, app: AppTarget): AppStoreServerAPIClient {
+  private async clientFor(environment: unknown, app: AppTarget): Promise<AppStoreServerAPIClient> {
     const env = this.envFor(environment);
     const key = `${app.bundleId}|${env}`;
     let client = this.clients.get(key);
     if (!client) {
+      const { AppStoreServerAPIClient, Environment } = await loadStoreKitLib();
       client = new AppStoreServerAPIClient(
         this.key,
         this.keyId,
@@ -1056,11 +1071,12 @@ export class StoreKitService {
   async execute(name: string, args: Record<string, any>): Promise<unknown> {
     const app = await this.target(args.app, this.envFor(args.environment));
     try {
-      return await this.run(name, { ...args, _app: app }, this.clientFor(args.environment, app));
+      return await this.run(name, { ...args, _app: app }, await this.clientFor(args.environment, app));
     } catch (err) {
       // The library's error carries Apple's status and code in fields and
       // leaves `message` empty, which reached the caller as "failed:" and
       // nothing else.
+      const { APIException } = await loadStoreKitLib();
       if (err instanceof APIException) {
         throw new AscApiError(
           `App Store Server API returned ${err.httpStatusCode}` +
@@ -1163,7 +1179,7 @@ export class StoreKitService {
         }
         const request: ExtendRenewalDateRequest = {
           extendByDays: days,
-          extendReasonCode: extendReason(args.reason, ExtendReasonCode.CUSTOMER_SATISFACTION),
+          extendReasonCode: extendReason(args.reason, EXTEND_CUSTOMER_SATISFACTION),
           requestIdentifier: args.request_identifier,
         };
         return client.extendSubscriptionRenewalDate(
@@ -1185,7 +1201,7 @@ export class StoreKitService {
         const request: MassExtendRenewalDateRequest = {
           productId: args.product_id,
           extendByDays: days,
-          extendReasonCode: extendReason(args.reason, ExtendReasonCode.SERVICE_ISSUE_OR_OUTAGE),
+          extendReasonCode: extendReason(args.reason, EXTEND_SERVICE_ISSUE_OR_OUTAGE),
           requestIdentifier: args.request_identifier,
           // Empty reads as every country, as the dialog says.
           storefrontCountryCodes: codes.length ? codes : undefined,
@@ -1229,7 +1245,8 @@ export class StoreKitService {
         const signed = res.signedAppTransactionInfo;
         if (args.raw || !signed) return { signedAppTransactionInfo: signed ?? null, verified: false };
         try {
-          const decoded = await this.verifierFor(this.envFor(args.environment), args._app)
+          const verifier = await this.verifierFor(this.envFor(args.environment), args._app);
+          const decoded = await verifier
             .verifyAndDecodeAppTransaction(signed) as unknown as Record<string, unknown>;
           const appTransaction: Record<string, unknown> = {};
           for (const key of APP_TRANSACTION_FIELDS) if (decoded[key] !== undefined) appTransaction[key] = decoded[key];
@@ -1278,7 +1295,7 @@ export class StoreKitService {
         args.transaction_id,
         revision,
         request,
-        GetTransactionHistoryVersion.V2
+        HISTORY_VERSION_V2
       );
       if (Array.isArray(res?.signedTransactions)) {
         transactions.push(...res.signedTransactions);
@@ -1308,7 +1325,8 @@ export class StoreKitService {
     }
     // Apple answers 404 for a realtime URL or default message never set; that is "none", not a failure.
     const orNull = <T>(p: Promise<T>) =>
-      p.catch((err) => {
+      p.catch(async (err) => {
+        const { APIException } = await loadStoreKitLib();
         if (err instanceof APIException && err.httpStatusCode === 404) return null;
         throw err;
       });
@@ -1402,7 +1420,7 @@ export class StoreKitService {
   ): Promise<unknown> {
     const res: StatusResponse = await client.getAllSubscriptionStatuses(
       args.transaction_id,
-      [Status.ACTIVE, Status.BILLING_GRACE_PERIOD] // Both grant access.
+      [STATUS_ACTIVE, STATUS_BILLING_GRACE_PERIOD] // Both grant access.
     );
 
     const raw = Boolean(args.raw);
@@ -1437,7 +1455,7 @@ export class StoreKitService {
 
     const active = matching.flatMap((g) =>
       (g.lastTransactions ?? []).filter(
-        (t) => t.status === Status.ACTIVE || t.status === Status.BILLING_GRACE_PERIOD
+        (t) => t.status === STATUS_ACTIVE || t.status === STATUS_BILLING_GRACE_PERIOD
       )
     );
 

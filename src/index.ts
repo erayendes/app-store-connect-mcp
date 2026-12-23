@@ -1,17 +1,8 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { loadConfig } from './core/config.js';
-import { ConfigError } from './core/errors.js';
-import {
-  createServer,
-  createSetupNeededServer,
-  createUnknownProfileServer,
-  servedToolCount,
-  VERSION,
-} from './server.js';
-import { SPEC_VERSION } from './generated/operations.js';
+import type { Server } from '@modelcontextprotocol/server';
+import { SPEC_VERSION } from './generated/catalog-meta.js';
 import {
   PROFILES,
   defaultSelection,
@@ -20,9 +11,7 @@ import {
   unknownProfileMessage,
   type ProfileSelection,
 } from './profiles.js';
-import { PACKAGE, serverName } from './clients.js';
-import { installChannel, refreshDistTags } from './core/update-check.js';
-import { flush, track } from './telemetry.js';
+import { PACKAGE, VERSION, serverName } from './clients.js';
 
 /** Exported so a test can prove the profile list here never drifts from the code. */
 export function helpText(): string {
@@ -137,69 +126,73 @@ async function main(): Promise<void> {
   // One event per command run; a short-lived command waits for it (at most 1.5 s) before it ends.
   // A rehearsal (setup --dry-run) writes and sends nothing, this event included.
   const rehearsal = positional[0] === 'setup' && argv.includes('--dry-run');
-  if (!rehearsal && (positional[0] === 'setup' || positional[0] === 'register' || positional[0] === 'audit' || positional[0] === 'doctor')) {
-    track('cli_command', { command: positional[0] });
-  }
-
-  if (positional[0] === 'audit') {
-    const { runAudit } = await import('./audit-view.js');
-    runAudit({ open: !argv.includes('--no-open') });
-    await flush();
-    return;
-  }
-
-  if (positional[0] === 'doctor') {
-    const { doctorReport } = await import('./doctor.js');
-    console.log(doctorReport());
-    await flush();
-    return;
-  }
-
-  if (positional[0] === 'register') {
-    const { runRegister } = await import('./setup.js');
-    const clients = argv
-      .find((a) => a.startsWith('--clients='))
-      ?.slice('--clients='.length)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    try {
-      // How careful every profile is; saved next to the key, like setup's answer.
-      const writeMode = argv.includes('--read-only') ? 'readOnly'
-        : argv.includes('--confirm') ? 'all'
-        : argv.includes('--confirm-risky') ? 'strong'
-        : undefined;
-      const scope = argv.find((a) => a.startsWith('--scope='))?.slice('--scope='.length) ?? 'user';
-      if (scope !== 'user' && scope !== 'project') throw new Error(`--scope is "user" or "project", not "${scope}".`);
-      runRegister(positional.slice(1), clients, writeMode, scope);
-    } catch (err) {
-      console.error(`\n${(err as Error).message}\n`);
-      await flush();
-      process.exit(1);
+  const isSubcommand = positional[0] === 'setup' || positional[0] === 'register' || positional[0] === 'audit' || positional[0] === 'doctor';
+  if (isSubcommand) {
+    const { flush, track } = await import('./telemetry.js');
+    if (!rehearsal) {
+      track('cli_command', { command: positional[0] });
     }
-    await flush();
-    return;
-  }
 
-  if (positional[0] === 'setup') {
-    try {
-      if (argv.includes('--web') || (!argv.includes('--terminal') && (await prefersBrowser()))) {
-        const { runWebSetup } = await import('./setup-web.js');
-        const port = Number(argv.find((a) => a.startsWith('--port='))?.slice('--port='.length)) || undefined;
-        await runWebSetup({ dryRun: argv.includes('--dry-run'), open: !argv.includes('--no-open'), port });
+    if (positional[0] === 'audit') {
+      const { runAudit } = await import('./audit-view.js');
+      runAudit({ open: !argv.includes('--no-open') });
+      await flush();
+      return;
+    }
+
+    if (positional[0] === 'doctor') {
+      const { doctorReport } = await import('./doctor.js');
+      console.log(doctorReport());
+      await flush();
+      return;
+    }
+
+    if (positional[0] === 'register') {
+      const { runRegister } = await import('./setup.js');
+      const clients = argv
+        .find((a) => a.startsWith('--clients='))
+        ?.slice('--clients='.length)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      try {
+        // How careful every profile is; saved next to the key, like setup's answer.
+        const writeMode = argv.includes('--read-only') ? 'readOnly'
+          : argv.includes('--confirm') ? 'all'
+          : argv.includes('--confirm-risky') ? 'strong'
+          : undefined;
+        const scope = argv.find((a) => a.startsWith('--scope='))?.slice('--scope='.length) ?? 'user';
+        if (scope !== 'user' && scope !== 'project') throw new Error(`--scope is "user" or "project", not "${scope}".`);
+        runRegister(positional.slice(1), clients, writeMode, scope);
+      } catch (err) {
+        console.error(`\n${(err as Error).message}\n`);
         await flush();
-        return;
+        process.exit(1);
       }
-      const { runSetup } = await import('./setup.js');
-      await runSetup();
-    } catch (err) {
-      // Setup is user-facing: print the message on its own, not a raw stack.
-      console.error(`\nSetup failed: ${(err as Error).message}\n`);
       await flush();
-      process.exit(1);
+      return;
     }
-    await flush();
-    return;
+
+    if (positional[0] === 'setup') {
+      try {
+        if (argv.includes('--web') || (!argv.includes('--terminal') && (await prefersBrowser()))) {
+          const { runWebSetup } = await import('./setup-web.js');
+          const port = Number(argv.find((a) => a.startsWith('--port='))?.slice('--port='.length)) || undefined;
+          await runWebSetup({ dryRun: argv.includes('--dry-run'), open: !argv.includes('--no-open'), port });
+          await flush();
+          return;
+        }
+        const { runSetup } = await import('./setup.js');
+        await runSetup();
+      } catch (err) {
+        // Setup is user-facing: print the message on its own, not a raw stack.
+        console.error(`\nSetup failed: ${(err as Error).message}\n`);
+        await flush();
+        process.exit(1);
+      }
+      await flush();
+      return;
+    }
   }
 
   let selection: ProfileSelection;
@@ -211,9 +204,14 @@ async function main(): Promise<void> {
       console.error((err as Error).message);
       process.exit(1);
     }
-    serveUnknownProfile(positional[0] ?? '', (err as Error).message);
+    await serveUnknownProfile(positional[0] ?? '', (err as Error).message);
     return;
   }
+
+  const [{ loadConfig }, { ConfigError }] = await Promise.all([
+    import('./core/config.js'),
+    import('./core/errors.js'),
+  ]);
 
   let config;
   try {
@@ -226,19 +224,28 @@ async function main(): Promise<void> {
         process.exit(1);
       }
       // An MCP client on a computer with no key: say how to set it up, not "failed".
-      serveNotice(serverName(selection.profile.name), err.message, () => createSetupNeededServer(selection.profile.name));
+      const { createSetupNeededServer } = await import('./server.js');
+      await serveNotice(serverName(selection.profile.name), err.message, () => createSetupNeededServer(selection.profile.name));
       return;
     }
     throw err;
   }
 
+  const [{ serveStdio }, { createServer, servedToolCount }, { loadProfileCatalog }, { installChannel, refreshDistTags }] = await Promise.all([
+    import('@modelcontextprotocol/server/stdio'),
+    import('./server.js'),
+    import('./core/catalog-loader.js'),
+    import('./core/update-check.js'),
+  ]);
+  const catalog = await loadProfileCatalog(selection, config.withCore);
+
   // serveStdio picks the protocol era from the client's opening message and
   // builds the server then — possibly twice, when a probe is discarded. The
   // instance built here for the startup count is handed to the first build.
-  let first: ReturnType<typeof createServer> | undefined = createServer(config, selection);
+  let first: Server | undefined = createServer(config, selection, catalog);
   const served = servedToolCount(first);
   serveStdio(() => {
-    const server = first ?? createServer(config, selection);
+    const server = first ?? createServer(config, selection, catalog);
     first = undefined;
     return server;
   });
@@ -275,13 +282,15 @@ export const TOMBSTONE_WAIT_MS = 10_000;
  * agent can relay the fix. If no client speaks within TOMBSTONE_WAIT_MS this
  * was not one after all, so say it on stderr and fail like the terminal path.
  */
-function serveUnknownProfile(spec: string, reason: string): void {
-  serveNotice(spec ? serverName(spec) : 'asc-mcp', `${spec ? `unknown profile "${spec}". ` : ''}${reason}`,
+async function serveUnknownProfile(spec: string, reason: string): Promise<void> {
+  const { createUnknownProfileServer } = await import('./server.js');
+  await serveNotice(spec ? serverName(spec) : 'asc-mcp', `${spec ? `unknown profile "${spec}". ` : ''}${reason}`,
     () => createUnknownProfileServer(spec, reason), unknownProfileMessage(spec, reason));
 }
 
 /** Serve a one-tool notice server; with no client speaking, print the notice and fail. */
-function serveNotice(name: string, reason: string, create: () => ReturnType<typeof createServer>, message = reason): void {
+async function serveNotice(name: string, reason: string, create: () => Server, message = reason): Promise<void> {
+  const { serveStdio } = await import('@modelcontextprotocol/server/stdio');
   let spoken = false;
   const giveUp = () => {
     if (spoken) return;

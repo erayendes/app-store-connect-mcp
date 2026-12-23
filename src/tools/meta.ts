@@ -4,7 +4,9 @@
  */
 import type { McpToolDefinition } from '../core/registry.js';
 import { ToolRegistry, toolNameFor } from '../core/registry.js';
-import { OPERATIONS, SPEC_VERSION } from '../generated/operations.js';
+import type { Operation } from '../core/types.js';
+import { SPEC_VERSION, TOTAL_OPERATIONS } from '../generated/catalog-meta.js';
+import { loadFullOperations, loadFullOperationsSync } from '../core/catalog-loader.js';
 import { STOREKIT_TOOLS } from '../storekit/index.js';
 import { MACRO_TOOLS } from './catalog.js';
 import { MACRO_COVERED, PROFILES, type SubProfile } from '../profiles.js';
@@ -170,12 +172,12 @@ function unaskedNameParts(name: string, tokens: string[]): number {
     .filter((part) => !tokens.some((t) => part.includes(t) || t.includes(part))).length;
 }
 
-export function searchOperations(query: string): Array<(typeof OPERATIONS)[number]> {
+export function searchOperations(query: string, operations?: readonly Operation[]): Operation[] {
   const tokens = tokenize(query);
   if (!tokens.length) return [];
 
   const tests = tokens.map(tokenTest);
-  const scored = OPERATIONS
+  const scored = (operations ?? loadFullOperationsSync())
     .map((op) => {
       const haystack = `${op.name} ${toolNameFor(op)} ${op.description} ${op.path}`.toLowerCase();
       const score = tests.reduce((n, hit) => n + (hit(haystack) ? 1 : 0), 0);
@@ -446,7 +448,7 @@ export async function executeMetaTool(
     confirmWrites?: 'off' | 'strong' | 'all';
     loadedDomains: string[];
     /** How to reach operations this server doesn't carry. */
-    missingToolsHint?: (ops: Array<(typeof OPERATIONS)[number]>) => string;
+    missingToolsHint?: (ops: Operation[]) => string;
     /** What this server is, in profile terms: one domain is split across as many as four profiles. */
     profileReport?: () => Record<string, unknown>;
     /** Whether StoreKit (App Store Server API) tools are active on this server. */
@@ -467,7 +469,7 @@ export async function executeMetaTool(
       // actual remedy, and a domain no longer names one server.
       return {
         specVersion: SPEC_VERSION,
-        totalOperations: OPERATIONS.length,
+        totalOperations: TOTAL_OPERATIONS,
         loadedTools: ctx.registry.size,
         ...ctx.profileReport?.(),
         ...(ctx.catalogue
@@ -486,7 +488,7 @@ export async function executeMetaTool(
       const limit = Number(args.limit ?? 25);
       if (!query) return { matches: [], count: 0 };
 
-      const apiHits = searchOperations(query).filter(
+      const apiHits = searchOperations(query, await loadFullOperations()).filter(
         (op) => !ctx.readOnly || op.readOnly
       );
       const apiMatches = apiHits.map((op) => ({
@@ -610,7 +612,7 @@ export async function executeMetaTool(
         specVersion: SPEC_VERSION,
         loadedDomains: ctx.loadedDomains,
         loadedTools: ctx.registry.size,
-        totalOperations: OPERATIONS.length,
+        totalOperations: TOTAL_OPERATIONS,
         readOnly: ctx.readOnly,
         ...(ctx.confirmWrites && !ctx.readOnly ? { confirmWrites: ctx.confirmWrites } : {}),
         // Nobody weighs a context budget during setup; they weigh it when a

@@ -45,7 +45,12 @@ import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releasePreviewAr
 import { TESTFLIGHT_TOOL_NAMES, executeTestflightTool, buildTestflightPreview, testflightDialog, testflightPreviewArgs, IMAGE_CONTENT, type ImageContent } from './tools/testflight.js';
 import { ANALYTICS_TOOL_NAMES, executeAnalyticsTool } from './tools/analytics.js';
 import { CI_TOOL_NAMES, executeCiTool } from './tools/ci.js';
-import { OPERATIONS, SPEC_VERSION } from './generated/operations.js';
+import { SPEC_VERSION } from './generated/catalog-meta.js';
+import {
+  loadFullOperations,
+  loadProfileCatalogSync,
+  type ProfileCatalog,
+} from './core/catalog-loader.js';
 import type { Operation } from './core/types.js';
 import { PACKAGE, serverName } from './clients.js';
 import { ASK_BY_DEFAULT, STRONG_CONFIRM_LEVELS, riskByBody, type RiskLevel } from './core/risk.js';
@@ -219,10 +224,15 @@ export function servedToolCount(server: Server): number | undefined {
   return toolCounts.get(server)?.();
 }
 
-export function createServer(config: ServerConfig, selection: ProfileSelection): Server {
+export function createServer(
+  config: ServerConfig,
+  selection: ProfileSelection,
+  preloadedCatalog?: ProfileCatalog
+): Server {
   // Enforce the starter set's policy here too, so callers cannot turn writes
   // back on by supplying a different config or ASC_READ_ONLY=false.
   if (selection.defaultReadOnly) config = { ...config, readOnly: true };
+  const catalog = preloadedCatalog ?? loadProfileCatalogSync(selection, config.withCore);
   const tokens = new TokenProvider(config.credentials);
   // ASC_BASE_URL redirects everything to a local fixture server for testing;
   // host-pinning then pins to that origin instead of Apple's.
@@ -260,6 +270,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
     // A profile carries an explicit, hand-curated list, plus core's when it
     // rides along.
     operations: [...operationsFor(selection), ...(core && !isCore ? operationsFor(core) : [])],
+    catalogOperations: catalog.operations,
+    catalogBodySchemas: catalog.bodySchemas,
     readOnly: config.readOnly,
     paramDefaults: config.vendorNumber
       ? { 'filter[vendorNumber]': config.vendorNumber }
@@ -451,7 +463,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
   const resolveProfileOperation = (raw: string): Operation | undefined => {
     const wanted = String(raw).trim();
     const reachable = new Set(profileOperations());
-    return OPERATIONS.find(
+    return catalog.operations.find(
       (op) => reachable.has(op.name) && isToolNameOf(op, wanted)
     );
   };
@@ -518,8 +530,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
   });
 
   /** Why a name the proxy was handed isn't callable here, and where it is. */
-  const unreachableMessage = (raw: string): string => {
-    const known = OPERATIONS.find((op) => isToolNameOf(op, raw));
+  const unreachableMessage = async (raw: string): Promise<string> => {
+    const known = (await loadFullOperations()).find((op) => isToolNameOf(op, raw));
     if (!known) {
       return `Unknown tool "${raw}". Use asc__search_tools (on ASC-Core) to find the right name.`;
     }
@@ -559,7 +571,22 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
     return tools;
   };
 
-  toolCounts.set(server, () => servedTools().length);
+  const storekitCount = storekit
+    ? (config.readOnly
+        ? STOREKIT_TOOLS.filter((t) => t.annotations?.readOnlyHint).length
+        : STOREKIT_TOOLS.length)
+    : 0;
+
+  toolCounts.set(
+    server,
+    () =>
+      metaTools.length +
+      PROXY_TOOLS.length +
+      (reviewsAiWanted ? REVIEWS_AI_TOOLS.length : 0) +
+      macroTools.length +
+      registry.size +
+      storekitCount
+  );
 
   /**
    * Workflows, offered only where every tool they name is served. Built from
@@ -692,8 +719,12 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
 
       if (name === 'asc__describe') {
         const op = resolveProfileOperation(String(args.tool ?? ''));
-        if (!op) throw new Error(unreachableMessage(String(args.tool ?? '')));
-        const tool = toMcpTool(op, config.vendorNumber ? { 'filter[vendorNumber]': config.vendorNumber } : undefined);
+        if (!op) throw new Error(await unreachableMessage(String(args.tool ?? '')));
+        const tool = toMcpTool(
+          op,
+          config.vendorNumber ? { 'filter[vendorNumber]': config.vendorNumber } : undefined,
+          catalog.bodySchemas
+        );
         return textResult({
           tool: tool.name,
           operation: op.name,
@@ -709,7 +740,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
 
       if (name === 'asc__call') {
         const op = resolveProfileOperation(String(args.tool ?? ''));
-        if (!op) throw new Error(unreachableMessage(String(args.tool ?? '')));
+        if (!op) throw new Error(await unreachableMessage(String(args.tool ?? '')));
         if (!op.readOnly) {
           // The proxy is one tool standing in for hundreds, so a client can only
           // approve it wholesale. Writes keep their own name, where the client's
