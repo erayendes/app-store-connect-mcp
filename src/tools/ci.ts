@@ -8,6 +8,7 @@ const RUN_PAGE = 20;
 const ACTION_PAGE = 50;
 const DETAIL_PAGE = 50;
 const DETAIL_SHOWN = 20;
+const ACTION_DETAIL_CONCURRENCY = 4;
 // Canceled and skipped runs did not fail; the default looks past them.
 const FAILED_RUN = new Set(['FAILED', 'ERRORED']);
 
@@ -144,32 +145,70 @@ export async function executeCiTool(name: string, args: Record<string, unknown>,
 
   const actionsResult = await http.collect<any>(`/v1/ciBuildRuns/${encoded(value(run.id))}/actions`, { limit: ACTION_PAGE }, 2);
   if (actionsResult.hasMore) { truncated = true; notes.push('Action read stopped after two pages (at most 100 actions).'); }
-  const actions = [];
-  for (const action of actionsResult.items) {
+  const actions: any[] = [];
+  const failing: Array<{ index: number; action: any; out: any }> = [];
+  for (let index = 0; index < actionsResult.items.length; index++) {
+    const action = actionsResult.items[index];
     const a = action.attributes ?? {};
     const out: any = { name: value(a.name), actionType: value(a.actionType), completionStatus: value(a.completionStatus) };
-    if (a.completionStatus === 'FAILED' || a.completionStatus === 'ERRORED') {
-      const id = encoded(value(action.id));
-      const issues = await http.collect<any>(`/v1/ciBuildActions/${id}/issues`, { limit: DETAIL_PAGE }, 2);
-      out.issues = issues.items.slice(0, DETAIL_SHOWN).map((i: any) => ({
-        type: value(i.attributes?.issueType), message: value(i.attributes?.message),
-        ...(i.attributes?.fileSource?.path ? { filePath: value(i.attributes.fileSource.path) } : {}),
-        ...(i.attributes?.fileSource?.lineNumber !== undefined ? { line: i.attributes.fileSource.lineNumber } : {}),
-      }));
-      out.issuesOmitted = issues.items.length - out.issues.length + (issues.hasMore ? 1 : 0);
-      const tests = await http.collect<any>(`/v1/ciBuildActions/${id}/testResults`, { limit: DETAIL_PAGE }, 2);
-      const failed = tests.items.filter((t: any) => t.attributes?.status === 'FAILURE' || t.attributes?.status === 'MIXED');
-      out.failedTests = failed.slice(0, DETAIL_SHOWN).map((t: any) => ({
-        class: value(t.attributes?.className), name: value(t.attributes?.name), message: value(t.attributes?.message),
-        destination: (t.attributes?.destinationTestResults ?? []).map((d: any) => value(d.deviceName)).filter(Boolean).join(', '),
-      }));
-      out.failedTestsOmitted = failed.length - out.failedTests.length;
-      out.passingTests = tests.items.filter((t: any) => t.attributes?.status === 'SUCCESS').length;
-      out.testResultsUninspectedAtLeast = tests.hasMore ? 1 : 0;
-      if (issues.hasMore || tests.hasMore) { truncated = true; notes.push(`Action "${out.name}": issue/test reads stopped after two pages each (at most 100); more may be omitted.`); }
-      if (out.issuesOmitted || out.failedTestsOmitted) { truncated = true; notes.push(`Action "${out.name}": issue and failed-test lists show at most 20 each.`); }
-    }
     actions.push(out);
+    if (a.completionStatus === 'FAILED' || a.completionStatus === 'ERRORED') {
+      failing.push({ index, action, out });
+    }
+  }
+  if (failing.length > 0) {
+    const actionNotes: string[][] = Array.from({ length: actionsResult.items.length }, () => []);
+    const actionTruncated: boolean[] = Array(actionsResult.items.length).fill(false);
+    let next = 0;
+    let aborted = false;
+    const worker = async () => {
+      while (!aborted) {
+        const slot = next++;
+        if (slot >= failing.length) return;
+        const { index, action, out } = failing[slot];
+        const a = action.attributes ?? {};
+        const id = encoded(value(action.id));
+        try {
+          const [issues, tests] = await Promise.all([
+            http.collect<any>(`/v1/ciBuildActions/${id}/issues`, { limit: DETAIL_PAGE }, 2),
+            a.actionType === 'TEST'
+              ? http.collect<any>(`/v1/ciBuildActions/${id}/testResults`, { limit: DETAIL_PAGE }, 2)
+              : Promise.resolve({ items: [] as any[], hasMore: false }),
+          ]);
+          out.issues = issues.items.slice(0, DETAIL_SHOWN).map((i: any) => ({
+            type: value(i.attributes?.issueType), message: value(i.attributes?.message),
+            ...(i.attributes?.fileSource?.path ? { filePath: value(i.attributes.fileSource.path) } : {}),
+            ...(i.attributes?.fileSource?.lineNumber !== undefined ? { line: i.attributes.fileSource.lineNumber } : {}),
+          }));
+          out.issuesOmitted = issues.items.length - out.issues.length + (issues.hasMore ? 1 : 0);
+          const failed = tests.items.filter((t: any) => t.attributes?.status === 'FAILURE' || t.attributes?.status === 'MIXED');
+          out.failedTests = failed.slice(0, DETAIL_SHOWN).map((t: any) => ({
+            class: value(t.attributes?.className), name: value(t.attributes?.name), message: value(t.attributes?.message),
+            destination: (t.attributes?.destinationTestResults ?? []).map((d: any) => value(d.deviceName)).filter(Boolean).join(', '),
+          }));
+          out.failedTestsOmitted = failed.length - out.failedTests.length;
+          out.passingTests = tests.items.filter((t: any) => t.attributes?.status === 'SUCCESS').length;
+          out.testResultsUninspectedAtLeast = tests.hasMore ? 1 : 0;
+          if (issues.hasMore || tests.hasMore) {
+            actionTruncated[index] = true;
+            actionNotes[index].push(`Action "${out.name}": issue/test reads stopped after two pages each (at most 100); more may be omitted.`);
+          }
+          if (out.issuesOmitted || out.failedTestsOmitted) {
+            actionTruncated[index] = true;
+            actionNotes[index].push(`Action "${out.name}": issue and failed-test lists show at most 20 each.`);
+          }
+        } catch (error) {
+          aborted = true;
+          throw error;
+        }
+      }
+    };
+    const workerCount = Math.min(ACTION_DETAIL_CONCURRENCY, failing.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    for (let i = 0; i < actionsResult.items.length; i++) {
+      if (actionTruncated[i]) truncated = true;
+      if (actionNotes[i].length) notes.push(...actionNotes[i]);
+    }
   }
   if (runOut.completionStatus === 'SUCCEEDED') notes.unshift('This build run succeeded.');
   return {
