@@ -58,7 +58,7 @@ h2 .n.done { color: var(--green); }
   padding: var(--sp-2) var(--sp-3); color: var(--fg-secondary); cursor: pointer; margin-bottom: -1px; overflow-wrap: anywhere; }
 .tab .tc { font-family: var(--font-mono); font-size: var(--fs-micro); font-weight: 400; background: var(--bg-muted);
   border: 1px solid var(--border); border-radius: var(--r-pill); padding: 0 var(--sp-2); margin-left: var(--sp-1); }
-.tab[aria-pressed=true] { color: var(--fg); border-bottom-color: var(--fg); font-weight: 500; }
+.tab[aria-selected=true] { color: var(--fg); border-bottom-color: var(--fg); font-weight: 500; }
 .prof { padding: var(--sp-2) var(--sp-4); }
 .prof + .prof { border-top: 1px solid var(--border); }
 .prof .ph { display: flex; gap: var(--sp-3); align-items: flex-start; cursor: pointer; }
@@ -122,18 +122,21 @@ label.field { display: block; margin: var(--sp-3) 0 var(--sp-1); font-size: var(
 label.field .hint { font-weight: 400; color: var(--fg-muted); }
 .input { width: 100%; }
 textarea.input { height: auto; min-height: calc(var(--sp-6) * 3); padding: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-label); resize: vertical; }
-.drop { border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-4); text-align: center;
+.drop { display: block; width: 100%; font: inherit; border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-4); text-align: center;
   color: var(--fg-muted); background: var(--bg); cursor: pointer; font-size: var(--fs-ui); }
-.drop:hover, .drop.over { border-color: var(--border-hover); background: var(--bg-hover); }
+.drop:not(:disabled):hover, .drop:not(:disabled).over { border-color: var(--border-hover); background: var(--bg-hover); }
 .drop.has { border-style: solid; color: var(--fg); }
-.drop.locked { cursor: default; pointer-events: none; }
+.drop:disabled, .drop.locked { cursor: default; pointer-events: none; }
 .drop:focus-visible { outline: none; box-shadow: 0 0 0 var(--sp-1) var(--accent-ring); }
 
 .row { display: flex; gap: var(--sp-2); align-items: center; margin-top: var(--sp-3); flex-wrap: wrap; }
 .msg { font-size: var(--fs-ui); }
 .ok { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); }
+fieldset.group { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.group > legend { padding: 0; }
+legend.ptitle { display: block; width: 100%; }
 .opt { display: flex; gap: var(--sp-3); padding: var(--sp-2) 0; border-top: 1px solid var(--border); align-items: flex-start; cursor: pointer; }
-.opt:first-child { border-top: 0; }
+.opt:first-of-type { border-top: 0; }
 .opt .t { font-weight: 500; }
 .opt .h { color: var(--fg-muted); font-size: var(--fs-ui); }
 .opt input[type=radio], .opt input[type=checkbox] { accent-color: var(--accent); margin: var(--sp-1) 0 0; flex: none; }
@@ -148,6 +151,7 @@ pre.out { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-i
   padding: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-label); margin: var(--sp-3) 0 0; }
 a { color: var(--fg); }
 .hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 </style>
 </head>
 <body>
@@ -162,18 +166,19 @@ a { color: var(--fg); }
 
   <section id="s1">
     <h2><span class="n">1/4</span>Where should Heimdall go?</h2>
-    <div id="scopes">
+    <fieldset id="scopes" class="group">
+      <legend class="sr-only">Where should Heimdall go?</legend>
       <label class="opt"><input type="radio" name="scope" value="user"><div>
         <div class="t">All projects</div>
         <div class="h">Heimdall is there in every project you open, now and later.</div></div></label>
       <label class="opt"><input type="radio" name="scope" value="project"><div>
         <div class="t">Chosen projects</div>
         <div class="h">Heimdall goes only into the projects you pick, and each can have its own tools.</div></div></label>
-    </div>
+    </fieldset>
     <div id="projectBox" class="hidden">
       <div class="frow">
         <input class="input" type="search" id="filter" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false">
-        <div id="platformFilters" class="platforms" aria-label="Filter by platform"></div>
+        <div id="platformFilters" class="platforms" role="group" aria-label="Filter by platform"></div>
       </div>
       <p class="help" id="pcount" aria-live="polite"></p>
       <div class="box plist" id="plist"></div>
@@ -189,7 +194,7 @@ a { color: var(--fg); }
   <section id="s2" class="hidden">
     <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">2/4</span>What should Heimdall help with?</h2>
     <p class="lead">Pick only what you use. Every extra tool is more for the AI to read.</p>
-    <div id="tabs" class="tabs hidden" aria-label="Project profiles"></div>
+    <div id="tabs" class="tabs hidden" role="tablist" aria-label="Project profiles"></div>
     <div id="editor" class="box"></div>
     <div class="totals" id="totals" aria-live="polite"></div>
     <div class="row nav">
@@ -218,7 +223,7 @@ a { color: var(--fg); }
         </div>
         <div class="field-row">
           <label class="field" for="keyId">Key ID</label>
-          <button type="button" class="help-link" data-help="how">How do I create a key?</button>
+          <button type="button" class="help-link" data-help="how" aria-controls="how" aria-expanded="false">How do I create a key?</button>
         </div>
         <ol class="help hidden" id="how">
           <li>Open <a id="keysLink" target="_blank" rel="noreferrer">App Store Connect → Users and Access → Integrations</a>
@@ -233,11 +238,12 @@ a { color: var(--fg); }
         <label class="field" for="issuerId">Issuer ID</label>
         <input class="input mono" type="text" id="issuerId" placeholder="57246e4f-1a2b-4c3d-9e8f-0123456789ab" autocomplete="off" spellcheck="false">
         <div class="field-row">
-          <label class="field">Key file (.p8) <span class="hint">— it stays on this computer</span></label>
-          <button type="button" class="help-link" data-help="pem">Paste it instead</button>
+          <label class="field" for="drop">Key file (.p8) <span class="hint">— it stays on this computer</span></label>
+          <button type="button" class="help-link" data-help="pem" aria-controls="pem" aria-expanded="false">Paste it instead</button>
         </div>
+        <label class="sr-only" for="pem">Private key (.p8) PEM contents</label>
         <textarea class="input help hidden" id="pem" placeholder="Only if you can't use the file: -----BEGIN PRIVATE KEY-----" spellcheck="false"></textarea>
-        <div class="drop" id="drop" tabindex="0">Drop the .p8 file here, or click to choose it</div>
+        <button type="button" class="drop" id="drop">Drop the .p8 file here, or click to choose it</button>
         <input type="file" id="file" accept=".p8" class="hidden">
         <div class="row"><button class="btn btn-secondary" id="verify">Check with Apple</button><button class="btn btn-link-primary hidden" id="backToSaved">Use the saved key instead</button><span id="vmsg" class="msg"></span></div>
         <p id="fitMsg" class="msg"></p>
@@ -247,7 +253,7 @@ a { color: var(--fg); }
     <div id="vendorBox" class="hidden">
       <div class="field-row">
         <label class="field" for="vendor">Vendor number <span class="hint">— for sales and finance reports</span></label>
-        <button type="button" class="help-link" data-help="vendorHelp">Where do I find it?</button>
+        <button type="button" class="help-link" data-help="vendorHelp" aria-controls="vendorHelp" aria-expanded="false">Where do I find it?</button>
       </div>
       <p class="help hidden" id="vendorHelp">
         In App Store Connect, open <a href="https://appstoreconnect.apple.com/itc/payments_and_financial_reports" target="_blank" rel="noreferrer">Payments and Financial Reports</a>.
@@ -268,15 +274,19 @@ a { color: var(--fg); }
     <p id="plan" class="hint" role="status"></p>
     <p id="notes" class="hint"></p>
     <div class="panel">
-      <h3 class="ptitle">Which AI apps should get Heimdall?</h3>
-      <p class="help">Heimdall goes into these apps in every project above.</p>
-      <div id="projectApps" class="hidden"></div>
-      <div id="clients" class="hidden"></div>
+      <fieldset class="group">
+        <legend class="ptitle">Which AI apps should get Heimdall?</legend>
+        <p class="help">Heimdall goes into these apps in every project above.</p>
+        <div id="projectApps" class="hidden"></div>
+        <div id="clients" class="hidden"></div>
+      </fieldset>
     </div>
     <div class="panel">
-      <h3 class="ptitle">How careful should Heimdall be with changes?</h3>
-      <p class="help">When Heimdall stops to ask you before it changes something in App Store Connect.</p>
-      <div id="modes"></div>
+      <fieldset class="group">
+        <legend class="ptitle">How careful should Heimdall be with changes?</legend>
+        <p class="help">When Heimdall stops to ask you before it changes something in App Store Connect.</p>
+        <div id="modes"></div>
+      </fieldset>
     </div>
     <div class="panel hidden" id="mogutPanel">
       <label class="opt"><input type="checkbox" id="mogutSetup"><div>
@@ -291,7 +301,7 @@ a { color: var(--fg); }
     <ul id="res" class="res"></ul>
     <div class="copywrap">
       <pre id="out" class="out hidden"></pre>
-      <button class="btn btn-link-primary hidden" id="copy">Copy</button>
+      <button type="button" class="btn btn-link-primary hidden" id="copy" aria-label="Copy setup output">Copy</button>
     </div>
     <div class="next"><b>What’s next</b><ol id="nextSteps"></ol></div>
     <div class="next tips"><b>Tips</b><ul id="tips"></ul></div>
@@ -300,6 +310,7 @@ a { color: var(--fg); }
     <p class="hint">You can close this tab.</p>
   </section>
 </main>
+<div id="copyStatus" class="sr-only" role="status" aria-live="polite"></div>
 </div>
 <script>
 (function () {
@@ -417,17 +428,19 @@ a { color: var(--fg); }
   };
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-help]'), function (b) {
-    b.onclick = function () { $(b.getAttribute('data-help')).classList.toggle('hidden'); };
+    b.onclick = function () {
+      var open = !$(b.getAttribute('data-help')).classList.toggle('hidden');
+      b.setAttribute('aria-expanded', String(open));
+    };
   });
 
   var drop = $('drop');
-  function dropOpen() { return !$('file').disabled; }
+  function dropOpen() { return !drop.disabled && !$('file').disabled; }
   drop.onclick = function () { if (dropOpen()) $('file').click(); };
-  drop.onkeydown = function (e) { if (dropOpen() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); } };
   $('file').onchange = function () { if (this.files[0]) readFile(this.files[0]); };
-  drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragover = function (e) { if (drop.disabled) return; e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = function () { drop.classList.remove('over'); };
-  drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (dropOpen() && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
+  drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (!drop.disabled && dropOpen() && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
 
   var verdicts = {
     ok: ['✓ Apple accepted the key.', 'ok'],
@@ -451,7 +464,7 @@ a { color: var(--fg); }
         if (r.verdict === 'ok' || r.verdict === 'unreachable' || r.verdict === 'skipped') {
           if (body.mogut) { $('keyId').value = r.keyId; $('issuerId').value = r.issuerId; $('drop').className = 'drop has'; $('drop').textContent = '✓ Mogut’s key'; $('useMogut').disabled = true; $('verify').disabled = true; }
           // The checked key is the one saved: no other file may be dropped in after it.
-          ['keyId', 'issuerId', 'pem', 'file'].forEach(function (id) { $(id).disabled = true; });
+          ['keyId', 'issuerId', 'pem', 'file', 'drop'].forEach(function (id) { $(id).disabled = true; });
           $('drop').classList.add('locked');
           newKeyReady = true;
           if (reuse) checkAdmin(false);
@@ -628,25 +641,53 @@ a { color: var(--fg); }
     }, { tools: 0, ktokens: 0 });
   }
   function renderTabs() {
-    const projects = chosenProjects(), showTabs = scope() === 'project' && projects.length > 1, tabs = $('tabs');
+    const projects = chosenProjects(), showTabs = scope() === 'project' && projects.length > 1, tabs = $('tabs'), editor = $('editor');
     tabs.replaceChildren();
     tabs.classList.toggle('hidden', !showTabs);
     $('copyAll').classList.toggle('hidden', !showTabs);
     $('totals').classList.toggle('hidden', showTabs);
-    if (!showTabs) return;
-    projects.forEach(function (p) {
+    if (!showTabs) {
+      editor.removeAttribute('role');
+      editor.removeAttribute('aria-labelledby');
+      return;
+    }
+    let activeId = '';
+    function activate(target) {
+      tab = target;
+      setMsg('copied', '', 'ok');
+      stepMessage('');
+      renderProfiles();
+      const active = tabs.querySelector('[aria-selected="true"]');
+      if (active) active.focus();
+    }
+    projects.forEach(function (p, index) {
+      const selected = p === tab;
+      const id = 'tab-' + index;
+      if (selected) activeId = id;
       const button = el('button', 'tab', p.name);
-      button.setAttribute('aria-pressed', p === tab);
+      button.type = 'button';
+      button.id = id;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', String(selected));
+      button.setAttribute('aria-controls', 'editor');
+      button.tabIndex = selected ? 0 : -1;
       button.appendChild(el('span', 'tc', cost(p.pick).tools));
-      button.onclick = function () {
-        tab = p;
-        setMsg('copied', '', 'ok');
-        stepMessage('');
-        renderProfiles();
-        tabs.querySelector('[aria-pressed=true]').focus();
+      button.onclick = function () { activate(p); };
+      button.onkeydown = function (e) {
+        let next = -1;
+        if (e.key === 'ArrowRight') next = (index + 1) % projects.length;
+        else if (e.key === 'ArrowLeft') next = (index - 1 + projects.length) % projects.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = projects.length - 1;
+        if (next !== -1) {
+          e.preventDefault();
+          activate(projects[next]);
+        }
       };
       tabs.appendChild(button);
     });
+    editor.setAttribute('role', 'tabpanel');
+    if (activeId) editor.setAttribute('aria-labelledby', activeId);
   }
   $('copyAll').onclick = function () {
     chosenProjects().forEach(function (p) { p.pick = new Set(tab.pick); });
@@ -730,14 +771,16 @@ a { color: var(--fg); }
     const missing = state.clients.filter(function (c) { return !c.present; });
     if (missing.length) {
       const more = el('div', 'hidden');
+      more.id = 'moreClients';
       missing.forEach(function (c) { option(more, c, false, false); });
       const label = 'Don’t see your app? Show ' + missing.length + ' more';
       const toggle = el('button', 'help-link more-clients', label);
       toggle.type = 'button';
+      toggle.setAttribute('aria-controls', 'moreClients');
       toggle.setAttribute('aria-expanded', 'false');
       toggle.onclick = function () {
         const open = !more.classList.toggle('hidden');
-        toggle.setAttribute('aria-expanded', open);
+        toggle.setAttribute('aria-expanded', String(open));
         toggle.textContent = open ? 'Show fewer' : label;
       };
       clients.append(toggle, more);
@@ -963,18 +1006,32 @@ a { color: var(--fg); }
     $('unchanged').textContent = unchanged.length ? 'No change in ' + unchanged.join(', ') + '.' : '';
   }
 
+  let copyStatusTimer;
   function copyText(button, text) {
     const label = button.getAttribute('data-copy-label') || button.textContent;
+    const ariaLabel = button.getAttribute('data-copy-aria-label') || button.getAttribute('aria-label') || '';
     button.setAttribute('data-copy-label', label);
+    if (ariaLabel) button.setAttribute('data-copy-aria-label', ariaLabel);
     navigator.clipboard.writeText(text).then(function () {
       clearTimeout(button.copyTimer);
       button.textContent = 'Copied';
-      button.copyTimer = setTimeout(function () { button.textContent = label; }, 1500);
+      if (ariaLabel) button.setAttribute('aria-label', 'Copied');
+      const status = $('copyStatus');
+      if (status) {
+        clearTimeout(copyStatusTimer);
+        status.textContent = 'Copied to clipboard';
+        copyStatusTimer = setTimeout(function () { status.textContent = ''; }, 1500);
+      }
+      button.copyTimer = setTimeout(function () {
+        button.textContent = label;
+        if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+      }, 1500);
     });
   }
   function chip(text) {
     const wrap = el('span', 'qwrap'), button = el('button', 'copy', 'Copy');
     button.type = 'button';
+    button.setAttribute('aria-label', 'Copy: ' + text);
     button.onclick = function () { copyText(button, text); };
     wrap.append(el('span', 'q', text), button);
     return wrap;
@@ -1110,7 +1167,11 @@ a { color: var(--fg); }
         $('mogutKey').textContent = s.mogut.keyId;
         setMsg('mogutHint', s.mogut.hint);
         $('mogutBox').classList.remove('hidden');
-      } else $('how').classList.remove('hidden');
+      } else {
+        $('how').classList.remove('hidden');
+        const howToggle = document.querySelector('[data-help="how"]');
+        if (howToggle) howToggle.setAttribute('aria-expanded', 'true');
+      }
     }
 
     commonPick = new Set(s.preselected);

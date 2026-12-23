@@ -205,6 +205,66 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("scope() !== 'user'");
     expect(SETUP_PAGE).toContain("'Choose where Heimdall should go.'");
   });
+
+  it('uses a native button for #drop, labels #pem, and exposes disclosure ARIA attributes', () => {
+    // Requirement 1: #drop is a native button linked to its label, without redundant keydown, and disabled on verify
+    expect(SETUP_PAGE).toContain('<label class="field" for="drop">Key file (.p8)');
+    expect(SETUP_PAGE).toContain('<button type="button" class="drop" id="drop">Drop the .p8 file here, or click to choose it</button>');
+    expect(SETUP_PAGE).not.toContain('<div class="drop" id="drop"');
+    expect(SETUP_PAGE).not.toContain('drop.onkeydown');
+    expect(SETUP_PAGE).toContain("['keyId', 'issuerId', 'pem', 'file', 'drop'].forEach(function (id) { $(id).disabled = true; });");
+    expect(SETUP_PAGE).toContain('drop.ondragover = function (e) { if (drop.disabled) return;');
+    expect(SETUP_PAGE).toContain('if (!drop.disabled && dropOpen() && e.dataTransfer.files[0])');
+
+    // Requirement 2: .sr-only utility and programmatic label for #pem
+    expect(SETUP_PAGE).toContain('.sr-only {');
+    expect(SETUP_PAGE).toContain('<label class="sr-only" for="pem">Private key (.p8) PEM contents</label>');
+
+    // Requirement 3: [data-help] and .more-clients disclosure controls
+    expect(SETUP_PAGE).toContain('data-help="how" aria-controls="how" aria-expanded="false"');
+    expect(SETUP_PAGE).toContain('data-help="pem" aria-controls="pem" aria-expanded="false"');
+    expect(SETUP_PAGE).toContain('data-help="vendorHelp" aria-controls="vendorHelp" aria-expanded="false"');
+    expect(SETUP_PAGE).toContain("b.setAttribute('aria-expanded', String(open));");
+    expect(SETUP_PAGE).toContain("howToggle.setAttribute('aria-expanded', 'true');");
+    expect(SETUP_PAGE).toContain("more.id = 'moreClients';");
+    expect(SETUP_PAGE).toContain("toggle.setAttribute('aria-controls', 'moreClients');");
+  });
+
+  it('uses semantic fieldsets, group roles, tablist/tabpanel pattern, and contextual copy labels', () => {
+    // Requirement 4: fieldset + legend for #scopes, #projectApps/#clients, and #modes
+    expect(SETUP_PAGE).toContain('<fieldset id="scopes" class="group">');
+    expect(SETUP_PAGE).toContain('<legend class="sr-only">Where should Heimdall go?</legend>');
+    expect(SETUP_PAGE).toContain('<legend class="ptitle">Which AI apps should get Heimdall?</legend>');
+    expect(SETUP_PAGE).toContain('<div id="projectApps" class="hidden"></div>');
+    expect(SETUP_PAGE).toContain('<div id="clients" class="hidden"></div>');
+    expect(SETUP_PAGE).toContain('<legend class="ptitle">How careful should Heimdall be with changes?</legend>');
+    expect(SETUP_PAGE).toContain('<div id="modes"></div>');
+
+    // Requirement 5: role="group" on #platformFilters
+    expect(SETUP_PAGE).toContain('<div id="platformFilters" class="platforms" role="group" aria-label="Filter by platform"></div>');
+
+    // Requirement 6: WAI-ARIA tablist, tab, and tabpanel pattern on #tabs and #editor
+    expect(SETUP_PAGE).toContain('<div id="tabs" class="tabs hidden" role="tablist" aria-label="Project profiles"></div>');
+    expect(SETUP_PAGE).toContain('.tab[aria-selected=true]');
+    expect(SETUP_PAGE).toContain("button.setAttribute('role', 'tab');");
+    expect(SETUP_PAGE).toContain("button.setAttribute('aria-selected', String(selected));");
+    expect(SETUP_PAGE).toContain("button.setAttribute('aria-controls', 'editor');");
+    expect(SETUP_PAGE).toContain('button.tabIndex = selected ? 0 : -1;');
+    expect(SETUP_PAGE).toContain("e.key === 'ArrowRight'");
+    expect(SETUP_PAGE).toContain("e.key === 'ArrowLeft'");
+    expect(SETUP_PAGE).toContain("e.key === 'Home'");
+    expect(SETUP_PAGE).toContain("e.key === 'End'");
+    expect(SETUP_PAGE).toContain("editor.setAttribute('role', 'tabpanel');");
+    expect(SETUP_PAGE).toContain("editor.setAttribute('aria-labelledby', activeId);");
+    expect(SETUP_PAGE).toContain("editor.removeAttribute('role');");
+    expect(SETUP_PAGE).toContain("editor.removeAttribute('aria-labelledby');");
+
+    // Requirement 7: contextual copy labels and screen-reader status confirmation
+    expect(SETUP_PAGE).toContain('<button type="button" class="btn btn-link-primary hidden" id="copy" aria-label="Copy setup output">Copy</button>');
+    expect(SETUP_PAGE).toContain("button.setAttribute('aria-label', 'Copy: ' + text);");
+    expect(SETUP_PAGE).toContain('<div id="copyStatus" class="sr-only" role="status" aria-live="polite"></div>');
+    expect(SETUP_PAGE).toContain("status.textContent = 'Copied to clipboard';");
+  });
 });
 
 describe('setup --web, registration confirmation', () => {
