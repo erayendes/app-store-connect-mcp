@@ -30,6 +30,62 @@ export type Query = Record<string, string | number | boolean | string[] | undefi
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Returns true if a single path segment is `.` or `..`, either literally or
+ * after case-insensitive decoding of `%2e` (e.g. `%2e`, `%2E`, `%2e%2e`,
+ * `.%2e`, `%2e.`). Valid IDs with embedded dots like `com.example.app` or
+ * `1.2.3` return false.
+ */
+export function isDotSegment(segment: string): boolean {
+  if (segment === '.' || segment === '..') return true;
+  const decoded = segment.replace(/%2e/gi, '.');
+  return decoded === '.' || decoded === '..';
+}
+
+/**
+ * Rejects any raw path containing `.` or `..` (or percent-encoded equivalents)
+ * in its path portion (before `?` or `#`) so URL normalization can never
+ * traverse out of the intended endpoint.
+ */
+function assertNoDotSegments(rawPath: string, label = 'request path'): void {
+  const pathOnly = rawPath.split(/[?#]/, 1)[0];
+  for (const segment of pathOnly.split(/[/\\]/)) {
+    if (isDotSegment(segment)) {
+      throw new AscApiError(
+        `Refusing ${label} containing dot segment "${segment}": path traversal is not allowed.`,
+        0
+      );
+    }
+  }
+}
+
+/**
+ * Validates and encodes a single URL path segment from untrusted tool input.
+ * Requires a non-empty string or finite number and rejects raw or
+ * percent-encoded `.` / `..` segments before URI encoding.
+ */
+export function encodePathSegment(value: unknown, paramName: string, toolName?: string): string {
+  const scope = toolName ? ` for ${toolName}` : '';
+  if (value === undefined || value === null || value === '') {
+    throw new AscApiError(`Missing required parameter "${paramName}"${scope}.`, 0);
+  }
+  if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value))) {
+    const actual = Array.isArray(value) ? 'array' : typeof value;
+    throw new AscApiError(
+      `Parameter "${paramName}"${scope} must be a string resource ID, got ${actual}.`,
+      0
+    );
+  }
+  const raw = String(value);
+  if (isDotSegment(raw)) {
+    throw new AscApiError(
+      `Parameter "${paramName}"${scope} must be a resource ID, not "${raw}".`,
+      0
+    );
+  }
+  return encodeURIComponent(raw);
+}
+
 export class AscHttpClient {
   private readonly maxRetries: number;
   private readonly timeoutMs: number;
@@ -77,6 +133,10 @@ export class AscHttpClient {
         0
       );
     }
+    const rawPathMatch = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/?#\\]*(.*)$/.exec(raw);
+    if (rawPathMatch?.[1]) {
+      assertNoDotSegments(rawPathMatch[1], 'pagination URL');
+    }
     return url;
   }
 
@@ -85,9 +145,13 @@ export class AscHttpClient {
     path: string,
     opts: { query?: Query; body?: unknown; accept?: string } = {}
   ): Promise<T> {
-    const url = /^https?:\/\//.test(path)
-      ? this.resolvePaginationUrl(path)
-      : new URL(this.baseUrl + (path.startsWith('/') ? path : `/${path}`));
+    let url: URL;
+    if (/^https?:\/\//.test(path)) {
+      url = this.resolvePaginationUrl(path);
+    } else {
+      assertNoDotSegments(path, 'request path');
+      url = new URL(this.baseUrl + (path.startsWith('/') ? path : `/${path}`));
+    }
 
     if (opts.query) applyQuery(url, opts.query);
 
