@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { executeReleaseTool, releaseItemsPreviewArgs, REVIEW_ITEM_TYPES } from '../src/tools/release.js';
+import {
+  evictReleasePreview,
+  executeReleaseTool,
+  RELEASE_PREVIEW_TTL_MS,
+  RELEASE_READ_CONCURRENCY,
+  releaseItemsPreviewArgs,
+  REVIEW_ITEM_TYPES,
+} from '../src/tools/release.js';
 import { buildWritePreview } from '../src/core/confirm.js';
 
 function fake(options: { open?: boolean; existing?: any[]; platforms?: string[]; versionNumber?: number | string; groupState?: string; versionState?: string; catalogApproved?: boolean; catalogTruncated?: boolean; productType?: string; catalogProductType?: string; olderAppVersions?: number; assetReleaseState?: string; appState?: string; build?: any; versionPages?: any[]; priorItems?: any[]; productState?: string; earlierApproved?: boolean; versionListTruncated?: boolean; failOn?: string; injectAfterAdd?: any; history?: any[]; historyIncluded?: any[] } = {}) {
@@ -365,5 +372,287 @@ describe('first-product evidence boundaries', () => {
     };
     await expect(executeReleaseTool('release__submit_items', { app: 'Example', platform: 'IOS', with_app_version: true, items: [{ type: 'appEvent', id: 'event' }] }, { http })).rejects.toThrow(/changed during preflight/);
     expect(writes).toEqual([]);
+  });
+});
+
+describe('parallel release checks and confirmed-plan reuse', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('runs the 6-item preview + live submit benchmark in <= 30 GETs with bounded concurrency and zero duplicate group reads', async () => {
+    const reads: Array<{ path: string; query?: any }> = [];
+    const writes: Array<{ method: string; path: string; body?: any }> = [];
+    const currentItems: any[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let writeInFlight = 0;
+    let maxWriteInFlight = 0;
+
+    const subToGroup: Record<string, string> = {
+      'sub-prod-1': 'group-1',
+      'sub-prod-2': 'group-1',
+      'sub-prod-3': 'group-2',
+      'sub-prod-4': 'group-2',
+    };
+    const subVerToSub: Record<string, string> = {
+      'sub-v-1': 'sub-prod-1',
+      'sub-v-2': 'sub-prod-2',
+      'sub-v-3': 'sub-prod-3',
+      'sub-v-4': 'sub-prod-4',
+    };
+
+    const http = {
+      get: async (path: string, query?: any) => {
+        reads.push({ path, query });
+        inFlight++;
+        if (inFlight > maxInFlight) maxInFlight = inFlight;
+        try {
+          await sleep(10);
+          if (path === '/v1/apps') return { data: [{ id: '1', attributes: { name: 'Example', bundleId: 'com.example' } }] };
+          if (path === '/v1/apps/1/appStoreVersions') {
+            if (query?.['filter[platform]']) return { data: [] };
+            return { data: [{ id: 'app-0', attributes: { versionString: '3.0', appStoreState: 'PREPARE_FOR_SUBMISSION', platform: 'IOS' } }] };
+          }
+          if (path === '/v1/apps/1/reviewSubmissions') {
+            if (query?.limit === 200) {
+              return {
+                data: Array.from({ length: 6 }, (_, i) => ({
+                  id: `prior-${i + 1}`,
+                  attributes: { state: 'COMPLETE', platform: 'IOS', submittedDate: '2026-01-01T00:00:00Z' },
+                })),
+                included: [],
+              };
+            }
+            return { data: [] };
+          }
+          if (path === '/v1/reviewSubmissions/new-1/items') return { data: currentItems };
+          if (/^\/v1\/reviewSubmissions\/prior-\d+\/items$/.test(path)) {
+            if (path.endsWith('/prior-6/items')) {
+              return {
+                data: [{
+                  id: 'hist-cpp',
+                  type: 'reviewSubmissionItems',
+                  attributes: { state: 'APPROVED' },
+                  relationships: { appCustomProductPageVersion: { data: { id: 'cpp-0' } } },
+                }],
+              };
+            }
+            return { data: [] };
+          }
+          if (path.startsWith('/v1/subscriptionVersions/')) {
+            const id = path.split('/').at(-1)!;
+            const subId = subVerToSub[id];
+            return {
+              data: { id, attributes: { version: 2, state: 'PREPARE_FOR_SUBMISSION' }, relationships: { subscription: { data: { id: subId } } } },
+              included: [{ id: subId, type: 'subscriptions', attributes: { state: 'READY_TO_SUBMIT' } }],
+            };
+          }
+          if (path.startsWith('/v1/subscriptions/')) {
+            const subId = path.split('/').at(-1)!;
+            return { data: { id: subId, relationships: { group: { data: { id: subToGroup[subId] } } } } };
+          }
+          if (path === '/v1/apps/1/subscriptionGroups') return { data: [{ id: 'group-1' }] };
+          if (/^\/v1\/subscriptionGroups\/group-[12]\/versions$/.test(path)) {
+            return { data: [{ id: 'gv-approved', attributes: { state: 'APPROVED' } }] };
+          }
+          if (path === '/v1/inAppPurchaseVersions/iap-v-1') {
+            return {
+              data: { id: 'iap-v-1', attributes: { version: 2, state: 'PREPARE_FOR_SUBMISSION' }, relationships: { inAppPurchase: { data: { id: 'iap-prod-1' } } } },
+              included: [{ id: 'iap-prod-1', type: 'inAppPurchases', attributes: { inAppPurchaseType: 'CONSUMABLE', state: 'READY_TO_SUBMIT' } }],
+            };
+          }
+          if (path === '/v1/apps/1/inAppPurchasesV2') {
+            return { data: [{ id: 'older-iap', attributes: { state: 'APPROVED', inAppPurchaseType: 'CONSUMABLE' } }] };
+          }
+          if (path === '/v1/appCustomProductPageVersions/cpp-v-1') {
+            return {
+              data: { id: 'cpp-v-1', attributes: { version: '2.0', state: 'PREPARE_FOR_SUBMISSION' }, relationships: { appCustomProductPage: { data: { id: 'cpp-prod-1' } } } },
+            };
+          }
+          if (path === '/v1/appCustomProductPages/cpp-prod-1/appCustomProductPageVersions') return { data: [] };
+          throw new Error(`Unexpected read: ${path}`);
+        } finally {
+          inFlight--;
+        }
+      },
+      request: async (method: string, path: string, opts?: any) => {
+        writeInFlight++;
+        if (writeInFlight > maxWriteInFlight) maxWriteInFlight = writeInFlight;
+        try {
+          await sleep(2);
+          writes.push({ method, path, body: opts?.body });
+          if (path === '/v1/reviewSubmissions') return { data: { id: 'new-1' } };
+          if (path === '/v1/reviewSubmissionItems') {
+            currentItems.push({ id: `added-${currentItems.length}`, type: 'reviewSubmissionItems', relationships: opts?.body?.data?.relationships });
+          }
+          return { data: { attributes: { state: 'WAITING_FOR_REVIEW' } } };
+        } finally {
+          writeInFlight--;
+        }
+      },
+    } as any;
+
+    const args = {
+      app: 'Example',
+      items: [
+        { type: 'subscriptionVersion', id: 'sub-v-1' },
+        { type: 'subscriptionVersion', id: 'sub-v-2' },
+        { type: 'subscriptionVersion', id: 'sub-v-3' },
+        { type: 'subscriptionVersion', id: 'sub-v-4' },
+        { type: 'inAppPurchaseVersion', id: 'iap-v-1' },
+        { type: 'appCustomProductPageVersion', id: 'cpp-v-1' },
+      ],
+    };
+
+    const preview = await releaseItemsPreviewArgs(args, http);
+    const readsAfterPreview = reads.length;
+    const result: any = await executeReleaseTool('release__submit_items', args, {
+      http,
+      approvedPlanFingerprint: preview.planFingerprint as string,
+      requireApprovedPlan: true,
+    });
+
+    expect(result.items).toHaveLength(6);
+    expect(reads.length).toBeLessThanOrEqual(30);
+    // Execution only performs live planSubmission + final item list verification (2 GETs).
+    expect(reads.length - readsAfterPreview).toBe(2);
+    // Exactly 1 group versions read per unique group (2 total across preview + execution).
+    const groupReads = reads.filter((r) => /^\/v1\/subscriptionGroups\/.+\/versions$/.test(r.path));
+    expect(groupReads.map((r) => r.path).sort()).toEqual([
+      '/v1/subscriptionGroups/group-1/versions',
+      '/v1/subscriptionGroups/group-2/versions',
+    ]);
+    // Bounded parallel reads achieved concurrency > 1 within cap.
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(RELEASE_READ_CONCURRENCY);
+    // All writes remained strictly sequential and in deterministic order.
+    expect(maxWriteInFlight).toBe(1);
+    expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+      'POST /v1/reviewSubmissions',
+      'POST /v1/reviewSubmissionItems',
+      'POST /v1/reviewSubmissionItems',
+      'POST /v1/reviewSubmissionItems',
+      'POST /v1/reviewSubmissionItems',
+      'POST /v1/reviewSubmissionItems',
+      'POST /v1/reviewSubmissionItems',
+      'PATCH /v1/reviewSubmissions/new-1',
+    ]);
+  });
+
+  it('reports companion validation errors deterministically in plan.items order even when a later item fails faster', async () => {
+    const { http, writes } = fake({ versionNumber: 1 });
+    const baseGet = http.get;
+    http.get = async (path: string, query?: any) => {
+      if (path === '/v1/inAppPurchaseVersions/slow-first') await sleep(35);
+      if (path === '/v1/subscriptionVersions/fast-second') await sleep(2);
+      return baseGet(path, query);
+    };
+    await expect(
+      executeReleaseTool(
+        'release__submit_items',
+        {
+          app: 'Example',
+          platform: 'IOS',
+          items: [
+            { type: 'inAppPurchaseVersion', id: 'slow-first' },
+            { type: 'subscriptionVersion', id: 'fast-second' },
+          ],
+        },
+        { http }
+      )
+    ).rejects.toThrow(/First inAppPurchaseVersion\/slow-first requires a new app version/);
+    expect(writes).toEqual([]);
+  });
+
+  it('stops history batch reads early once an approved item is found in the first batch', async () => {
+    const history = Array.from({ length: 8 }, (_, i) => ({
+      id: `prior-${i + 1}`,
+      attributes: { state: 'COMPLETE', platform: 'IOS', submittedDate: '2026-01-01T00:00:00Z' },
+    }));
+    const { http, reads, writes } = fake({ history });
+    const baseGet = http.get;
+    http.get = async (path: string, query?: any) => {
+      if (path === '/v1/reviewSubmissions/prior-3/items') {
+        return {
+          data: [{ id: 'ok', type: 'reviewSubmissionItems', attributes: { state: 'APPROVED' }, relationships: { appEvent: { data: { id: 'e-0' } } } }],
+        };
+      }
+      return baseGet(path, query);
+    };
+    await executeReleaseTool('release__submit_items', { app: 'Example', platform: 'IOS', items: [{ type: 'appEvent', id: 'e-1' }] }, { http });
+    const historyItemReads = reads.filter((r) => /^\/v1\/reviewSubmissions\/prior-\d+\/items$/.test(r.path));
+    expect(historyItemReads.length).toBeLessThanOrEqual(RELEASE_READ_CONCURRENCY);
+    expect(historyItemReads.some((r) => r.path.endsWith('/prior-6/items'))).toBe(false);
+    expect(writes.at(-1)?.method).toBe('PATCH');
+  });
+
+  it('probes alternate platforms concurrently while preserving PLATFORMS order in platformNote', async () => {
+    const { http } = fake({
+      platforms: ['IOS'],
+      priorItems: [{ id: 'old', attributes: { state: 'APPROVED' }, relationships: { appEvent: { data: { id: 'e-0' } } } }],
+    });
+    const baseGet = http.get;
+    let probeInFlight = 0;
+    let maxProbeInFlight = 0;
+    const delays: Record<string, number> = { MAC_OS: 30, TV_OS: 15, VISION_OS: 5 };
+    http.get = async (path: string, query?: any) => {
+      if (path === '/v1/apps/1/appStoreVersions' && query?.['filter[platform]']) {
+        const p = String(query['filter[platform]']);
+        probeInFlight++;
+        if (probeInFlight > maxProbeInFlight) maxProbeInFlight = probeInFlight;
+        try {
+          await sleep(delays[p] ?? 1);
+          return { data: [{ id: `v-${p}`, attributes: { platform: p } }] };
+        } finally {
+          probeInFlight--;
+        }
+      }
+      return baseGet(path, query);
+    };
+    const preview = await releaseItemsPreviewArgs({ app: 'Example', items: [{ type: 'appEvent', id: 'e-1' }] }, http);
+    expect(maxProbeInFlight).toBe(3);
+    expect(preview.platformNote).toContain('macOS, tvOS, visionOS');
+  });
+
+  it('falls back to full companion checks when the snapshot expires, is evicted, is reused, or dryRun is true', async () => {
+    vi.useFakeTimers();
+    try {
+      const args = { app: 'Example', platform: 'IOS', items: [{ type: 'inAppPurchaseVersion', id: 'iap-1' }] };
+
+      // 1. Expired TTL triggers full companion pass
+      const expired = fake({ catalogApproved: true });
+      const p1 = await releaseItemsPreviewArgs(args, expired.http);
+      const readsAfter1 = expired.reads.length;
+      vi.advanceTimersByTime(RELEASE_PREVIEW_TTL_MS + 1);
+      await executeReleaseTool('release__submit_items', args, { http: expired.http, approvedPlanFingerprint: p1.planFingerprint as string, requireApprovedPlan: true });
+      expect(expired.reads.slice(readsAfter1).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
+
+      // 2. Single-use eviction: second execution with same fingerprint runs full companion pass
+      const reused = fake({ catalogApproved: true });
+      const p2 = await releaseItemsPreviewArgs(args, reused.http);
+      const readsAfterPreview2 = reused.reads.length;
+      await executeReleaseTool('release__submit_items', args, { http: reused.http, approvedPlanFingerprint: p2.planFingerprint as string, requireApprovedPlan: true });
+      const readsAfterFirstExec = reused.reads.length;
+      expect(reused.reads.slice(readsAfterPreview2, readsAfterFirstExec).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(false);
+      reused.currentItems.length = 0;
+      await executeReleaseTool('release__submit_items', args, { http: reused.http, approvedPlanFingerprint: p2.planFingerprint as string, requireApprovedPlan: true });
+      expect(reused.reads.slice(readsAfterFirstExec).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
+
+      // 3. Explicit eviction (e.g. declined confirmation) triggers full companion pass
+      const evicted = fake({ catalogApproved: true });
+      const p3 = await releaseItemsPreviewArgs(args, evicted.http);
+      const readsAfter3 = evicted.reads.length;
+      evictReleasePreview(evicted.http, p3.planFingerprint as string);
+      await executeReleaseTool('release__submit_items', args, { http: evicted.http, approvedPlanFingerprint: p3.planFingerprint as string, requireApprovedPlan: true });
+      expect(evicted.reads.slice(readsAfter3).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
+
+      // 4. dryRun bypasses cached preview snapshot
+      const dry = fake({ catalogApproved: true });
+      const p4 = await releaseItemsPreviewArgs(args, dry.http);
+      const readsAfter4 = dry.reads.length;
+      await executeReleaseTool('release__submit_items', args, { http: dry.http, dryRun: true, approvedPlanFingerprint: p4.planFingerprint as string });
+      expect(dry.reads.slice(readsAfter4).some((r) => r.path === '/v1/inAppPurchaseVersions/iap-1')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

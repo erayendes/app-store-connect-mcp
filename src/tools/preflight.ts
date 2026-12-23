@@ -20,7 +20,7 @@
 import type { McpToolDefinition } from '../core/registry.js';
 import type { AscHttpClient, Query } from '../core/http.js';
 import { AscApiError } from '../core/errors.js';
-import { resolveApp } from '../core/resolve-app.js';
+import { resolveApp, type ResolvedApp } from '../core/resolve-app.js';
 import { MEDIA_NAMES, MEDIA_TARGETS, mediaPath } from './media-catalog.js';
 import { APPROVED_STATES } from '../core/review-states.js';
 
@@ -276,7 +276,12 @@ interface Gap {
 export async function executePreflightTool(
   name: string,
   args: Record<string, unknown>,
-  ctx: { http: AscHttpClient; expectedVersionId?: string }
+  ctx: {
+    http: AscHttpClient;
+    expectedVersionId?: string;
+    resolvedApp?: ResolvedApp;
+    onVersionResolved?: (version: { id: string; versionString?: string; platform?: string }) => void;
+  }
 ): Promise<unknown> {
   if (name === 'preflight__check_subscription') return checkSubscription(args, ctx.http);
   if (name !== 'preflight__check_version') {
@@ -287,7 +292,7 @@ export async function executePreflightTool(
   }
 
   const http = ctx.http;
-  const app = await resolveApp(http, String(args.app));
+  const app = ctx.resolvedApp ?? await resolveApp(http, String(args.app));
 
   // One call for the version and the two things hanging off it that carry
   // fields Apple enforces. The alternative is three round trips to assemble
@@ -311,6 +316,11 @@ export async function executePreflightTool(
   if (ctx.expectedVersionId && String(version.id) !== ctx.expectedVersionId) {
     throw new AscApiError('App Store version changed during preflight; retry with the current version.', 0);
   }
+  ctx.onVersionResolved?.({
+    id: String(version.id),
+    versionString: version.attributes?.versionString !== undefined ? String(version.attributes.versionString) : undefined,
+    platform: version.attributes?.platform !== undefined ? String(version.attributes.platform) : undefined,
+  });
 
   const included = (versions?.included ?? []) as any[];
   const byId = (type: string, id?: string) =>

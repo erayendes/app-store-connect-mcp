@@ -11,8 +11,8 @@
  * already knows what Apple enforces, and running it first is the step no chain
  * of raw calls remembers.
  */
-import { describe, it, expect } from 'vitest';
-import { executeReleaseTool, RELEASE_TOOLS, releasePreviewArgs } from '../src/tools/release.js';
+import { describe, it, expect, vi } from 'vitest';
+import { executeReleaseTool, RELEASE_PREVIEW_TTL_MS, RELEASE_TOOLS, releasePreviewArgs } from '../src/tools/release.js';
 
 interface Options {
   olderAppVersions?: number;
@@ -285,7 +285,58 @@ describe('version lookup in long release histories', () => {
     expect(result.version).toBe('3.2.0');
     expect(writes.at(-1)?.method).toBe('PATCH');
     const queries = reads.filter((r) => r.path.endsWith('/appStoreVersions')).map((r) => r.query!);
+    expect(queries).toHaveLength(2);
     expect(queries.every((q) => q['filter[versionString]'] || q['filter[appStoreState]'])).toBe(true);
-    expect(queries.at(-1)).toMatchObject({ 'filter[versionString]': '3.2.0', 'filter[platform]': 'IOS' });
+    if (selection.version) {
+      expect(queries.at(-1)).toMatchObject({ 'filter[versionString]': '3.2.0', 'filter[platform]': 'IOS' });
+    }
+  });
+
+  it('reuses confirmed preview snapshot and avoids redundant readAppStoreVersions and checkCompanions', async () => {
+    const { http, reads, writes } = fakeHttp({ openSubmission: true, extraItem: true });
+    const args = { app: 'Ask Quran' };
+    const preview = await releasePreviewArgs(args, http);
+    const readsAfterPreview = reads.length;
+
+    const result: any = await executeReleaseTool('release__submit', args, {
+      http,
+      approvedPlanFingerprint: preview.planFingerprint as string,
+      requireApprovedPlan: true,
+    });
+    expect(result.version).toBe('3.2.0');
+    expect(writes.at(-1)?.method).toBe('PATCH');
+
+    const execReads = reads.slice(readsAfterPreview);
+    // Only preflight__check_version reads appStoreVersions; release__submit reuses its resolved metadata.
+    expect(execReads.filter((r) => r.path.endsWith('/appStoreVersions'))).toHaveLength(1);
+    // No resolveApp read during execution (reused from validated preview snapshot).
+    expect(execReads.filter((r) => r.path === '/v1/apps')).toHaveLength(0);
+    // checkCompanions is skipped on fresh snapshot match, while live planSubmission still runs.
+    expect(execReads.filter((r) => r.path === '/v1/apps/663/reviewSubmissions' && r.query?.limit === 200)).toHaveLength(0);
+    expect(execReads.filter((r) => r.path === '/v1/apps/663/reviewSubmissions' && r.query?.['filter[platform]'] === 'IOS')).toHaveLength(1);
+  });
+
+  it('falls back to full companion check when release__submit preview snapshot expires', async () => {
+    vi.useFakeTimers();
+    try {
+      const { http, reads, writes } = fakeHttp({ openSubmission: true, extraItem: true });
+      const args = { app: 'Ask Quran' };
+      const preview = await releasePreviewArgs(args, http);
+      const readsAfterPreview = reads.length;
+
+      vi.advanceTimersByTime(RELEASE_PREVIEW_TTL_MS + 1);
+      await executeReleaseTool('release__submit', args, {
+        http,
+        approvedPlanFingerprint: preview.planFingerprint as string,
+        requireApprovedPlan: true,
+      });
+      expect(writes.at(-1)?.method).toBe('PATCH');
+      const execReads = reads.slice(readsAfterPreview);
+      // Expired snapshot triggers full resolveApp and planSubmission again.
+      expect(execReads.filter((r) => r.path === '/v1/apps')).toHaveLength(1);
+      expect(execReads.filter((r) => r.path.endsWith('/appStoreVersions'))).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

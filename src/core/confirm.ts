@@ -772,6 +772,7 @@ export function createWriteGate(key: Uint8Array = randomBytes(32)) {
       if (expiry === undefined || expiry < Date.now()) {
         return {
           allowed: false,
+          ...(state.planFingerprint ? { planFingerprint: state.planFingerprint } : {}),
           reason:
             'that confirmation was already used or has expired. This attempt changed nothing, but an ' +
             'earlier attempt with the same confirmation may already have run — check before calling ' +
@@ -782,6 +783,7 @@ export function createWriteGate(key: Uint8Array = randomBytes(32)) {
       if (state.call !== fingerprint(name, args)) {
         return {
           allowed: false,
+          ...(state.planFingerprint ? { planFingerprint: state.planFingerprint } : {}),
           reason:
             'the arguments changed after the confirmation prompt. Nothing was changed; call it again ' +
             'to be asked about these arguments',
@@ -797,7 +799,11 @@ export function createWriteGate(key: Uint8Array = randomBytes(32)) {
       if (confirmed) return { allowed: true, strong: state.strong, planFingerprint: state.planFingerprint, ...(state.series && content?.series === true ? { series: true } : {}) };
       const action = (ctx.mcpReq.inputResponses?.confirm as { action?: string } | undefined)?.action;
       const unconfirmed = state.strong ? 'the answer was not CONFIRM' : 'the box was left unticked';
-      return { allowed: false, reason: content ? unconfirmed : (action ?? 'no answer') };
+      return {
+        allowed: false,
+        ...(state.planFingerprint ? { planFingerprint: state.planFingerprint } : {}),
+        reason: content ? unconfirmed : (action ?? 'no answer'),
+      };
     },
   };
 }
