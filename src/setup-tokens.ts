@@ -32,6 +32,7 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   --bg-active: #ececef;
   --border: #eaeaec;
   --border-strong: #dcdce0;
+  --border-control: #767680;
 
   /* text */
   --fg: #18181b;
@@ -126,6 +127,7 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   --bg-active: #212126;
   --border: #2a2a30;
   --border-strong: #3a3a42;
+  --border-control: #6b6b76;
 
   --fg: #ededef;
   --fg-secondary: #9c9ca5;
@@ -179,6 +181,7 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
     --bg-active: #212126;
     --border: #2a2a30;
     --border-strong: #3a3a42;
+    --border-control: #6b6b76;
 
     --fg: #ededef;
     --fg-secondary: #9c9ca5;
@@ -261,6 +264,27 @@ body {
 }
 /* ---------- generic ---------- */
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.btn:focus-visible,
+.input:focus-visible,
+.select:focus-visible,
+.kx-req-check:focus-visible,
+.kx-task-box:focus-visible,
+.seg button:focus-visible,
+.drop:focus-visible,
+.stepback:focus-visible,
+.pf:focus-visible,
+.tab:focus-visible,
+.help-link:focus-visible,
+.copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 
 /* Loading spinner */
 
@@ -308,10 +332,6 @@ body {
     box-shadow var(--speed) var(--ease),
     color var(--speed) var(--ease);
 }
-.btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
 .btn .ic {
   width: 14px;
   height: 14px;
@@ -339,12 +359,12 @@ body {
 .btn-secondary {
   background: var(--bg);
   color: var(--fg);
-  border-color: var(--border-strong);
+  border-color: var(--border-control);
   box-shadow: var(--shadow-xs);
 }
 .btn-secondary:hover {
   background: var(--bg-active);
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .btn-success {
   background: var(--green-bg);
@@ -422,7 +442,7 @@ body {
   line-height: 1;
   color: var(--fg);
   background-color: var(--bg);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-control);
   border-radius: var(--r-md);
   cursor: pointer;
   appearance: none;
@@ -437,11 +457,9 @@ body {
 }
 .select:hover {
   background-color: var(--bg-active);
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .select:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring);
   border-color: var(--accent);
 }
 .select[disabled] {
@@ -488,9 +506,8 @@ body {
   font-size: var(--fs-body);
   color: var(--fg);
   background: var(--bg);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-control);
   border-radius: var(--r-md);
-  outline: none;
   font-family: inherit;
   transition:
     border-color var(--speed) var(--ease),
@@ -500,11 +517,10 @@ body {
   color: var(--fg-faint);
 }
 .input:hover {
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
-.input:focus {
+.input:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .input:disabled {
   opacity: 0.5;
@@ -528,7 +544,7 @@ body {
   width: 16px;
   height: 16px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-control);
   background: var(--bg);
   flex: none;
   transition:
