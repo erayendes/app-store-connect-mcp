@@ -11,10 +11,32 @@ import { describe, expect, it } from 'vitest';
 import { AppStoreServerAPIClient } from '@apple/app-store-server-library';
 import { storekitRisk } from '../src/storekit/index.js';
 
+const ADVANCED_COMMERCE = 'Advanced Commerce API: a separate product (/advancedCommerce), no tools here';
+const GROUP_SUBSCRIPTIONS = 'group subscription members and seats (/groups): no tools here yet';
+
 /** Methods deliberately left without a tool, each with the reason. */
 const DECLINED: Record<string, string> = {
   sendConsumptionData: 'the deprecated v1 of sendConsumptionInformation',
   createBearerToken: 'internal: signs the request token, not an endpoint',
+  validateRequestBody: 'internal: checks a request body before it is sent, not an endpoint',
+  changeSubscriptionPrice: ADVANCED_COMMERCE,
+  changeSubscriptionPriceV1: 'Advanced Commerce API: the older v1 of changeSubscriptionPrice',
+  cancelSubscription: ADVANCED_COMMERCE,
+  revokeSubscription: ADVANCED_COMMERCE,
+  requestTransactionRefund: ADVANCED_COMMERCE,
+  requestTransactionRefundV1: 'Advanced Commerce API: the older v1 of requestTransactionRefund',
+  changeSubscriptionMetadata: ADVANCED_COMMERCE,
+  changeSubscriptionMetadataV1: 'Advanced Commerce API: the older v1 of changeSubscriptionMetadata',
+  migrateSubscriptionToAdvancedCommerceAPI: ADVANCED_COMMERCE,
+  migrateSubscriptionToAdvancedCommerceAPIV1:
+    'Advanced Commerce API: the older v1 of migrateSubscriptionToAdvancedCommerceAPI',
+  getBundleItemsDetails: ADVANCED_COMMERCE,
+  getCustomerGroups: GROUP_SUBSCRIPTIONS,
+  getGroupMembers: GROUP_SUBSCRIPTIONS,
+  getSeatInfo: GROUP_SUBSCRIPTIONS,
+  claimSeat: GROUP_SUBSCRIPTIONS,
+  unclaimSeat: GROUP_SUBSCRIPTIONS,
+  associateSeat: GROUP_SUBSCRIPTIONS,
 };
 
 describe('StoreKit coverage of the App Store Server Library', () => {
