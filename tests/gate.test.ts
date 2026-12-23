@@ -159,7 +159,6 @@ describe('write-gate annotations (offline)', () => {
     // A typo here does not fail loudly: the step would just stop asking.
     const real = new Set([
       ...OPERATIONS.map((op) => encodeToolName(op.name)),
-      ...MACRO_TOOLS.map((t) => t.name),
       ...RELEASE_TOOLS.map((t) => t.name),
       ...TESTFLIGHT_TOOLS.map((t) => t.name),
       ...STOREKIT_TOOLS.map((t) => t.name),

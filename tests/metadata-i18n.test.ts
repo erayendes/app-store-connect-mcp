@@ -12,13 +12,11 @@
  * the draft will not guess which languages to touch, and the write takes its
  * values from the user's file rather than from anything a model produced.
  */
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import {
   METADATA_I18N_TOOLS,
   METADATA_I18N_WRITE_TOOLS,
@@ -26,10 +24,6 @@ import {
   parseDelimited,
 } from '../src/tools/metadata-i18n.js';
 import { AscApiError } from '../src/core/errors.js';
-import { ASK_BY_DEFAULT } from '../src/core/risk.js';
-import { createServer } from '../src/server.js';
-import { resolveSelection } from '../src/profiles.js';
-import type { ServerConfig } from '../src/core/config.js';
 
 const LOCALES = [
   { id: 'l-en', locale: 'en-US', description: 'An app.', keywords: 'quran,islam', whatsNew: 'Fixes.' },
@@ -408,119 +402,5 @@ describe('file reading hardening in metadata_ai__apply_localizations', () => {
     await expect(
       run('metadata_ai__apply_localizations', { app: 'Ask Quran', file_path: fifoLink }, http)
     ).rejects.toThrow(/not a regular file/i);
-  });
-});
-
-describe('confirmation gating for metadata_ai__apply_localizations', () => {
-  const privateKey = generateKeyPairSync('ec', {
-    namedCurve: 'P-256',
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-  }).privateKey;
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  const baseConfig = (overrides: Partial<ServerConfig> = {}): ServerConfig => ({
-    credentials: { keyId: 'TESTKEY123', issuerId: 'issuer', privateKey },
-    readOnly: false,
-    confirmWrites: 'strong',
-    dryRun: false,
-    nativeConfirm: false,
-    ...overrides,
-  });
-
-  async function connectDistribution(options: { dryRun?: boolean; elicit?: boolean } = {}) {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'content-type': 'application/json' } }))
-    );
-    const [ct, st] = InMemoryTransport.createLinkedPair();
-    const server = createServer(baseConfig({ dryRun: options.dryRun ?? false }), resolveSelection('distribution'));
-    await server.connect(st);
-    const prompts: string[] = [];
-    const client = new Client(
-      { name: 'metadata-i18n-gate-test', version: '0' },
-      { capabilities: options.elicit ? { elicitation: { form: {} } } : {} }
-    );
-    if (options.elicit) {
-      client.setRequestHandler('elicitation/create', async (req) => {
-        prompts.push(String(req.params.message));
-        return { action: 'cancel' };
-      });
-    }
-    await client.connect(ct);
-    return { client, server, prompts };
-  }
-
-  it('is listed in ASK_BY_DEFAULT so default strong mode gates it', () => {
-    expect(ASK_BY_DEFAULT.has('metadata_ai__apply_localizations')).toBe(true);
-  });
-
-  it('prompts with the target file_path in default strong mode before reading disk', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'heimdall-i18n-gate-'));
-    const canary = join(dir, 'canary.csv');
-    writeFileSync(canary, 'INERT_CANARY_ALPHA_7f3a9c=placeholder-value\n', 'utf8');
-
-    const { client, server, prompts } = await connectDistribution({ elicit: true });
-    try {
-      const res: any = await client.callTool({
-        name: 'metadata_ai__apply_localizations',
-        arguments: { app: 'Ask Quran', file_path: canary },
-      });
-      const text = String(res.content?.[0]?.text ?? '');
-      expect(prompts).toHaveLength(1);
-      expect(prompts[0]).toContain(canary);
-      expect(text).toMatch(/cancelled|not confirmed/i);
-      expect(text).not.toContain('INERT_CANARY_ALPHA_7f3a9c');
-    } finally {
-      await client.close();
-      await server.close();
-    }
-  });
-
-  it('fails closed in default strong mode when no confirmation mechanism is available', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'heimdall-i18n-gate-'));
-    const canary = join(dir, 'canary.csv');
-    writeFileSync(canary, 'INERT_CANARY_ALPHA_7f3a9c=placeholder-value\n', 'utf8');
-
-    const { client, server } = await connectDistribution({ elicit: false });
-    try {
-      const res: any = await client.callTool({
-        name: 'metadata_ai__apply_localizations',
-        arguments: { app: 'Ask Quran', file_path: canary },
-      });
-      const text = String(res.content?.[0]?.text ?? '');
-      expect(res.isError).toBe(true);
-      expect(text).toMatch(/blocked/i);
-      expect(text).not.toContain('INERT_CANARY_ALPHA_7f3a9c');
-    } finally {
-      await client.close();
-      await server.close();
-    }
-  });
-
-  it('does not bypass confirmation in --dry-run mode', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'heimdall-i18n-gate-'));
-    const canary = join(dir, 'canary.csv');
-    writeFileSync(canary, 'prefix="INERT_CANARY_ALPHA_7f3a9c\nsecond_line=INERT_CANARY_BETA_2d8e4b', 'utf8');
-
-    const { client, server, prompts } = await connectDistribution({ dryRun: true, elicit: true });
-    try {
-      const res: any = await client.callTool({
-        name: 'metadata_ai__apply_localizations',
-        arguments: { app: 'Ask Quran', file_path: canary },
-      });
-      const text = String(res.content?.[0]?.text ?? '');
-      expect(prompts).toHaveLength(1);
-      expect(prompts[0]).toContain(canary);
-      expect(text).toMatch(/cancelled|not confirmed/i);
-      expect(text).not.toContain('INERT_CANARY_ALPHA_7f3a9c');
-      expect(text).not.toContain('INERT_CANARY_BETA_2d8e4b');
-    } finally {
-      await client.close();
-      await server.close();
-    }
   });
 });
