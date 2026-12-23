@@ -229,7 +229,8 @@ export class AscHttpClient {
       if (h?.name && h.value !== undefined) headers[h.name] = String(h.value);
     }
 
-    await this.limiter.acquire();
+    // Pre-signed CDN uploads target Apple's asset hosts rather than
+    // api.appstoreconnect.apple.com, so they intentionally bypass this.limiter.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -283,7 +284,8 @@ export class AscHttpClient {
       );
     }
 
-    await this.limiter.acquire();
+    // Pre-signed CDN downloads target Apple's asset hosts rather than
+    // api.appstoreconnect.apple.com, so they intentionally bypass this.limiter.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {

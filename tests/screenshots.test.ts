@@ -562,3 +562,204 @@ describe('media resolution, confirmation and file safety', () => {
     await expect(executeMediaTool('media__arrange', { ...pageArgs('version'), action: 'place', asset_ids: ['vid'], placement_type: 'APP_SCREENSHOT' }, context(http))).rejects.toThrow(/requires a image/);
   });
 });
+
+describe('bounded concurrency and deterministic ordering', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('populatePlacementPages deduplicates repeated page keys, caps concurrent resolvePage calls, and preserves first-seen page order', async () => {
+    const pageCount = 15;
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const resolveCalls: string[] = [];
+
+    // 15 unique version localizations, each referenced twice across image and video placements.
+    const imgPlacements = Array.from({ length: pageCount }, (_, i) => ({
+      type: 'appAssetLibraryPlacements',
+      id: `pi-${i}`,
+      attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+      relationships: { image: link('img'), appStoreVersionLocalization: link(`loc-${i}`) },
+    }));
+    const vidPlacements = Array.from({ length: pageCount }, (_, i) => ({
+      type: 'appAssetLibraryPlacements',
+      id: `pv-${i}`,
+      attributes: { placementType: 'APP_PREVIEW', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+      relationships: { video: link('vid'), appStoreVersionLocalization: link(`loc-${pageCount - 1 - i}`) },
+    }));
+
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      if (path === '/v1/appAssetLibraryImages/img/placements') return { data: imgPlacements };
+      if (path === '/v1/appAssetLibraryVideos/vid/placements') return { data: vidPlacements };
+      const locMatch = path.match(/^\/v1\/appStoreVersionLocalizations\/(loc-\d+)$/);
+      if (locMatch) {
+        const id = locMatch[1];
+        const idx = Number(id.split('-')[1]);
+        resolveCalls.push(id);
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        // Reverse delay so later pages finish first, verifying first-seen order is preserved.
+        await sleep((pageCount - idx) * 2 + 5);
+        inFlight--;
+        return { data: withIncludes({ id, attributes: { locale: `en-${String(idx).padStart(2, '0')}` }, relationships: { appStoreVersion: link('v1') } }, query) };
+      }
+      return original(path, query);
+    });
+
+    const result: any = await executeMediaTool('media__list', pageArgs('library'), context(http));
+    expect(resolveCalls).toHaveLength(pageCount);
+    expect(new Set(resolveCalls).size).toBe(pageCount);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(10);
+    expect(result.pages.map((p: any) => p.id)).toEqual(Array.from({ length: pageCount }, (_, i) => `loc-${i}`));
+  });
+
+  it('populatePlacementPages validates all placement rows before calling resolvePage', async () => {
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+    const resolveCalls: string[] = [];
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      if (path === '/v1/appAssetLibraryImages/img/placements') {
+        return {
+          data: [
+            { type: 'appAssetLibraryPlacements', id: 'p-ok', attributes: {}, relationships: { image: link('img'), appStoreVersionLocalization: link('loc-1') } },
+            { type: 'appAssetLibraryPlacements', id: 'p-bad', attributes: {}, relationships: { image: link('other-img'), appStoreVersionLocalization: link('loc-2') } },
+          ],
+        };
+      }
+      if (path === '/v1/appAssetLibraryVideos/vid/placements') return { data: [] };
+      if (path.startsWith('/v1/appStoreVersionLocalizations/loc-')) {
+        resolveCalls.push(path);
+      }
+      return original(path, query);
+    });
+
+    await expect(executeMediaTool('media__list', pageArgs('library'), context(http))).rejects.toThrow(/is not for Hero image/);
+    expect(resolveCalls).toEqual([]);
+  });
+
+  it('listMedia fetches multiple locale pages, missing assets, and reference data concurrently in deterministic order', async () => {
+    const localeCount = 14;
+    const locales = Array.from({ length: localeCount }, (_, i) => ({
+      id: `loc-${i}`,
+      attributes: { locale: `en-${String(i).padStart(2, '0')}` },
+    }));
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+
+    let placementsInFlight = 0;
+    let maxPlacementsInFlight = 0;
+    let missingAssetsInFlight = 0;
+    let maxMissingAssetsInFlight = 0;
+    let refInFlight = 0;
+    let refOverlappedWithPlacements = false;
+    const missingAssetCalls: string[] = [];
+
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      if (path === '/v1/appStoreVersions/v1/appStoreVersionLocalizations') return { data: locales };
+      const placementMatch = path.match(/^\/v1\/appStoreVersionLocalizations\/(loc-\d+)\/placements$/);
+      if (placementMatch) {
+        const id = placementMatch[1];
+        const idx = Number(id.split('-')[1]);
+        placementsInFlight++;
+        if (refInFlight > 0) refOverlappedWithPlacements = true;
+        maxPlacementsInFlight = Math.max(maxPlacementsInFlight, placementsInFlight);
+        await sleep((localeCount - idx) * 2 + 10);
+        placementsInFlight--;
+        // Share 7 missing assets across 14 locales (each asset appears on 2 locales) to test deduplication + concurrency.
+        const assetId = `missing-img-${idx % 7}`;
+        return {
+          data: [{
+            type: 'appAssetLibraryPlacements',
+            id: `p-${idx}`,
+            attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+            relationships: { image: link(assetId) },
+          }],
+          included: [],
+        };
+      }
+      const assetMatch = path.match(/^\/v1\/appAssetLibraryImages\/(missing-img-\d+)$/);
+      if (assetMatch) {
+        const assetId = assetMatch[1];
+        const idx = Number(assetId.split('-')[2]);
+        missingAssetCalls.push(assetId);
+        missingAssetsInFlight++;
+        maxMissingAssetsInFlight = Math.max(maxMissingAssetsInFlight, missingAssetsInFlight);
+        await sleep((7 - idx) * 2 + 10);
+        missingAssetsInFlight--;
+        return { data: { type: 'appAssetLibraryImages', id: assetId, attributes: { fileName: `${assetId}.png`, referenceName: `Asset ${idx}`, state: 'COMPLETE' } } };
+      }
+      if (path === '/v1/appAssetLibraryRefData') {
+        refInFlight++;
+        await sleep(15);
+        if (placementsInFlight > 0) refOverlappedWithPlacements = true;
+        refInFlight--;
+        return original(path, query);
+      }
+      return original(path, query);
+    });
+
+    const result: any = await executeMediaTool('media__list', { app: 'Example', target: 'version' }, context(http));
+    expect(maxPlacementsInFlight).toBeGreaterThan(1);
+    expect(maxPlacementsInFlight).toBeLessThanOrEqual(10);
+    expect(refOverlappedWithPlacements).toBe(true);
+    expect(missingAssetCalls).toHaveLength(7);
+    expect(maxMissingAssetsInFlight).toBeGreaterThan(1);
+    expect(maxMissingAssetsInFlight).toBeLessThanOrEqual(10);
+
+    // Exact original locale and first-seen asset order preserved despite reverse delays.
+    expect(result.pages.map((p: any) => p.id)).toEqual(Array.from({ length: localeCount }, (_, i) => `loc-${i}`));
+    expect(result.assets.map((a: any) => a.id)).toEqual(Array.from({ length: 7 }, (_, i) => `missing-img-${i}`));
+    expect(result.assets[0].placements.map((p: any) => p.id)).toEqual(['p-0', 'p-7']);
+  });
+
+  it('checkedPlacements fetches library placement_ids concurrently while preserving ids order', async () => {
+    const count = 15;
+    const ids = Array.from({ length: count }, (_, i) => `p-${i}`);
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      const m = path.match(/^\/v1\/appAssetLibraryPlacements\/(p-\d+)$/);
+      if (m) {
+        const id = m[1];
+        const idx = Number(id.split('-')[1]);
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        // Reverse delay so later IDs resolve first.
+        await sleep((count - idx) * 2 + 5);
+        inFlight--;
+        return {
+          data: withIncludes({
+            type: 'appAssetLibraryPlacements',
+            id,
+            attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+            relationships: { image: link('img'), appStoreVersionLocalization: link('loc') },
+          }, query),
+        };
+      }
+      if (path === '/v1/appStoreVersionLocalizations/loc/placements') {
+        return {
+          data: ids.map((id) => ({
+            type: 'appAssetLibraryPlacements',
+            id,
+            attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+            relationships: { image: link('img') },
+          })),
+        };
+      }
+      return original(path, query);
+    });
+
+    const result: any = await executeMediaTool(
+      'media__arrange',
+      { app: 'Example', target: 'library', action: 'reorder', placement_ids: ids, placement_group: 'phone' },
+      context(http, { dryRun: true })
+    );
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(10);
+    expect(result.wouldSend[0].body.data.relationships.orderedPlacements.data.map((r: any) => r.id)).toEqual(ids);
+  });
+});
