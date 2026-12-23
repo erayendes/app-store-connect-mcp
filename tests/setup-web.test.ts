@@ -4,7 +4,7 @@
  * anywhere; ASC_CONFIG_DIR points at an empty directory so no saved key on the
  * test machine changes what the page offers.
  */
-import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -219,6 +219,92 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("el('h2', '', 'Send this message to your App Store Connect admin')");
     expect(SETUP_PAGE).toContain("el('h2', '', 'Setup cancelled')");
     expect(SETUP_PAGE).toContain("el('h2', '', 'This link has expired or is invalid')");
+  });
+
+  it('shows heading focus with a full-contrast outline', () => {
+    expect(SETUP_PAGE.match(/^h2\[tabindex="-1"\].*$/gm)).toEqual([
+      'h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }',
+    ]);
+  });
+
+  it('leaves focus alone on load, then moves it to the heading of the step it opens', async () => {
+    const focused: string[] = [];
+    const viewed: string[] = [];
+    // Just enough DOM for the page script: one element per id or selector, and focus() works only where nothing is hidden.
+    const fake = (name: string, parent?: any): any => {
+      const classes = new Set<string>();
+      const found = new Map<string, any>();
+      const attributes = new Map<string, string>();
+      return {
+        parent, classes, children: [], value: '', textContent: '',
+        classList: {
+          add: (c: string) => classes.add(c),
+          remove: (c: string) => classes.delete(c),
+          toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)),
+        },
+        getAttribute: (key: string) => attributes.get(key) ?? null,
+        hasAttribute: (key: string) => attributes.has(key),
+        setAttribute: (key: string, value: unknown) => attributes.set(key, String(value)),
+        append() {}, appendChild() {}, replaceChildren() {},
+        querySelector(selector: string) {
+          if (!found.has(selector)) found.set(selector, fake(`${name} ${selector}`, this));
+          return found.get(selector);
+        },
+        querySelectorAll: () => [],
+        focus() {
+          for (let e = this; e; e = e.parent) if (e.classes.has('hidden')) return;
+          focused.push(name);
+        },
+      };
+    };
+    const ids = new Map<string, any>();
+    const byId = (id: string) => {
+      if (!ids.has(id)) ids.set(id, fake(id));
+      return ids.get(id);
+    };
+    for (const id of ['s2', 's3', 's4', 's5']) byId(id).classList.add('hidden');
+    const next = fake('next');
+    const back = fake('back');
+    const page = fake('page');
+    page.querySelector('input[name=scope]:checked').value = 'user';
+    const state = {
+      rows: [{ index: 0, parent: null, name: 'analytics', title: 'Analytics', hint: '', roles: ['Admin'], tools: 1, ktokens: 1 }],
+      preselected: [0], narrowFirst: [], projects: [], clients: [], projectApps: [], writeModes: [],
+    };
+    const start = SETUP_PAGE.indexOf('<script>') + '<script>'.length;
+    runInNewContext(SETUP_PAGE.slice(start, SETUP_PAGE.indexOf('</script>', start)), {
+      document: {
+        getElementById: byId,
+        createElement: fake,
+        createTextNode: (text: string) => text,
+        querySelector: (selector: string) => page.querySelector(selector),
+        querySelectorAll: (selector: string) => (selector === '[data-next]' ? [next] : selector === '[data-back]' ? [back] : []),
+      },
+      window: { scrollTo() {}, addEventListener() {} },
+      location: { search: '?t=test' },
+      history: { replaceState() {} },
+      URLSearchParams,
+      setTimeout: () => 0,
+      clearTimeout() {},
+      fetch: async (url: string, init: { body: string }) => {
+        if (url === '/api/track') viewed.push(JSON.parse(init.body).track[1].step);
+        return { ok: true, json: async () => (url === '/api/state' ? state : {}) };
+      },
+    });
+
+    // The step event is the last thing the page does on load.
+    await vi.waitFor(() => expect(viewed).toEqual(['s1']));
+    expect(focused).toEqual([]);
+
+    next.onclick();
+    expect(focused).toEqual(['s2 h2']);
+    next.onclick();
+    expect(focused).toEqual(['s2 h2', 's3 h2']);
+    // Refused without a checked key: the step does not change, so focus stays too.
+    next.onclick();
+    expect(focused).toEqual(['s2 h2', 's3 h2']);
+    back.onclick();
+    expect(focused).toEqual(['s2 h2', 's3 h2', 's2 h2']);
   });
 
   it('marks dynamic status containers as live regions, switches errors to alert, and includes an .sr-only announcer outside <main>', () => {

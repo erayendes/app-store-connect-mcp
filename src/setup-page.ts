@@ -17,8 +17,7 @@ header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; 
 h1 { font-size: var(--fs-title); font-weight: 600; margin: 0; flex: 1; }
 section { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); min-width: 0; }
 h2 { font-size: var(--fs-heading); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: center; }
-h2[tabindex="-1"]:focus { outline: none; }
-h2[tabindex="-1"]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); border-radius: var(--r-sm); }
+h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h2 .n { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); font-weight: 500; white-space: nowrap; }
 h2 .n.done { color: var(--green); }
 .stepback { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min); min-height: var(--target-min); font: inherit; line-height: 1; background: none; border: 0; padding: 0 var(--sp-1); color: var(--fg-muted); cursor: pointer; }
