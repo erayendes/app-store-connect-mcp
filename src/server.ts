@@ -77,7 +77,7 @@ import {
   stripApiNoise,
   redactPii,
   markUntrusted,
-  capResponseSize,
+  capResponseSizeWithText,
   truncateText,
   DEFAULT_MAX_RESPONSE_CHARS,
 } from './core/shape.js';
@@ -540,7 +540,12 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
    * served and mapped nowhere, and StoreKit only loads with a bundle id. Someone reading "24" and
    * seeing 29 has no way to tell whether they misconfigured something.
    */
-  const servedTools = (): McpToolDefinition[] => {
+  let cachedServedSize = -1;
+  let cachedServedTools: McpToolDefinition[] = [];
+  let cachedServedToolNames = new Set<string>();
+
+  const refreshServedTools = (): void => {
+    if (cachedServedSize === registry.size) return;
     const tools: McpToolDefinition[] = [
       ...metaTools,
       ...PROXY_TOOLS,
@@ -556,7 +561,19 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       tools.push(...storekitTools);
     }
 
-    return tools;
+    cachedServedTools = tools;
+    cachedServedToolNames = new Set(tools.map((t) => t.name));
+    cachedServedSize = registry.size;
+  };
+
+  const servedTools = (): McpToolDefinition[] => {
+    refreshServedTools();
+    return [...cachedServedTools];
+  };
+
+  const servedToolNames = (): ReadonlySet<string> => {
+    refreshServedTools();
+    return cachedServedToolNames;
   };
 
   toolCounts.set(server, () => servedTools().length);
@@ -566,7 +583,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
    * the live tool list rather than from the profile, so `--read-only` and a
    * narrowed sub-profile both remove a prompt the same way its tools went.
    */
-  const promptsFor = () => availablePrompts(new Set(servedTools().map((t) => t.name)));
+  const promptsFor = () => availablePrompts(servedToolNames());
 
   server.setRequestHandler('prompts/list', async () => ({
     prompts: promptsFor().map(({ name, description, arguments: args }) => ({
@@ -628,7 +645,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
     try {
       // Asking the user is the start of a call, not a call.
       if (call.confirming) return;
-      const served = new Set(servedTools().map((t) => t.name));
+      const served = servedToolNames();
       const tool = call.tool ?? (served.has(request.params.name) ? request.params.name : 'unknown');
       const ok = result !== undefined && (result as { isError?: boolean }).isError !== true && !call.failed;
       track('tool_called', {
@@ -960,7 +977,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       let result: unknown;
       // What the size cap cut, kept so the reply can link to it.
       let uncapped: unknown;
+      let serialized: { fullText: string; text: string } | undefined;
       let structured = false;
+      const maxChars = maxResponseChars();
 
       if (META_TOOL_NAMES.has(name)) {
         result = await executeMetaTool(name, args, {
@@ -1092,7 +1111,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         // Before the size cap, so the marker cannot be the thing that gets cut.
         result = markUntrusted(result);
         uncapped = result;
-        result = capResponseSize(result, maxResponseChars());
+        const capped = capResponseSizeWithText(result ?? { ok: true }, maxChars);
+        result = result == null ? result : capped.payload;
+        serialized = { fullText: capped.fullText, text: capped.text };
       }
 
       // A macro that stops part-way reports ok: false instead of throwing.
@@ -1118,15 +1139,18 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         result = plain;
       }
 
-      const text = truncateText(
-        JSON.stringify(result ?? { ok: true }, null, 2),
-        maxResponseChars()
-      );
+      let text: string;
+      let fullText: string;
+      if (serialized) {
+        ({ text, fullText } = serialized);
+      } else {
+        fullText = JSON.stringify(result ?? { ok: true }, null, 2);
+        text = truncateText(fullText, maxChars);
+      }
       // Only when something was actually lost. Comparing the two serialisations
       // catches both ways a response gets cut — rows dropped by capResponseSize
       // and characters dropped by truncateText — without either having to
       // report back that it fired.
-      const fullText = JSON.stringify(uncapped ?? result ?? { ok: true }, null, 2);
       const link = fullText.length > text.length ? resources.store(name, fullText) : undefined;
       const updateNotice = dailyUpdateNotice(VERSION, UPDATE_CHANNEL);
 

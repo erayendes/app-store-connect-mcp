@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   stripApiNoise,
   redactPii,
   markUntrusted,
   capResponseSize,
+  capResponseSizeWithText,
   truncateText,
 } from '../src/core/shape.js';
 
@@ -96,6 +97,59 @@ describe('capResponseSize', () => {
   it('leaves small responses alone', () => {
     const small = { data: [pricePoint('a')] };
     expect(capResponseSize(small, 100_000)).toBe(small);
+  });
+});
+
+describe('capResponseSizeWithText', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('serializes under-cap payloads once and preserves reference equality', () => {
+    const small = { data: [pricePoint('a')] };
+    const spy = vi.spyOn(JSON, 'stringify');
+
+    const res = capResponseSizeWithText(small, 100_000);
+
+    expect(res.payload).toBe(small);
+    expect(res.text).toBe(res.fullText);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('bypasses truncation when maxChars <= 0 and serializes once', () => {
+    const big = { data: Array.from({ length: 50 }, (_, i) => pricePoint(`id-${i}`)) };
+    const spy = vi.spyOn(JSON, 'stringify');
+
+    const res = capResponseSizeWithText(big, 0);
+
+    expect(res.payload).toBe(big);
+    expect(res.text).toBe(res.fullText);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('serializes row-truncated array payloads twice and returns both fullText and capped text', () => {
+    const big = { data: Array.from({ length: 500 }, (_, i) => pricePoint(`id-${i}`)) };
+    const spy = vi.spyOn(JSON, 'stringify');
+
+    const res = capResponseSizeWithText(big, 20_000);
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect((res.payload as any).data.length).toBeLessThan(500);
+    expect(res.fullText.length).toBeGreaterThan(res.text.length);
+    expect(JSON.parse(res.fullText).data).toHaveLength(500);
+    expect(res.text).toBe(truncateText(JSON.stringify(res.payload, null, 2), 20_000));
+  });
+
+  it('serializes oversized non-array payloads once and applies truncateText', () => {
+    const bigText = { body: 'x'.repeat(2000) };
+    const spy = vi.spyOn(JSON, 'stringify');
+
+    const res = capResponseSizeWithText(bigText, 200);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(res.payload).toBe(bigText);
+    expect(res.text).toBe(truncateText(res.fullText, 200));
+    expect(res.fullText.length).toBeGreaterThan(res.text.length);
   });
 });
 

@@ -143,24 +143,31 @@ export function markUntrusted(payload: unknown): unknown {
 
 export const DEFAULT_MAX_RESPONSE_CHARS = 100_000;
 
+export interface CappedResponse {
+  payload: unknown;
+  fullText: string;
+  text: string;
+}
+
 /**
- * Caps a response's serialized size. When the payload has a `data` array, the
- * array is cut to the items that fit and the result stays valid JSON with an
- * explicit `truncation` note; otherwise the caller should truncate the raw
- * text (`truncateText`).
+ * Caps a response's serialized size and returns both the capped object and the
+ * pretty-printed JSON strings (`fullText` before capping, `text` after capping
+ * and any text-level truncation) so callers do not have to re-serialize.
  */
-export function capResponseSize(payload: unknown, maxChars: number): unknown {
-  if (maxChars <= 0) return payload;
+export function capResponseSizeWithText(payload: unknown, maxChars: number): CappedResponse {
   // Measure the pretty-printed form — that's what actually goes to the client.
-  const size = JSON.stringify(payload, null, 2)?.length ?? 0;
-  if (size <= maxChars) return payload;
+  const fullText = JSON.stringify(payload, null, 2) ?? '';
+  if (maxChars <= 0 || fullText.length <= maxChars) {
+    return { payload, fullText, text: fullText };
+  }
 
   if (isRecord(payload) && Array.isArray(payload.data) && payload.data.length > 1) {
     const total = payload.data.length;
+    const size = fullText.length;
     const avgItem = Math.max(1, Math.ceil(size / total));
     const keep = Math.max(1, Math.floor((maxChars * 0.9) / avgItem));
     const kept = payload.data.slice(0, keep);
-    return {
+    const capped = {
       ...payload,
       data: kept,
       truncation: {
@@ -180,9 +187,22 @@ export function capResponseSize(payload: unknown, maxChars: number): unknown {
         total,
       },
     };
+    const text = truncateText(JSON.stringify(capped, null, 2), maxChars);
+    return { payload: capped, fullText, text };
   }
 
-  return payload; // non-array payloads are handled as text by the caller
+  return { payload, fullText, text: truncateText(fullText, maxChars) };
+}
+
+/**
+ * Caps a response's serialized size. When the payload has a `data` array, the
+ * array is cut to the items that fit and the result stays valid JSON with an
+ * explicit `truncation` note; otherwise the caller should truncate the raw
+ * text (`truncateText`).
+ */
+export function capResponseSize(payload: unknown, maxChars: number): unknown {
+  if (maxChars <= 0) return payload;
+  return capResponseSizeWithText(payload, maxChars).payload;
 }
 
 /** Text-level fallback for oversized non-array payloads. */

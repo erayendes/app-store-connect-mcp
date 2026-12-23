@@ -415,6 +415,8 @@ export class ToolRegistry {
   private readonly byToolName = new Map<string, Operation>();
   /** A name from before 3.4.1 -> operation, so saved prompts and logs keep working. */
   private readonly byLegacyName = new Map<string, Operation>();
+  /** Cached MCP tool definitions, invalidated when operations are added. */
+  private cachedTools: McpToolDefinition[] | undefined;
 
   constructor(private readonly options: RegistryOptions) {
     const wanted = new Set([...options.operations, ...(options.extraOperations ?? [])]);
@@ -426,6 +428,7 @@ export class ToolRegistry {
     if (MACRO_COVERED[op.name]) return undefined;
     if (this.options.readOnly && !op.readOnly) return undefined;
     this.ops.set(op.name, op);
+    this.cachedTools = undefined;
 
     const toolName = toolNameFor(op);
     const clash = this.byToolName.get(toolName);
@@ -463,7 +466,10 @@ export class ToolRegistry {
   }
 
   listTools(): McpToolDefinition[] {
-    return [...this.ops.values()].map((op) => toMcpTool(op, this.options.paramDefaults));
+    if (!this.cachedTools) {
+      this.cachedTools = [...this.ops.values()].map((op) => toMcpTool(op, this.options.paramDefaults));
+    }
+    return [...this.cachedTools];
   }
 
   get(name: string): Operation | undefined {
