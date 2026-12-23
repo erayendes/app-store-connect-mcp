@@ -281,17 +281,20 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: var(--control-h);
-  padding: 0 11px;
+  min-height: var(--control-h);
+  height: auto;
+  max-width: 100%;
+  padding: 4px 11px;
   font-size: var(--fs-body);
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.3;
   border-radius: var(--r-md);
   border: 1px solid transparent;
   background: var(--bg);
   color: var(--fg);
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
   user-select: none;
   font-family: inherit;
   transition:
@@ -363,8 +366,11 @@ body {
 .btn-link-success,
 .btn-link-warning,
 .btn-link-danger {
-  height: var(--control-h);
-  padding: 0 12px;
+  min-height: var(--control-h);
+  height: auto;
+  padding: 4px 12px;
+  justify-content: flex-start;
+  text-align: left;
   border-radius: var(--r-sm);
   background: none;
   border-color: transparent;
