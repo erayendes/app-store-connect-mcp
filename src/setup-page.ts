@@ -113,13 +113,13 @@ ol.help li { margin: var(--sp-1) 0; }
 textarea.help { color: var(--fg); }
 .help + .input, .help + .drop { margin-top: var(--sp-2); }
 .field-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
-.field-row label.field { margin-bottom: var(--sp-1); }
+.field-row label.field, .field-row span.field { margin-bottom: var(--sp-1); }
 .help-link { background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg-secondary); font: inherit; font-size: var(--fs-ui); font-weight: 500; white-space: nowrap; }
 .help-link:hover { color: var(--fg); }
 .help { margin: var(--sp-1) 0 0; color: var(--fg-muted); font-size: var(--fs-ui); }
 
-label.field { display: block; margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-ui); font-weight: 500; }
-label.field .hint { font-weight: 400; color: var(--fg-muted); }
+label.field, span.field { display: block; margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-ui); font-weight: 500; }
+label.field .hint, span.field .hint { font-weight: 400; color: var(--fg-muted); }
 .input { width: 100%; }
 textarea.input { height: auto; min-height: calc(var(--sp-6) * 3); padding: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-label); resize: vertical; }
 .drop { border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-4); text-align: center;
@@ -161,8 +161,8 @@ a { color: var(--fg); }
   <p id="desktopNote" class="note hidden"></p>
 
   <section id="s1">
-    <h2><span class="n">1/4</span>Where should Heimdall go?</h2>
-    <div id="scopes">
+    <h2 id="scopesHeading"><span class="n">1/4</span>Where should Heimdall go?</h2>
+    <div id="scopes" role="radiogroup" aria-labelledby="scopesHeading">
       <label class="opt"><input type="radio" name="scope" value="user"><div>
         <div class="t">All projects</div>
         <div class="h">Heimdall is there in every project you open, now and later.</div></div></label>
@@ -173,7 +173,7 @@ a { color: var(--fg); }
     <div id="projectBox" class="hidden">
       <div class="frow">
         <input class="input" type="search" id="filter" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false">
-        <div id="platformFilters" class="platforms" aria-label="Filter by platform"></div>
+        <div id="platformFilters" class="platforms" role="group" aria-label="Filter by platform"></div>
       </div>
       <p class="help" id="pcount" aria-live="polite"></p>
       <div class="box plist" id="plist"></div>
@@ -189,7 +189,7 @@ a { color: var(--fg); }
   <section id="s2" class="hidden">
     <h2><button class="stepback" data-back aria-label="Back">←</button><span class="n">2/4</span>What should Heimdall help with?</h2>
     <p class="lead">Pick only what you use. Every extra tool is more for the AI to read.</p>
-    <div id="tabs" class="tabs hidden" aria-label="Project profiles"></div>
+    <div id="tabs" class="tabs hidden" role="group" aria-label="Project profiles"></div>
     <div id="editor" class="box"></div>
     <div class="totals" id="totals" aria-live="polite"></div>
     <div class="row nav">
@@ -218,7 +218,7 @@ a { color: var(--fg); }
         </div>
         <div class="field-row">
           <label class="field" for="keyId">Key ID</label>
-          <button type="button" class="help-link" data-help="how">How do I create a key?</button>
+          <button type="button" class="help-link" data-help="how" aria-controls="how" aria-expanded="false">How do I create a key?</button>
         </div>
         <ol class="help hidden" id="how">
           <li>Open <a id="keysLink" target="_blank" rel="noreferrer">App Store Connect → Users and Access → Integrations</a>
@@ -233,11 +233,11 @@ a { color: var(--fg); }
         <label class="field" for="issuerId">Issuer ID</label>
         <input class="input mono" type="text" id="issuerId" placeholder="57246e4f-1a2b-4c3d-9e8f-0123456789ab" autocomplete="off" spellcheck="false">
         <div class="field-row">
-          <label class="field">Key file (.p8) <span class="hint">— it stays on this computer</span></label>
-          <button type="button" class="help-link" data-help="pem">Paste it instead</button>
+          <span class="field" id="keyFileLabel">Key file (.p8) <span class="hint">— it stays on this computer</span></span>
+          <button type="button" class="help-link" data-help="pem" aria-controls="pem" aria-expanded="false">Paste it instead</button>
         </div>
-        <textarea class="input help hidden" id="pem" placeholder="Only if you can't use the file: -----BEGIN PRIVATE KEY-----" spellcheck="false"></textarea>
-        <div class="drop" id="drop" tabindex="0">Drop the .p8 file here, or click to choose it</div>
+        <textarea class="input help hidden" id="pem" aria-label="Private key (.p8) PEM contents" placeholder="Only if you can't use the file: -----BEGIN PRIVATE KEY-----" spellcheck="false"></textarea>
+        <div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel">Drop the .p8 file here, or click to choose it</div>
         <input type="file" id="file" accept=".p8" class="hidden">
         <div class="row"><button class="btn btn-secondary" id="verify">Check with Apple</button><button class="btn btn-link-primary hidden" id="backToSaved">Use the saved key instead</button><span id="vmsg" class="msg"></span></div>
         <p id="fitMsg" class="msg"></p>
@@ -247,7 +247,7 @@ a { color: var(--fg); }
     <div id="vendorBox" class="hidden">
       <div class="field-row">
         <label class="field" for="vendor">Vendor number <span class="hint">— for sales and finance reports</span></label>
-        <button type="button" class="help-link" data-help="vendorHelp">Where do I find it?</button>
+        <button type="button" class="help-link" data-help="vendorHelp" aria-controls="vendorHelp" aria-expanded="false">Where do I find it?</button>
       </div>
       <p class="help hidden" id="vendorHelp">
         In App Store Connect, open <a href="https://appstoreconnect.apple.com/itc/payments_and_financial_reports" target="_blank" rel="noreferrer">Payments and Financial Reports</a>.
@@ -268,15 +268,15 @@ a { color: var(--fg); }
     <p id="plan" class="hint" role="status"></p>
     <p id="notes" class="hint"></p>
     <div class="panel">
-      <h3 class="ptitle">Which AI apps should get Heimdall?</h3>
+      <h3 class="ptitle" id="appsHeading">Which AI apps should get Heimdall?</h3>
       <p class="help">Heimdall goes into these apps in every project above.</p>
-      <div id="projectApps" class="hidden"></div>
-      <div id="clients" class="hidden"></div>
+      <div id="projectApps" class="hidden" role="group" aria-labelledby="appsHeading"></div>
+      <div id="clients" class="hidden" role="group" aria-labelledby="appsHeading"></div>
     </div>
     <div class="panel">
-      <h3 class="ptitle">How careful should Heimdall be with changes?</h3>
+      <h3 class="ptitle" id="modesHeading">How careful should Heimdall be with changes?</h3>
       <p class="help">When Heimdall stops to ask you before it changes something in App Store Connect.</p>
-      <div id="modes"></div>
+      <div id="modes" role="radiogroup" aria-labelledby="modesHeading"></div>
     </div>
     <div class="panel hidden" id="mogutPanel">
       <label class="opt"><input type="checkbox" id="mogutSetup"><div>
@@ -291,7 +291,7 @@ a { color: var(--fg); }
     <ul id="res" class="res"></ul>
     <div class="copywrap">
       <pre id="out" class="out hidden"></pre>
-      <button class="btn btn-link-primary hidden" id="copy">Copy</button>
+      <button type="button" class="btn btn-link-primary hidden" id="copy" aria-label="Copy setup output">Copy</button>
     </div>
     <div class="next"><b>What’s next</b><ol id="nextSteps"></ol></div>
     <div class="next tips"><b>Tips</b><ul id="tips"></ul></div>
@@ -417,7 +417,10 @@ a { color: var(--fg); }
   };
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-help]'), function (b) {
-    b.onclick = function () { $(b.getAttribute('data-help')).classList.toggle('hidden'); };
+    b.onclick = function () {
+      var open = !$(b.getAttribute('data-help')).classList.toggle('hidden');
+      b.setAttribute('aria-expanded', String(open));
+    };
   });
 
   var drop = $('drop');
@@ -453,6 +456,8 @@ a { color: var(--fg); }
           // The checked key is the one saved: no other file may be dropped in after it.
           ['keyId', 'issuerId', 'pem', 'file'].forEach(function (id) { $(id).disabled = true; });
           $('drop').classList.add('locked');
+          $('drop').setAttribute('aria-disabled', 'true');
+          $('drop').tabIndex = -1;
           newKeyReady = true;
           if (reuse) checkAdmin(false);
           else keyDone();
@@ -636,6 +641,7 @@ a { color: var(--fg); }
     if (!showTabs) return;
     projects.forEach(function (p) {
       const button = el('button', 'tab', p.name);
+      button.type = 'button';
       button.setAttribute('aria-pressed', p === tab);
       button.appendChild(el('span', 'tc', cost(p.pick).tools));
       button.onclick = function () {
@@ -966,15 +972,22 @@ a { color: var(--fg); }
   function copyText(button, text) {
     const label = button.getAttribute('data-copy-label') || button.textContent;
     button.setAttribute('data-copy-label', label);
+    const ariaLabel = button.getAttribute('data-copy-aria-label') || button.getAttribute('aria-label') || '';
+    if (ariaLabel) button.setAttribute('data-copy-aria-label', ariaLabel);
     navigator.clipboard.writeText(text).then(function () {
       clearTimeout(button.copyTimer);
       button.textContent = 'Copied';
-      button.copyTimer = setTimeout(function () { button.textContent = label; }, 1500);
+      if (ariaLabel) button.setAttribute('aria-label', 'Copied');
+      button.copyTimer = setTimeout(function () {
+        button.textContent = label;
+        if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+      }, 1500);
     });
   }
   function chip(text) {
     const wrap = el('span', 'qwrap'), button = el('button', 'copy', 'Copy');
     button.type = 'button';
+    button.setAttribute('aria-label', 'Copy: ' + text);
     button.onclick = function () { copyText(button, text); };
     wrap.append(el('span', 'q', text), button);
     return wrap;
@@ -1110,7 +1123,10 @@ a { color: var(--fg); }
         $('mogutKey').textContent = s.mogut.keyId;
         setMsg('mogutHint', s.mogut.hint);
         $('mogutBox').classList.remove('hidden');
-      } else $('how').classList.remove('hidden');
+      } else {
+        $('how').classList.remove('hidden');
+        document.querySelector('[data-help="how"]').setAttribute('aria-expanded', 'true');
+      }
     }
 
     commonPick = new Set(s.preselected);
