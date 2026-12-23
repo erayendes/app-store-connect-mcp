@@ -205,6 +205,17 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("scope() !== 'user'");
     expect(SETUP_PAGE).toContain("'Choose where Heimdall should go.'");
   });
+
+  it('defines accessible control border tokens and unified focus-visible outlines without outline: none', () => {
+    expect(SETUP_PAGE).toContain('--border-control: #767680;');
+    expect(SETUP_PAGE.match(/--border-control:\s*#6b6b76;/g)).toHaveLength(2);
+    expect(SETUP_PAGE).not.toMatch(/outline\s*:\s*none/i);
+    expect(SETUP_PAGE).toContain('outline: 2px solid var(--accent);');
+    expect(SETUP_PAGE).toContain('outline-offset: 2px;');
+    for (const cls of ['.btn', '.input', '.select', '.kx-req-check', '.kx-task-box', '.seg button', '.drop', '.stepback', '.pf', '.tab', '.help-link', '.copy']) {
+      expect(SETUP_PAGE).toContain(`${cls}:focus-visible`);
+    }
+  });
 });
 
 describe('setup --web, registration confirmation', () => {

@@ -41,4 +41,13 @@ describe('the audit page', () => {
     if (process.platform !== 'win32') expect(statSync(path).mode & 0o777).toBe(0o600);
     vi.restoreAllMocks();
   });
+
+  it('embeds accessible control border tokens and unified focus-visible outlines', () => {
+    const page = renderAuditPage([entry()]);
+    expect(page).toContain('--border-control: #767680;');
+    expect(page.match(/--border-control:\s*#6b6b76;/g)).toHaveLength(2);
+    expect(page).not.toMatch(/outline\s*:\s*none/i);
+    expect(page).toContain('outline: 2px solid var(--accent);');
+    expect(page).toContain('outline-offset: 2px;');
+  });
 });
