@@ -284,6 +284,151 @@ describe(NAME, () => {
       }
     }
   });
+
+  it('overlaps crash/screenshot pagination and fetches crash logs and screenshots concurrently', async () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('pixels')]);
+    const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const RTT = 15;
+    let inFlight = 0;
+    let paginationInFlight = 0;
+    let paginationMaxInFlight = 0;
+    let fetchInFlight = 0;
+    let fetchMaxInFlight = 0;
+    let waves = 0;
+    let totalCalls = 0;
+
+    const responses: Record<string, any> = {};
+    for (let i = 0; i < 5; i++) {
+      responses[i === 0 ? CRASHES : `${CRASHES}?page=${i}`] = page(
+        [submission(`c-${i}`, 'b-1', { createdDate: new Date(NOW - i * 1000).toISOString() })],
+        `${CRASHES}?page=${i + 1}`,
+      );
+      responses[i === 0 ? SHOTS : `${SHOTS}?page=${i}`] = page(
+        [submission(`s-${i}`, 'b-1', {
+          createdDate: new Date(NOW - i * 1000).toISOString(),
+          screenshots: [{ url: `https://feedback.apple.com/s-${i}.png`, width: 10, height: 20 }],
+        })],
+        `${SHOTS}?page=${i + 1}`,
+      );
+    }
+
+    const track = async <T>(kind: 'other' | 'page' | 'fetch', fn: () => Promise<T>): Promise<T> => {
+      totalCalls++;
+      if (inFlight === 0) waves++;
+      inFlight++;
+      if (kind === 'page') paginationMaxInFlight = Math.max(paginationMaxInFlight, ++paginationInFlight);
+      if (kind === 'fetch') fetchMaxInFlight = Math.max(fetchMaxInFlight, ++fetchInFlight);
+      try {
+        await delay(RTT);
+        return await fn();
+      } finally {
+        if (kind === 'page') paginationInFlight--;
+        if (kind === 'fetch') fetchInFlight--;
+        inFlight--;
+      }
+    };
+
+    const base = fakeHttp(responses);
+    const http: any = {
+      ...base,
+      get: vi.fn((path: string, query?: any) => {
+        const kind = path.startsWith(CRASHES) || path.startsWith(SHOTS)
+          ? 'page'
+          : path.endsWith('/crashLog') ? 'fetch' : 'other';
+        return track(kind, () => base.get(path, query));
+      }),
+      downloadAsset: vi.fn((_url: string) => track('fetch', async () => png)),
+    };
+
+    const res = await run(http, { app: 'Example', images: 3 });
+    expect(totalCalls).toBe(17);
+    expect(paginationMaxInFlight).toBeGreaterThanOrEqual(2);
+    expect(fetchMaxInFlight).toBe(6);
+    expect(waves).toBeLessThanOrEqual(7);
+    expect(res.crashExcerpts.map((c: any) => c.submissionId)).toEqual(['c-0', 'c-1', 'c-2']);
+    expect(res[IMAGE_CONTENT].map((img: any) => img.caption)).toEqual([
+      expect.stringContaining('s-0'),
+      expect.stringContaining('s-1'),
+      expect.stringContaining('s-2'),
+    ]);
+  });
+
+  it('preserves deterministic newest-first order and note order when concurrent responses resolve out of order', async () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('pixels')]);
+    const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const crashes = [
+      submission('c-0', 'b-1', { createdDate: '2026-10-05T11:00:00Z' }),
+      submission('c-1', 'b-1', { createdDate: '2026-10-05T10:00:00Z' }),
+      submission('c-2', 'b-1', { createdDate: '2026-10-05T09:00:00Z' }),
+      submission('c-bad', 'b-1', { createdDate: 'invalid' }),
+    ];
+    const shots = [
+      submission('s-0', 'b-1', { createdDate: '2026-10-05T11:00:00Z', screenshots: [{ url: 'https://feedback.apple.com/s-0.png' }] }),
+      submission('s-1', 'b-1', { createdDate: '2026-10-05T10:00:00Z', screenshots: [{ url: 'https://feedback.apple.com/s-1.png' }] }),
+      submission('s-2', 'b-1', { createdDate: '2026-10-05T09:00:00Z', screenshots: [{ url: 'https://feedback.apple.com/s-2.png' }] }),
+      submission('s-bad', 'b-1', { createdDate: 'invalid' }),
+    ];
+    const base = fakeHttp({
+      [CRASHES]: page(crashes),
+      [SHOTS]: page(shots),
+      '/v1/betaFeedbackCrashSubmissions/c-0/crashLog': { data: { attributes: { logText: 'log-0' } } },
+      '/v1/betaFeedbackCrashSubmissions/c-1/crashLog': new AscApiError('Forbidden', 403),
+      '/v1/betaFeedbackCrashSubmissions/c-2/crashLog': { data: { attributes: { logText: 'log-2' } } },
+    });
+    const delays: Record<string, number> = {
+      [CRASHES]: 30,
+      [SHOTS]: 5,
+      '/v1/betaFeedbackCrashSubmissions/c-0/crashLog': 30,
+      '/v1/betaFeedbackCrashSubmissions/c-1/crashLog': 15,
+      '/v1/betaFeedbackCrashSubmissions/c-2/crashLog': 5,
+    };
+    const http: any = {
+      ...base,
+      get: vi.fn(async (path: string, query?: any) => {
+        if (path in delays) await delay(delays[path]);
+        return base.get(path, query);
+      }),
+      downloadAsset: vi.fn(async (url: string) => {
+        if (url.endsWith('s-0.png')) { await delay(30); return png; }
+        if (url.endsWith('s-1.png')) { await delay(15); throw new AscApiError('Too large', 413); }
+        await delay(5);
+        return png;
+      }),
+    };
+
+    const res = await run(http, { app: 'Example', images: 3 });
+    expect(res.crashExcerpts.map((c: any) => [c.submissionId, c.excerpt])).toEqual([
+      ['c-0', 'log-0'],
+      ['c-2', 'log-2'],
+    ]);
+    expect(res[IMAGE_CONTENT].map((img: any) => img.caption)).toEqual([
+      expect.stringContaining('s-0'),
+      expect.stringContaining('s-2'),
+    ]);
+    const crashDateIdx = res.notes.findIndex((n: string) => n.startsWith('Crashes: submissions with missing or invalid dates'));
+    const shotDateIdx = res.notes.findIndex((n: string) => n.startsWith('Screenshot feedback: submissions with missing or invalid dates'));
+    const crashLogNoteIdx = res.notes.findIndex((n: string) => n.includes('Crash log c-1: unavailable (HTTP 403)'));
+    const shotNoteIdx = res.notes.findIndex((n: string) => n.includes('Screenshot s-1: not attached'));
+    expect(crashDateIdx).toBeGreaterThanOrEqual(0);
+    expect(shotDateIdx).toBeGreaterThan(crashDateIdx);
+    expect(crashLogNoteIdx).toBeGreaterThan(shotDateIdx);
+    expect(shotNoteIdx).toBeGreaterThan(crashLogNoteIdx);
+  });
+
+  it('rethrows non-403/404 crash log errors and non-AscApiError image errors during concurrent fetches', async () => {
+    const httpLogErr = fakeHttp({
+      [CRASHES]: page([submission('c-0'), submission('c-1')]),
+      '/v1/betaFeedbackCrashSubmissions/c-0/crashLog': { data: { attributes: { logText: 'ok' } } },
+      '/v1/betaFeedbackCrashSubmissions/c-1/crashLog': new AscApiError('Server Error', 500),
+    });
+    await expect(run(httpLogErr)).rejects.toThrow('Server Error');
+
+    const httpImgErr: any = fakeHttp({
+      [SHOTS]: page([submission('s-0', 'b-1', { screenshots: [{ url: 'https://feedback.apple.com/s-0.png' }] })]),
+    });
+    httpImgErr.downloadAsset = vi.fn(async () => { throw new Error('unexpected socket failure'); });
+    await expect(run(httpImgErr, { app: 'Example', images: 1 })).rejects.toThrow('unexpected socket failure');
+  });
 });
 
 describe('MCP integration', () => {

@@ -16,10 +16,10 @@ main { padding: var(--sp-6) var(--sp-4); display: grid; gap: var(--sp-4); }
 header { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 h1 { font-size: var(--fs-title); font-weight: 600; margin: 0; flex: 1; }
 section { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); }
-h2 { font-size: var(--fs-heading); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: baseline; }
+h2 { font-size: var(--fs-heading); font-weight: 600; margin: 0 0 var(--sp-1); display: flex; gap: var(--sp-2); align-items: center; }
 h2 .n { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--fg-muted); font-weight: 500; white-space: nowrap; }
 h2 .n.done { color: var(--green); }
-.stepback { font: inherit; line-height: 1; background: none; border: 0; padding: 0 var(--sp-1); color: var(--fg-muted); cursor: pointer; }
+.stepback { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min); min-height: var(--target-min); font: inherit; line-height: 1; background: none; border: 0; padding: 0 var(--sp-1); color: var(--fg-muted); cursor: pointer; }
 .stepback:hover { color: var(--fg); }
 .lead { margin: 0 0 var(--sp-4); color: var(--fg-secondary); }
 .eyebrow { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 var(--sp-2); }
@@ -95,7 +95,7 @@ h2 .n.done { color: var(--green); }
 .next li { margin: var(--sp-1) 0; }
 .tips li { margin: var(--sp-2) 0; }
 .qwrap { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; margin: var(--sp-1) var(--sp-1) var(--sp-1) 0; vertical-align: middle; }
-.copy { font: inherit; font-size: var(--fs-micro); color: var(--fg-muted); background: none; border: 1px solid var(--border-control); border-radius: var(--r-sm); padding: 0 var(--sp-2); cursor: pointer; }
+.copy { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min); min-height: var(--target-min); font: inherit; font-size: var(--fs-micro); color: var(--fg-muted); background: none; border: 1px solid var(--border-control); border-radius: var(--r-sm); padding: 0 var(--sp-2); cursor: pointer; }
 .copy:hover { color: var(--fg); border-color: var(--accent); }
 .q { font-family: var(--font-mono); font-size: var(--fs-label); background: var(--bg-inset); border: 1px solid var(--border);
   border-radius: var(--r-sm); padding: 0 var(--sp-2); overflow-wrap: anywhere; }
@@ -112,9 +112,9 @@ ol.help { padding-left: var(--sp-5); color: var(--fg-secondary); }
 ol.help li { margin: var(--sp-1) 0; }
 textarea.help { color: var(--fg); }
 .help + .input, .help + .drop { margin-top: var(--sp-2); }
-.field-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
-.field-row label.field { margin-bottom: var(--sp-1); }
-.help-link { background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg-secondary); font: inherit; font-size: var(--fs-ui); font-weight: 500; white-space: nowrap; }
+.field-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-3) 0 var(--sp-1); }
+.field-row label.field { margin: 0; }
+.help-link { display: inline-flex; align-items: center; justify-content: center; min-width: var(--target-min); min-height: var(--target-min); background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg-secondary); font: inherit; font-size: var(--fs-ui); font-weight: 500; white-space: nowrap; }
 .help-link:hover { color: var(--fg); }
 .help { margin: var(--sp-1) 0 0; color: var(--fg-muted); font-size: var(--fs-ui); }
 

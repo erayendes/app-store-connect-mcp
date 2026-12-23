@@ -72,6 +72,7 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
 
   /* control heights */
   --control-h: 30px;
+  --target-min: 24px;
 
   /* Typography roles */
   --fs-title: 21px;
