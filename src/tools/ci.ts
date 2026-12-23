@@ -1,6 +1,6 @@
 /** Bounded, read-only Xcode Cloud build diagnosis. */
 import type { McpToolDefinition } from '../core/registry.js';
-import type { AscHttpClient } from '../core/http.js';
+import { encodePathSegment, type AscHttpClient } from '../core/http.js';
 import { AscApiError } from '../core/errors.js';
 import { resolveApp } from '../core/resolve-app.js';
 
@@ -8,6 +8,7 @@ const RUN_PAGE = 20;
 const ACTION_PAGE = 50;
 const DETAIL_PAGE = 50;
 const DETAIL_SHOWN = 20;
+const ACTION_DETAIL_CONCURRENCY = 4;
 // Canceled and skipped runs did not fail; the default looks past them.
 const FAILED_RUN = new Set(['FAILED', 'ERRORED']);
 
@@ -47,7 +48,7 @@ export const CI_TOOL_NAMES = new Set(CI_TOOLS.map((tool) => tool.name));
 
 const value = (v: unknown): string => String(v ?? '');
 const ref = (resource: any, key: string): string | undefined => resource?.relationships?.[key]?.data?.id;
-const encoded = (id: string): string => encodeURIComponent(id);
+const encoded = (id: unknown, paramName = 'id'): string => encodePathSegment(id, paramName, 'ci__diagnose_run');
 
 export async function executeCiTool(name: string, args: Record<string, unknown>, ctx: { http: AscHttpClient }): Promise<unknown> {
   if (name !== 'ci__diagnose_run') throw new Error(`Unknown CI tool: ${name}`);
@@ -69,14 +70,18 @@ export async function executeCiTool(name: string, args: Record<string, unknown>,
 
   let workflow: any;
   if (args.workflow !== undefined) {
-    const wanted = value(args.workflow).trim().toLowerCase();
+    if (typeof args.workflow !== 'string') {
+      throw new AscApiError('Parameter "workflow" for ci__diagnose_run must be a string resource ID.', 0);
+    }
+    const wanted = args.workflow.trim().toLowerCase();
     if (!wanted) throw new AscApiError('"workflow" must not be empty.', 0);
-    const found = await http.collect<any>(`/v1/ciProducts/${encoded(productId)}/workflows`, { limit: 50 }, 2);
+    const found = await http.collect<any>(`/v1/ciProducts/${encoded(productId, 'product')}/workflows`, { limit: 50 }, 2);
     const matches = found.items.filter((w) => value(w.id).toLowerCase() === wanted || value(w.attributes?.name).toLowerCase() === wanted);
     if (matches.length > 1) throw new AscApiError(`Workflow "${args.workflow}" is ambiguous; use its ID.`, 0);
     workflow = matches[0];
     if (!workflow) {
-      try { workflow = (await http.get<any>(`/v1/ciWorkflows/${encoded(value(args.workflow))}`))?.data; }
+      const encodedWorkflow = encoded(args.workflow.trim(), 'workflow');
+      try { workflow = (await http.get<any>(`/v1/ciWorkflows/${encodedWorkflow}`))?.data; }
       catch (error) { if (!(error instanceof AscApiError && error.status === 404)) throw error; }
     }
     if (!workflow) throw new AscApiError(`No workflow "${args.workflow}" found${found.hasMore ? ' in the first 100 workflows (search truncated)' : ''}.`, 0);
@@ -84,12 +89,15 @@ export async function executeCiTool(name: string, args: Record<string, unknown>,
   }
 
   let selected: any;
-  const requested = args.run === undefined ? undefined : value(args.run).trim();
+  if (args.run !== undefined && typeof args.run !== 'string' && !(typeof args.run === 'number' && Number.isFinite(args.run))) {
+    throw new AscApiError('Parameter "run" for ci__diagnose_run must be a string resource ID.', 0);
+  }
+  const requested = args.run === undefined ? undefined : String(args.run).trim();
   if (requested === '') throw new AscApiError('"run" must not be empty.', 0);
   // Opaque IDs can be fetched directly. Numeric values may also be IDs, so
   // search by run number first and fall back to GET only if not found.
   if (requested && !/^\d+$/.test(requested)) {
-    selected = (await http.get<any>(`/v1/ciBuildRuns/${encoded(requested)}`))?.data;
+    selected = (await http.get<any>(`/v1/ciBuildRuns/${encoded(requested, 'run')}`))?.data;
   } else {
     const path = workflow
       ? `/v1/ciWorkflows/${encoded(value(workflow.id))}/buildRuns`
@@ -137,32 +145,70 @@ export async function executeCiTool(name: string, args: Record<string, unknown>,
 
   const actionsResult = await http.collect<any>(`/v1/ciBuildRuns/${encoded(value(run.id))}/actions`, { limit: ACTION_PAGE }, 2);
   if (actionsResult.hasMore) { truncated = true; notes.push('Action read stopped after two pages (at most 100 actions).'); }
-  const actions = [];
-  for (const action of actionsResult.items) {
+  const actions: any[] = [];
+  const failing: Array<{ index: number; action: any; out: any }> = [];
+  for (let index = 0; index < actionsResult.items.length; index++) {
+    const action = actionsResult.items[index];
     const a = action.attributes ?? {};
     const out: any = { name: value(a.name), actionType: value(a.actionType), completionStatus: value(a.completionStatus) };
-    if (a.completionStatus === 'FAILED' || a.completionStatus === 'ERRORED') {
-      const id = encoded(value(action.id));
-      const issues = await http.collect<any>(`/v1/ciBuildActions/${id}/issues`, { limit: DETAIL_PAGE }, 2);
-      out.issues = issues.items.slice(0, DETAIL_SHOWN).map((i: any) => ({
-        type: value(i.attributes?.issueType), message: value(i.attributes?.message),
-        ...(i.attributes?.fileSource?.path ? { filePath: value(i.attributes.fileSource.path) } : {}),
-        ...(i.attributes?.fileSource?.lineNumber !== undefined ? { line: i.attributes.fileSource.lineNumber } : {}),
-      }));
-      out.issuesOmitted = issues.items.length - out.issues.length + (issues.hasMore ? 1 : 0);
-      const tests = await http.collect<any>(`/v1/ciBuildActions/${id}/testResults`, { limit: DETAIL_PAGE }, 2);
-      const failed = tests.items.filter((t: any) => t.attributes?.status === 'FAILURE' || t.attributes?.status === 'MIXED');
-      out.failedTests = failed.slice(0, DETAIL_SHOWN).map((t: any) => ({
-        class: value(t.attributes?.className), name: value(t.attributes?.name), message: value(t.attributes?.message),
-        destination: (t.attributes?.destinationTestResults ?? []).map((d: any) => value(d.deviceName)).filter(Boolean).join(', '),
-      }));
-      out.failedTestsOmitted = failed.length - out.failedTests.length;
-      out.passingTests = tests.items.filter((t: any) => t.attributes?.status === 'SUCCESS').length;
-      out.testResultsUninspectedAtLeast = tests.hasMore ? 1 : 0;
-      if (issues.hasMore || tests.hasMore) { truncated = true; notes.push(`Action "${out.name}": issue/test reads stopped after two pages each (at most 100); more may be omitted.`); }
-      if (out.issuesOmitted || out.failedTestsOmitted) { truncated = true; notes.push(`Action "${out.name}": issue and failed-test lists show at most 20 each.`); }
-    }
     actions.push(out);
+    if (a.completionStatus === 'FAILED' || a.completionStatus === 'ERRORED') {
+      failing.push({ index, action, out });
+    }
+  }
+  if (failing.length > 0) {
+    const actionNotes: string[][] = Array.from({ length: actionsResult.items.length }, () => []);
+    const actionTruncated: boolean[] = Array(actionsResult.items.length).fill(false);
+    let next = 0;
+    let aborted = false;
+    const worker = async () => {
+      while (!aborted) {
+        const slot = next++;
+        if (slot >= failing.length) return;
+        const { index, action, out } = failing[slot];
+        const a = action.attributes ?? {};
+        const id = encoded(value(action.id));
+        try {
+          const [issues, tests] = await Promise.all([
+            http.collect<any>(`/v1/ciBuildActions/${id}/issues`, { limit: DETAIL_PAGE }, 2),
+            a.actionType === 'TEST'
+              ? http.collect<any>(`/v1/ciBuildActions/${id}/testResults`, { limit: DETAIL_PAGE }, 2)
+              : Promise.resolve({ items: [] as any[], hasMore: false }),
+          ]);
+          out.issues = issues.items.slice(0, DETAIL_SHOWN).map((i: any) => ({
+            type: value(i.attributes?.issueType), message: value(i.attributes?.message),
+            ...(i.attributes?.fileSource?.path ? { filePath: value(i.attributes.fileSource.path) } : {}),
+            ...(i.attributes?.fileSource?.lineNumber !== undefined ? { line: i.attributes.fileSource.lineNumber } : {}),
+          }));
+          out.issuesOmitted = issues.items.length - out.issues.length + (issues.hasMore ? 1 : 0);
+          const failed = tests.items.filter((t: any) => t.attributes?.status === 'FAILURE' || t.attributes?.status === 'MIXED');
+          out.failedTests = failed.slice(0, DETAIL_SHOWN).map((t: any) => ({
+            class: value(t.attributes?.className), name: value(t.attributes?.name), message: value(t.attributes?.message),
+            destination: (t.attributes?.destinationTestResults ?? []).map((d: any) => value(d.deviceName)).filter(Boolean).join(', '),
+          }));
+          out.failedTestsOmitted = failed.length - out.failedTests.length;
+          out.passingTests = tests.items.filter((t: any) => t.attributes?.status === 'SUCCESS').length;
+          out.testResultsUninspectedAtLeast = tests.hasMore ? 1 : 0;
+          if (issues.hasMore || tests.hasMore) {
+            actionTruncated[index] = true;
+            actionNotes[index].push(`Action "${out.name}": issue/test reads stopped after two pages each (at most 100); more may be omitted.`);
+          }
+          if (out.issuesOmitted || out.failedTestsOmitted) {
+            actionTruncated[index] = true;
+            actionNotes[index].push(`Action "${out.name}": issue and failed-test lists show at most 20 each.`);
+          }
+        } catch (error) {
+          aborted = true;
+          throw error;
+        }
+      }
+    };
+    const workerCount = Math.min(ACTION_DETAIL_CONCURRENCY, failing.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    for (let i = 0; i < actionsResult.items.length; i++) {
+      if (actionTruncated[i]) truncated = true;
+      if (actionNotes[i].length) notes.push(...actionNotes[i]);
+    }
   }
   if (runOut.completionStatus === 'SUCCEEDED') notes.unshift('This build run succeeded.');
   return {

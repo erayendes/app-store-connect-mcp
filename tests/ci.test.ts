@@ -138,4 +138,114 @@ describe('ci__diagnose_run', () => {
     await diagnose({ app: 'Demo' }, f.http);
     expect(f.collect.mock.calls.some(([path]) => String(path).includes('/ciBuildActions/a2/'))).toBe(false);
   });
+
+  it.each(['.', '..', '%2e%2e', '.%2e', ['..']])(
+    'rejects traversal segment %j in workflow and run without requesting /ciWorkflows or /ciBuildRuns',
+    async (bad) => {
+      const f = fixture();
+      await expect(diagnose({ app: 'Demo', workflow: bad }, f.http)).rejects.toThrow();
+      expect(f.get.mock.calls.some(([path]) => String(path).includes('/ciWorkflows/'))).toBe(false);
+
+      const f2 = fixture();
+      await expect(diagnose({ app: 'Demo', run: bad }, f2.http)).rejects.toThrow();
+      expect(f2.get.mock.calls.some(([path]) => String(path).includes('/ciBuildRuns/'))).toBe(false);
+    }
+  );
+
+  it('skips /testResults for failed BUILD, ARCHIVE, and ANALYZE actions while preserving empty test fields', async () => {
+    const f = fixture({
+      actions: [
+        resource('a1', { name: 'Build iOS', actionType: 'BUILD', completionStatus: 'FAILED' }),
+        resource('a2', { name: 'Archive iOS', actionType: 'ARCHIVE', completionStatus: 'ERRORED' }),
+        resource('a3', { name: 'Analyze iOS', actionType: 'ANALYZE', completionStatus: 'FAILED' }),
+      ],
+      issues: [resource('i1', { issueType: 'ERROR', message: 'Build failed' })],
+    });
+    const out = await diagnose({ app: 'Demo' }, f.http);
+    expect(f.collect.mock.calls.some(([path]) => String(path).endsWith('/testResults'))).toBe(false);
+    expect(f.collect.mock.calls.filter(([path]) => String(path).endsWith('/issues'))).toHaveLength(3);
+    for (const action of out.actions) {
+      expect(action).toMatchObject({
+        issues: [{ type: 'ERROR', message: 'Build failed' }],
+        issuesOmitted: 0,
+        failedTests: [],
+        failedTestsOmitted: 0,
+        passingTests: 0,
+        testResultsUninspectedAtLeast: 0,
+      });
+    }
+  });
+
+  it('fetches failing actions with bounded concurrency and preserves action and note order', async () => {
+    const actions = [
+      resource('a1', { name: 'Test 1', actionType: 'TEST', completionStatus: 'FAILED' }),
+      resource('a2', { name: 'Build 2', actionType: 'BUILD', completionStatus: 'FAILED' }),
+      resource('a3', { name: 'Test 3', actionType: 'TEST', completionStatus: 'ERRORED' }),
+      resource('a4', { name: 'Test 4', actionType: 'TEST', completionStatus: 'FAILED' }),
+      resource('a5', { name: 'Test 5', actionType: 'TEST', completionStatus: 'FAILED' }),
+      resource('a6', { name: 'Archive 6', actionType: 'ARCHIVE', completionStatus: 'FAILED' }),
+    ];
+    const delays: Record<string, number> = { a1: 45, a2: 35, a3: 25, a4: 15, a5: 5, a6: 2 };
+    const f = fixture({ actions });
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const baseCollect = f.collect.getMockImplementation()!;
+    f.collect.mockImplementation(async (path: string, query: any, pages: number) => {
+      const match = /^\/v1\/ciBuildActions\/([^/]+)\/(issues|testResults)$/.exec(path);
+      if (!match) return baseCollect(path, query, pages);
+      const [, id, kind] = match;
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, delays[id] ?? 10));
+        if (kind === 'issues') {
+          return { items: [resource(`i-${id}`, { issueType: 'ERROR', message: `Err ${id}` })], hasMore: id === 'a1' || id === 'a5' };
+        }
+        return { items: [resource(`t-${id}`, { status: 'FAILURE', name: `test_${id}` })], hasMore: id === 'a3' };
+      } finally {
+        inFlight--;
+      }
+    });
+
+    const out = await diagnose({ app: 'Demo' }, f.http);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(8);
+    expect(out.actions.map((a: any) => a.name)).toEqual(['Test 1', 'Build 2', 'Test 3', 'Test 4', 'Test 5', 'Archive 6']);
+    expect(out.actions[0].issues[0].message).toBe('Err a1');
+    expect(out.actions[5].issues[0].message).toBe('Err a6');
+    expect(out.truncated).toBe(true);
+    const note = String(out.note);
+    expect(note.indexOf('Action "Test 1"')).toBeGreaterThanOrEqual(0);
+    expect(note.indexOf('Action "Test 3"')).toBeGreaterThan(note.indexOf('Action "Test 1"'));
+    expect(note.indexOf('Action "Test 5"')).toBeGreaterThan(note.indexOf('Action "Test 3"'));
+  });
+
+  it('rejects on /issues or /testResults error without starting remaining queued actions', async () => {
+    for (const failKind of ['issues', 'testResults'] as const) {
+      const actions = Array.from({ length: 6 }, (_, i) =>
+        resource(`a${i + 1}`, { name: `Test ${i + 1}`, actionType: 'TEST', completionStatus: 'FAILED' }),
+      );
+      const f = fixture({ actions });
+      const started = new Set<string>();
+      const baseCollect = f.collect.getMockImplementation()!;
+      f.collect.mockImplementation(async (path: string, query: any, pages: number) => {
+        const match = /^\/v1\/ciBuildActions\/([^/]+)\/(issues|testResults)$/.exec(path);
+        if (!match) return baseCollect(path, query, pages);
+        const [, id, kind] = match;
+        started.add(id);
+        if (id === 'a1' && kind === failKind) {
+          await new Promise((r) => setTimeout(r, 5));
+          throw new AscApiError(`Boom on ${failKind}`, 500);
+        }
+        await new Promise((r) => setTimeout(r, 25));
+        return { items: [], hasMore: false };
+      });
+
+      await expect(diagnose({ app: 'Demo' }, f.http)).rejects.toThrow(new AscApiError(`Boom on ${failKind}`, 500));
+      // Allow in-flight workers from the initial batch to finish and verify queued actions never start.
+      await new Promise((r) => setTimeout(r, 40));
+      expect(started.has('a5')).toBe(false);
+      expect(started.has('a6')).toBe(false);
+    }
+  });
 });

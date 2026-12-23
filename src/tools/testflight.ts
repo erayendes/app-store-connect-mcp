@@ -19,6 +19,22 @@ const MAX_WAIT_MINUTES = 15;
 const MAX_WHATS_NEW = 4000;
 const POLL_MS = 20_000;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const WRITE_CONCURRENCY = 4;
+
+async function runWithConcurrency<T>(
+  items: readonly T[],
+  worker: (item: T) => Promise<void>,
+  limit = WRITE_CONCURRENCY
+): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      await worker(items[index]);
+    }
+  });
+  await Promise.all(workers);
+}
 
 /**
  * Where a macro hands back images: taken off the result by the server and sent
@@ -309,8 +325,9 @@ export async function executeTestflightTool(
 
   // collect() discards included resources. Keep each page's build/tester includes
   // here, using the same HTTP client's host-pinned GET for every next link.
-  const readFeedback = async (resource: string, label: string): Promise<Feedback[]> => {
+  const readFeedback = async (resource: string, label: string): Promise<{ rows: Feedback[]; notes: Set<string> }> => {
     const rows: Feedback[] = [];
+    const streamNotes = new Set<string>();
     let next: string | undefined;
     for (let page = 0; page < MAX_PAGES; page++) {
       const payload: Page = await http.get<Page>(next ?? `/v1/apps/${encodeURIComponent(app.id)}/${resource}`,
@@ -327,7 +344,7 @@ export async function executeTestflightTool(
         const a = row.attributes ?? {};
         const date = Date.parse(a.createdDate ?? '');
         if (!Number.isFinite(date)) {
-          notes.add(`${label}: submissions with missing or invalid dates were omitted.`);
+          streamNotes.add(`${label}: submissions with missing or invalid dates were omitted.`);
           continue;
         }
         if (date < from) { pastWindow = true; break; }
@@ -338,7 +355,7 @@ export async function executeTestflightTool(
         const email = a.email ?? tester?.attributes?.email;
         const version = included.get(`builds:${rowBuild}`)?.attributes?.version
           ?? (buildId && buildId === rowBuild && build && !/[a-z-]/i.test(build) ? build : undefined);
-        if (!version) notes.add('Some build versions were missing from Apple’s includes; those groups use the build ID or "unknown".');
+        if (!version) streamNotes.add('Some build versions were missing from Apple’s includes; those groups use the build ID or "unknown".');
         rows.push({
           submissionId: row.id, ...(rowBuild ? { buildId: rowBuild } : {}),
           version: version ?? (rowBuild ? `unknown (${rowBuild})` : 'unknown'),
@@ -351,13 +368,19 @@ export async function executeTestflightTool(
       next = result.links?.next;
       if (pastWindow || !next) break;
       if (page === MAX_PAGES - 1) {
-        notes.add(`${label}: truncated after ${MAX_PAGES} pages of ${PAGE_SIZE}; totals are lower bounds. Narrow days or build.`);
+        streamNotes.add(`${label}: truncated after ${MAX_PAGES} pages of ${PAGE_SIZE}; totals are lower bounds. Narrow days or build.`);
       }
     }
-    return rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+    return { rows: rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)), notes: streamNotes };
   };
-  const crashes = await readFeedback('betaFeedbackCrashSubmissions', 'Crashes');
-  const screenshots = await readFeedback('betaFeedbackScreenshotSubmissions', 'Screenshot feedback');
+  const [crashFeed, screenshotFeed] = await Promise.all([
+    readFeedback('betaFeedbackCrashSubmissions', 'Crashes'),
+    readFeedback('betaFeedbackScreenshotSubmissions', 'Screenshot feedback'),
+  ]);
+  const crashes = crashFeed.rows;
+  const screenshots = screenshotFeed.rows;
+  for (const n of crashFeed.notes) notes.add(n);
+  for (const n of screenshotFeed.notes) notes.add(n);
 
   const comments = (rows: Feedback[]) => {
     const withComments = rows.filter((r) => r.comment.trim());
@@ -391,42 +414,57 @@ export async function executeTestflightTool(
 
   const crashExcerpts: Array<{ submissionId: string; excerpt: string; truncated: boolean }> = [];
   if (crashes.length > MAX_LOGS) notes.add(`Crash logs limited to the ${MAX_LOGS} newest crashes; other logs were not fetched.`);
-  for (const crash of crashes.slice(0, MAX_LOGS)) {
-    try {
-      const log = await http.get<{ data?: Resource }>(
-        `/v1/betaFeedbackCrashSubmissions/${encodeURIComponent(crash.submissionId)}/crashLog`,
-        { 'fields[betaCrashLogs]': 'logText' }
-      );
-      const text = log.data?.attributes?.logText;
-      if (typeof text !== 'string') {
-        notes.add(`Crash log ${crash.submissionId}: Apple returned no log text.`);
-        continue;
-      }
-      // Bound before splitting; fatal-free decoding must not add a replacement
-      // character that makes a UTF-8 excerpt exceed its byte budget.
-      const excerpt = Buffer.from(text).subarray(0, MAX_LOG_BYTES).toString('utf8')
-        .replace(/\uFFFD$/, '').split(/(?<=\n)/).slice(0, MAX_LOG_LINES).join('');
-      const truncated = excerpt !== text;
-      if (truncated) notes.add(`Crash log excerpts truncated to ${MAX_LOG_LINES} lines or ${MAX_LOG_BYTES} bytes.`);
-      crashExcerpts.push({ submissionId: crash.submissionId, excerpt, truncated });
-    } catch (error) {
-      if (!(error instanceof AscApiError) || ![403, 404].includes(error.status)) throw error;
-      notes.add(`Crash log ${crash.submissionId}: unavailable (HTTP ${error.status}).`);
-    }
-  }
   const attached: ImageContent[] = [];
-  for (const shot of screenshots.filter((r) => r.imageUrl).slice(0, images)) {
-    try {
-      // Apple's signed URL: downloadAsset sends no bearer token and accepts only Apple hosts.
-      const bytes = await http.downloadAsset(shot.imageUrl!, MAX_IMAGE_BYTES);
-      const mimeType = imageType(bytes);
-      if (!mimeType) { notes.add(`Screenshot ${shot.submissionId}: not a PNG or JPEG; not attached.`); continue; }
-      attached.push({ data: bytes.toString('base64'), mimeType,
-        caption: `Screenshot feedback ${shot.submissionId}, build ${shot.version}, ${shot.device}, ${shot.date}` });
-    } catch (error) {
-      if (!(error instanceof AscApiError)) throw error;
-      notes.add(`Screenshot ${shot.submissionId}: not attached (${error.message}).`);
-    }
+  const [logResults, imageResults] = await Promise.all([
+    Promise.all(crashes.slice(0, MAX_LOGS).map(async (crash): Promise<{ excerpt?: { submissionId: string; excerpt: string; truncated: boolean }; note?: string }> => {
+      try {
+        const log = await http.get<{ data?: Resource }>(
+          `/v1/betaFeedbackCrashSubmissions/${encodeURIComponent(crash.submissionId)}/crashLog`,
+          { 'fields[betaCrashLogs]': 'logText' }
+        );
+        const text = log.data?.attributes?.logText;
+        if (typeof text !== 'string') {
+          return { note: `Crash log ${crash.submissionId}: Apple returned no log text.` };
+        }
+        // Bound before splitting; fatal-free decoding must not add a replacement
+        // character that makes a UTF-8 excerpt exceed its byte budget.
+        const excerpt = Buffer.from(text).subarray(0, MAX_LOG_BYTES).toString('utf8')
+          .replace(/\uFFFD$/, '').split(/(?<=\n)/).slice(0, MAX_LOG_LINES).join('');
+        const truncated = excerpt !== text;
+        return {
+          excerpt: { submissionId: crash.submissionId, excerpt, truncated },
+          ...(truncated ? { note: `Crash log excerpts truncated to ${MAX_LOG_LINES} lines or ${MAX_LOG_BYTES} bytes.` } : {}),
+        };
+      } catch (error) {
+        if (!(error instanceof AscApiError) || ![403, 404].includes(error.status)) throw error;
+        return { note: `Crash log ${crash.submissionId}: unavailable (HTTP ${error.status}).` };
+      }
+    })),
+    Promise.all(screenshots.filter((r) => r.imageUrl).slice(0, images).map(async (shot): Promise<{ image?: ImageContent; note?: string }> => {
+      try {
+        // Apple's signed URL: downloadAsset sends no bearer token and accepts only Apple hosts.
+        const bytes = await http.downloadAsset(shot.imageUrl!, MAX_IMAGE_BYTES);
+        const mimeType = imageType(bytes);
+        if (!mimeType) return { note: `Screenshot ${shot.submissionId}: not a PNG or JPEG; not attached.` };
+        return {
+          image: {
+            data: bytes.toString('base64'), mimeType,
+            caption: `Screenshot feedback ${shot.submissionId}, build ${shot.version}, ${shot.device}, ${shot.date}`,
+          },
+        };
+      } catch (error) {
+        if (!(error instanceof AscApiError)) throw error;
+        return { note: `Screenshot ${shot.submissionId}: not attached (${error.message}).` };
+      }
+    })),
+  ]);
+  for (const res of logResults) {
+    if (res.note) notes.add(res.note);
+    if (res.excerpt) crashExcerpts.push(res.excerpt);
+  }
+  for (const res of imageResults) {
+    if (res.note) notes.add(res.note);
+    if (res.image) attached.push(res.image);
   }
   // Every note so far marks something left out; the one below only explains an empty result.
   const truncated = notes.size > 0;
@@ -718,9 +756,28 @@ async function assignBuildToGroups(
     throw new AscApiError(`Build ${build.id} is not a processed, unexpired VALID build.`, 0);
   }
 
-  const available = await ctx.http.collect<AssignResource>(`/v1/apps/${encodeURIComponent(app.id)}/betaGroups`, {
-    'fields[betaGroups]': 'name,isInternalGroup', limit: 200,
-  }, 5);
+  // Finish all reads before writing, so a read failure cannot leave a half-applied request.
+  // Apple allows one relationship filter per request, so the build alone scopes
+  // assigned groups; it was already checked to belong to the app.
+  const locales = Object.keys(whatToTest);
+  const [available, assigned, existingLocalizations, existingReview] = await Promise.all([
+    ctx.http.collect<AssignResource>(`/v1/apps/${encodeURIComponent(app.id)}/betaGroups`, {
+      'fields[betaGroups]': 'name,isInternalGroup', limit: 200,
+    }, 5),
+    ctx.http.collect<AssignResource>('/v1/betaGroups', {
+      'filter[builds]': build.id, limit: 200,
+    }, 1),
+    locales.length
+      ? ctx.http.collect<AssignResource>(`/v1/builds/${encodeURIComponent(build.id)}/betaBuildLocalizations`, {
+          'fields[betaBuildLocalizations]': 'locale,whatsNew', limit: 200,
+        }, 1)
+      : undefined,
+    review
+      ? ctx.http.collect<AssignResource>('/v1/betaAppReviewSubmissions', {
+          'filter[build]': build.id, 'fields[betaAppReviewSubmissions]': 'betaReviewState', limit: 1,
+        }, 1)
+      : undefined,
+  ]);
   if (available.hasMore) throw new AscApiError('Beta group list is incomplete; refusing to assign a build.', 0);
   const selected: AssignResource[] = [];
   const bad: string[] = [];
@@ -734,12 +791,6 @@ async function assignBuildToGroups(
   );
 
   const results: Array<Record<string, unknown>> = [];
-  // Finish all reads before writing, so a read failure cannot leave a half-applied request.
-  // Apple allows one relationship filter per request, so the build alone scopes
-  // this; it was already checked to belong to the app.
-  const assigned = await ctx.http.collect<AssignResource>('/v1/betaGroups', {
-    'filter[builds]': build.id, limit: 200,
-  }, 1);
   if (assigned.hasMore) throw new AscApiError('Assigned beta group list is incomplete; nothing was assigned.', 0);
   const assignedIds = new Set(assigned.items.map((g) => g.id));
   for (const group of selected) {
@@ -751,23 +802,17 @@ async function assignBuildToGroups(
   }
 
   const notes: Array<Record<string, unknown>> = [];
-  if (Object.keys(whatToTest).length) {
-    const existing = await ctx.http.collect<AssignResource>(`/v1/builds/${encodeURIComponent(build.id)}/betaBuildLocalizations`, {
-      'fields[betaBuildLocalizations]': 'locale,whatsNew', limit: 200,
-    }, 1);
-    if (existing.hasMore) throw new AscApiError('What to Test list is incomplete; nothing was changed.', 0);
-    for (const locale of Object.keys(whatToTest)) {
-      const have = existing.items.find((l) => l.attributes?.locale === locale);
+  if (existingLocalizations) {
+    if (existingLocalizations.hasMore) throw new AscApiError('What to Test list is incomplete; nothing was changed.', 0);
+    for (const locale of locales) {
+      const have = existingLocalizations.items.find((l) => l.attributes?.locale === locale);
       notes.push({ locale, ...(have ? { id: have.id } : {}),
         status: have?.attributes?.whatsNew === whatToTest[locale] ? 'already_set' : ctx.dryRun ? 'would_set' : 'pending' });
     }
   }
   let betaReview: Record<string, unknown> | undefined;
-  if (review) {
-    const existing = await ctx.http.collect<AssignResource>('/v1/betaAppReviewSubmissions', {
-      'filter[build]': build.id, 'fields[betaAppReviewSubmissions]': 'betaReviewState', limit: 1,
-    }, 1);
-    const found = existing.items[0];
+  if (existingReview) {
+    const found = existingReview.items[0];
     betaReview = found ? { status: 'already_submitted', id: found.id, state: found.attributes?.betaReviewState }
       : { status: ctx.dryRun ? 'would_submit' : 'pending' };
   }
@@ -786,16 +831,14 @@ async function assignBuildToGroups(
     }
   };
   // Notes first: Apple wants What to Test before external testers or review see the build.
-  for (const note of notes) {
-    if (note.status !== 'pending') continue;
+  await runWithConcurrency(notes.filter((note) => note.status === 'pending'), async (note) => {
     const whatsNew = whatToTest[String(note.locale)];
     await attempt(note, () => note.id
       ? ctx.http.patch(`/v1/betaBuildLocalizations/${encodeURIComponent(String(note.id))}`, { data: { type: 'betaBuildLocalizations', id: note.id, attributes: { whatsNew } } })
       : ctx.http.post('/v1/betaBuildLocalizations', { data: { type: 'betaBuildLocalizations', attributes: { locale: note.locale, whatsNew },
         relationships: { build: { data: { type: 'builds', id: build.id } } } } }), 'set');
-  }
-  for (const result of results) {
-    if (result.status !== 'pending') continue;
+  });
+  await runWithConcurrency(results.filter((result) => result.status === 'pending'), async (result) => {
     try {
       await ctx.http.post(`/v1/betaGroups/${encodeURIComponent(String(result.groupId))}/relationships/builds`, {
         data: [{ type: 'builds', id: build.id }],
@@ -805,7 +848,7 @@ async function assignBuildToGroups(
       result.status = 'failed';
       result.error = error instanceof AscApiError ? error.summary : String(error);
     }
-  }
+  });
   if (betaReview?.status === 'pending') {
     await attempt(betaReview, () => ctx.http.post('/v1/betaAppReviewSubmissions', {
       data: { type: 'betaAppReviewSubmissions', relationships: { build: { data: { type: 'builds', id: build.id } } } },
