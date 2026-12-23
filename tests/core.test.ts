@@ -838,3 +838,45 @@ describe('pagination is bound to the list the call names (GHSA-q25q-36fg-xc3v)',
     expect(sent).toEqual([{ method: 'GET', path: next }]);
   });
 });
+
+describe('AscHttpClient CDN transfers bypass API RateLimiter', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not decrement minute or hour counters on uploadAssetPart or downloadAsset', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (_url: URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') return new Response(null, { status: 200 });
+      return new Response(new Uint8Array([1, 2, 3, 4]), {
+        status: 200,
+        headers: { 'content-length': '4' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new AscHttpClient(new TokenProvider(creds), {
+      rateLimit: { requestsPerMinute: 10, requestsPerHour: 100 },
+    });
+
+    const before = client.limiter.status();
+    await client.uploadAssetPart(
+      { method: 'PUT', url: 'https://store-030.blobstore.apple.com/part-1' },
+      new Uint8Array([1, 2, 3, 4])
+    );
+    const downloaded = await client.downloadAsset('https://store-030.blobstore.apple.com/report.gz');
+    expect(downloaded).toEqual(Buffer.from([1, 2, 3, 4]));
+
+    const afterCdn = client.limiter.status();
+    expect(afterCdn.minuteRemaining).toBe(before.minuteRemaining);
+    expect(afterCdn.hourRemaining).toBe(before.hourRemaining);
+
+    // Sanity check: regular API calls still consume limiter tokens.
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    await client.get('/v1/apps');
+    const afterApi = client.limiter.status();
+    expect(afterApi.minuteRemaining).toBe(before.minuteRemaining - 1);
+    expect(afterApi.hourRemaining).toBe(before.hourRemaining - 1);
+  });
+});
