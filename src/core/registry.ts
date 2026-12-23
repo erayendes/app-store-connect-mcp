@@ -5,7 +5,7 @@ import { CORE_SPEC, serverName } from '../clients.js';
  */
 import type { JSONValue } from '@modelcontextprotocol/server';
 import type { Operation } from './types.js';
-import type { AscHttpClient, Query } from './http.js';
+import { encodePathSegment, type AscHttpClient, type Query } from './http.js';
 import { OPERATIONS } from '../generated/operations.js';
 import { BODY_SCHEMAS } from '../generated/body-schemas.js';
 import { AscApiError } from './errors.js';
@@ -585,21 +585,12 @@ export class ToolRegistry {
     let path = op.path;
     for (const param of op.pathParams) {
       const value = args[param];
-      if (value === undefined || value === null || value === '') {
-        throw new AscApiError(`Missing required parameter "${param}" for ${name}.`, 0);
-      }
-      // encodeURIComponent leaves dots alone, and URL resolution then treats
-      // "." and ".." as directory steps: `apps__get(id: "..")` went out as
-      // GET /v1/ instead of failing. The host is pinned, so no token leaves
-      // Apple, but the call still lands on an operation nobody chose.
-      if (value === '.' || value === '..') {
-        throw new AscApiError(
-          `Parameter "${param}" for ${name} must be a resource ID, not "${value}".`,
-          0
-        );
-      }
+      // Validate raw type and reject dot segments (including percent-encoded
+      // forms like %2e%2e) before string coercion or resolvePathValue so
+      // non-strings like [".."] cannot bypass the check or trigger lookups.
+      encodePathSegment(value, param, name);
       const resolved = await this.resolvePathValue(http, op.path, param, String(value));
-      path = path.replace(`{${param}}`, encodeURIComponent(resolved));
+      path = path.replace(`{${param}}`, encodePathSegment(resolved, param, name));
     }
 
     // Pagination follows Apple's cursor only for the list this call names:

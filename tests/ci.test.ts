@@ -139,6 +139,19 @@ describe('ci__diagnose_run', () => {
     expect(f.collect.mock.calls.some(([path]) => String(path).includes('/ciBuildActions/a2/'))).toBe(false);
   });
 
+  it.each(['.', '..', '%2e%2e', '.%2e', ['..']])(
+    'rejects traversal segment %j in workflow and run without requesting /ciWorkflows or /ciBuildRuns',
+    async (bad) => {
+      const f = fixture();
+      await expect(diagnose({ app: 'Demo', workflow: bad }, f.http)).rejects.toThrow();
+      expect(f.get.mock.calls.some(([path]) => String(path).includes('/ciWorkflows/'))).toBe(false);
+
+      const f2 = fixture();
+      await expect(diagnose({ app: 'Demo', run: bad }, f2.http)).rejects.toThrow();
+      expect(f2.get.mock.calls.some(([path]) => String(path).includes('/ciBuildRuns/'))).toBe(false);
+    }
+  );
+
   it('skips /testResults for failed BUILD, ARCHIVE, and ANALYZE actions while preserving empty test fields', async () => {
     const f = fixture({
       actions: [

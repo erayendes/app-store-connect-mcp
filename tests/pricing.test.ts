@@ -1588,8 +1588,8 @@ describe('price-point early exit and sparse fields', () => {
   });
 });
 
-describe('resolveIap server-side filters and fallback', () => {
-  function filteredIapHttp(iaps: Array<{ id: string; productId: string; name: string }>) {
+describe('resolveIap single list read', () => {
+  function iapListHttp(iaps: Array<{ id: string; productId: string; name: string }>) {
     const iapQueries: Array<Record<string, unknown>> = [];
     const posts: Array<{ path: string; body: any }> = [];
     const http: any = {
@@ -1624,41 +1624,29 @@ describe('resolveIap server-side filters and fallback', () => {
     return { http, iapQueries, posts };
   }
 
-  it('resolves an exact productId hit in one filter[productId] request', async () => {
-    const { http, iapQueries, posts } = filteredIapHttp([
-      { id: 'iap-1', productId: 'coins.100', name: '100 Coins' },
-      { id: 'iap-2', productId: 'coins.500', name: '500 Coins' },
+  it.each([
+    ['exact product ID', 'coins.100', 'iap-1'],
+    ['exact name', 'Gem Bundle', 'iap-2'],
+    ['product ID in another case', 'COINS.100', 'iap-1'],
+    ['part of a name', 'Bundle', 'iap-2'],
+  ])('resolves by %s with one unfiltered request', async (_kind, product, id) => {
+    const { http, iapQueries, posts } = iapListHttp([
+      { id: 'iap-1', productId: 'coins.100', name: 'Starter Pack' },
+      { id: 'iap-2', productId: 'gems.500', name: 'Gem Bundle' },
     ]);
     await executePricingTool(
       'pricing__equalize_price',
-      { app: '1', product_type: 'in_app_purchase', product: 'coins.100', territory: 'USA', price: '4.99' },
+      { app: '1', product_type: 'in_app_purchase', product, territory: 'USA', price: '4.99' },
       { http } as unknown as PricingContext
     );
-    expect(iapQueries).toEqual([{ 'filter[productId]': 'coins.100', limit: 200 }]);
-    expect(posts[0].body.data.relationships.inAppPurchase.data.id).toBe('iap-1');
+    expect(iapQueries).toEqual([{ limit: 200 }]);
+    expect(posts[0].body.data.relationships.inAppPurchase.data.id).toBe(id);
   });
 
-  it('resolves an exact name hit via filter[name] without running the unfiltered scan', async () => {
-    const { http, iapQueries, posts } = filteredIapHttp([
-      { id: 'iap-1', productId: 'coins.100', name: '100 Coins' },
-      { id: 'iap-2', productId: 'coins.500', name: '500 Coins' },
-    ]);
-    await executePricingTool(
-      'pricing__equalize_price',
-      { app: '1', product_type: 'in_app_purchase', product: '500 Coins', territory: 'USA', price: '4.99' },
-      { http } as unknown as PricingContext
-    );
-    expect(iapQueries).toEqual([
-      { 'filter[productId]': '500 Coins', limit: 200 },
-      { 'filter[name]': '500 Coins', limit: 200 },
-    ]);
-    expect(posts[0].body.data.relationships.inAppPurchase.data.id).toBe('iap-2');
-  });
-
-  it('rejects duplicate reference names under exactOnly = true without writing', async () => {
-    const { http, iapQueries, posts } = filteredIapHttp([
+  it('refuses a price write when two names differ only in case', async () => {
+    const { http, iapQueries, posts } = iapListHttp([
       { id: 'iap-1', productId: 'coins.100', name: 'Coins' },
-      { id: 'iap-2', productId: 'coins.1000', name: 'Coins' },
+      { id: 'iap-2', productId: 'coins.1000', name: 'coins' },
     ]);
     await expect(
       executePricingTool(
@@ -1667,49 +1655,13 @@ describe('resolveIap server-side filters and fallback', () => {
         { http } as unknown as PricingContext
       )
     ).rejects.toThrow(/names 2 in-app purchases \(coins\.100, coins\.1000\)/);
-    expect(iapQueries).toEqual([
-      { 'filter[productId]': 'Coins', limit: 200 },
-      { 'filter[name]': 'Coins', limit: 200 },
-    ]);
+    expect(iapQueries).toEqual([{ limit: 200 }]);
     expect(posts).toEqual([]);
-  });
-
-  it('falls back to the unfiltered scan for case-insensitive and substring queries', async () => {
-    const iaps = [
-      { id: 'iap-1', productId: 'coins.100', name: 'Starter Pack' },
-      { id: 'iap-2', productId: 'gems.500', name: 'Gem Bundle' },
-    ];
-
-    const caseMock = filteredIapHttp(iaps);
-    await executePricingTool(
-      'pricing__equalize_price',
-      { app: '1', product_type: 'in_app_purchase', product: 'COINS.100', territory: 'USA', price: '4.99' },
-      { http: caseMock.http } as unknown as PricingContext
-    );
-    expect(caseMock.iapQueries).toEqual([
-      { 'filter[productId]': 'COINS.100', limit: 200 },
-      { 'filter[name]': 'COINS.100', limit: 200 },
-      { limit: 200 },
-    ]);
-    expect(caseMock.posts[0].body.data.relationships.inAppPurchase.data.id).toBe('iap-1');
-
-    const subMock = filteredIapHttp(iaps);
-    await executePricingTool(
-      'pricing__equalize_price',
-      { app: '1', product_type: 'in_app_purchase', product: 'Bundle', territory: 'USA', price: '4.99' },
-      { http: subMock.http } as unknown as PricingContext
-    );
-    expect(subMock.iapQueries).toEqual([
-      { 'filter[productId]': 'Bundle', limit: 200 },
-      { 'filter[name]': 'Bundle', limit: 200 },
-      { limit: 200 },
-    ]);
-    expect(subMock.posts[0].body.data.relationships.inAppPurchase.data.id).toBe('iap-2');
   });
 });
 
-describe('no discarded include on pricing http.collect() calls', () => {
-  it('omits include from subscriptionPricesInPlace and equalizePrice equalizations', async () => {
+describe('territory include on pricing http.collect() calls', () => {
+  it('asks for the territory in subscriptionPricesInPlace and equalizePrice equalizations', async () => {
     const { http } = equalizeHttp();
     await executePricingTool(
       'pricing__equalize_price',
@@ -1726,14 +1678,14 @@ describe('no discarded include on pricing http.collect() calls', () => {
 
     const equalizationsCall = http.collect.mock.calls.find(([p]: [string]) => p.includes('/equalizations'));
     expect(equalizationsCall).toBeDefined();
-    expect(equalizationsCall?.[1]).not.toHaveProperty('include');
+    expect(equalizationsCall?.[1]).toHaveProperty('include', 'territory');
 
     const pricesCall = http.collect.mock.calls.find(([p]: [string]) => p === '/v1/subscriptions/s1/prices');
     expect(pricesCall).toBeDefined();
-    expect(pricesCall?.[1]).not.toHaveProperty('include');
+    expect(pricesCall?.[1]).toHaveProperty('include', 'territory,subscriptionPricePoint');
   });
 
-  it('omits include from createOffer equalizations and introductoryOffers', async () => {
+  it('asks for the territory in createOffer equalizations and introductoryOffers', async () => {
     const { http } = offerHttp();
     await executePricingTool(
       'pricing__make_offer',
@@ -1752,10 +1704,24 @@ describe('no discarded include on pricing http.collect() calls', () => {
 
     const equalizationsCall = http.collect.mock.calls.find(([p]: [string]) => p.includes('/equalizations'));
     expect(equalizationsCall).toBeDefined();
-    expect(equalizationsCall?.[1]).not.toHaveProperty('include');
+    expect(equalizationsCall?.[1]).toHaveProperty('include', 'territory');
 
     const introCall = http.collect.mock.calls.find(([p]: [string]) => p === '/v1/subscriptions/s1/introductoryOffers');
     expect(introCall).toBeDefined();
-    expect(introCall?.[1]).not.toHaveProperty('include');
+    expect(introCall?.[1]).toHaveProperty('include', 'territory,subscriptionPricePoint');
   });
+});
+
+describe('pricing IAP path traversal hardening', () => {
+  it.each(['.', '..', '%2e%2e', '.%2e', ['..']])(
+    'rejects %j in iap without issuing any HTTP request when app is omitted',
+    async (bad) => {
+      const c = ctx();
+      await expect(executePricingTool('pricing__get_iap_price', { iap: bad }, c)).rejects.toThrow();
+      await expect(
+        executePricingTool('pricing__set_iap_price', { iap: bad, territory: 'USA', price: '4.99' }, c)
+      ).rejects.toThrow();
+      expect(c.http.get).not.toHaveBeenCalled();
+    }
+  );
 });

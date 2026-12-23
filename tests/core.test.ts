@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { TokenProvider } from '../src/core/jwt.js';
 import { RateLimiter } from '../src/core/rate-limit.js';
-import { AscHttpClient, backoffMs } from '../src/core/http.js';
+import { AscHttpClient, backoffMs, encodePathSegment } from '../src/core/http.js';
+import { AscApiError } from '../src/core/errors.js';
+import { mediaPath } from '../src/tools/media-catalog.js';
 import { ToolRegistry, encodeToolName, decodeToolName, toMcpTool, toolNameFor, compressToolName, isToolNameOf, toolNameBudget, readableToolName } from '../src/core/registry.js';
 import { OPERATIONS } from '../src/generated/operations.js';
 import { PROFILE_DATA } from '../src/generated/profiles-data.js';
@@ -86,8 +88,113 @@ describe('AscHttpClient pagination host pinning', () => {
     'https://evil.example.com/v1/apps',
     'http://api.appstoreconnect.apple.com/v1/apps',
     'https://api.appstoreconnect.apple.com.evil.com/v1/apps',
+    'https://api.appstoreconnect.apple.com/v1/apps/../customerReviews',
+    'https://api.appstoreconnect.apple.com/v1/apps/%2e%2e/customerReviews',
+    'https://api.appstoreconnect.apple.com/v1/apps/.%2e/customerReviews',
+    'https://api.appstoreconnect.apple.com/v1/apps/%2E./customerReviews',
+    'https://api.appstoreconnect.apple.com/v1/customerReviews/.',
+    'https://api.appstoreconnect.apple.com/v1/customerReviews/%2e',
   ])('refuses to follow %s', (bad) => {
-    expect(() => client.resolvePaginationUrl(bad)).toThrow();
+    expect(() => client.resolvePaginationUrl(bad)).toThrow(AscApiError);
+  });
+
+  it('allows pagination URLs with dots in query params or inside a segment', () => {
+    expect(
+      client.resolvePaginationUrl('https://api.appstoreconnect.apple.com/v1/apps/com.example.app?cursor=..').pathname
+    ).toBe('/v1/apps/com.example.app');
+  });
+});
+
+describe('AscHttpClient central dot-segment rejection', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    '/v1/apps/../customerReviews',
+    '/v1/apps/%2e%2e/customerReviews',
+    '/v1/apps/%2E%2E/customerReviews',
+    '/v1/apps/.%2e/customerReviews',
+    '/v1/apps/%2e./customerReviews',
+    '/v1/customerReviews/.',
+    '/v1/customerReviews/%2e',
+    '/v1/apps/..',
+    '/v1/apps/..\\customerReviews',
+    '/v1/customerReviews/.?limit=10',
+  ])('rejects %s with AscApiError(status 0) before token minting or fetch', async (badPath) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    // TokenProvider with no private key throws if getToken() is ever reached.
+    const tokens = new TokenProvider({ keyId: 'A', issuerId: 'B' });
+    const getTokenSpy = vi.spyOn(tokens, 'getToken');
+    const client = new AscHttpClient(tokens, { maxRetries: 0 });
+    const acquireSpy = vi.spyOn(client.limiter, 'acquire');
+
+    const err = await client.request('GET', badPath).catch((e) => e);
+    expect(err).toBeInstanceOf(AscApiError);
+    expect(err.status).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getTokenSpy).not.toHaveBeenCalled();
+    expect(acquireSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/v1/apps/com.example.app',
+    '/v1/appStoreVersions/1.2.3',
+    '/v1/apps?cursor=..',
+  ])('allows valid path %s containing embedded dots or query dots', async (goodPath) => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new AscHttpClient(new TokenProvider(creds), { maxRetries: 0 });
+
+    await client.request('GET', goodPath);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('encodePathSegment and mediaPath', () => {
+  it('encodes valid strings, finite numbers, and IDs containing internal dots', () => {
+    expect(encodePathSegment('com.example.app', 'id')).toBe('com.example.app');
+    expect(encodePathSegment('1.2.3', 'version')).toBe('1.2.3');
+    expect(encodePathSegment(12345, 'id')).toBe('12345');
+    expect(encodePathSegment('a/b', 'id')).toBe('a%2Fb');
+  });
+
+  it.each([
+    '.',
+    '..',
+    '%2e',
+    '%2E',
+    '%2e%2e',
+    '%2E%2E',
+    '.%2e',
+    '%2e.',
+    ['..'],
+    { toString: () => '..' },
+    null,
+    undefined,
+    '',
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ])('rejects invalid path segment %j with AscApiError(status 0)', (bad) => {
+    let caught: unknown;
+    try {
+      encodePathSegment(bad, 'id', 'test__tool');
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(AscApiError);
+    expect((caught as AscApiError).status).toBe(0);
+  });
+
+  it('rejects dot segments and non-strings in mediaPath', () => {
+    for (const bad of ['.', '..', '%2e%2e', '.%2e', ['..']]) {
+      expect(() => mediaPath('apps.asset_library.get', bad)).toThrow(AscApiError);
+    }
+    expect(mediaPath('apps.asset_library.get', 'com.example.app')).toContain('/com.example.app/');
   });
 });
 
@@ -460,14 +567,39 @@ describe('ToolRegistry', () => {
     );
   });
 
-  it('refuses a dot segment as a path parameter', async () => {
+  it('refuses a dot segment, percent-encoded dot segment, or non-string as a path parameter', async () => {
     // URL resolution turns /v1/apps/.. into /v1/ — a different operation.
-    const registry = new ToolRegistry({ operations: OPERATIONS.filter((o) => o.domain === 'apps').map((o) => o.name), readOnly: false });
-    for (const id of ['.', '..']) {
-      await expect(registry.execute('apps__get', { id }, {} as never)).rejects.toThrow(
-        /must be a resource ID/
-      );
+    const registry = new ToolRegistry({
+      operations: ['apps.get', 'customer_reviews.get'],
+      readOnly: false,
+    });
+    const request = vi.fn();
+    const http = { request, get: vi.fn() } as never;
+
+    for (const id of ['.', '..', '%2e', '%2e%2e', '.%2e', '%2E.', ['..'], { toString: () => '..' }]) {
+      await expect(registry.execute('apps__get', { id }, http)).rejects.toThrow(/must be a.*resource ID/);
+      await expect(registry.execute('customer_reviews__get', { id }, http)).rejects.toThrow(/must be a.*resource ID/);
     }
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('still accepts valid IDs with embedded dots and rejects dot segments returned by resolvePathValue', async () => {
+    const registry = new ToolRegistry({
+      operations: ['apps.get', 'customer_reviews.get'],
+      readOnly: false,
+    });
+    const request = vi.fn().mockResolvedValue({ data: { id: '1.2.3' } });
+    await registry.execute('customer_reviews__get', { id: '1.2.3' }, { request } as never);
+    expect(request).toHaveBeenCalledWith('GET', '/v1/customerReviews/1.2.3', expect.any(Object));
+
+    const poisonedHttp = {
+      get: vi.fn().mockResolvedValue({ data: [{ id: '..', attributes: { name: 'Demo', bundleId: 'com.example.app' } }] }),
+      request: vi.fn(),
+    };
+    await expect(registry.execute('apps__get', { id: 'com.example.app' }, poisonedHttp as never)).rejects.toThrow(
+      /must be a resource ID/
+    );
+    expect(poisonedHttp.request).not.toHaveBeenCalled();
   });
 });
 

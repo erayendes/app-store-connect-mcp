@@ -13,7 +13,7 @@
  * that customer-facing decision instead of silently picking a default.
  */
 import type { McpToolDefinition } from '../core/registry.js';
-import type { AscHttpClient } from '../core/http.js';
+import { encodePathSegment, type AscHttpClient } from '../core/http.js';
 import { AscApiError } from '../core/errors.js';
 import { resolveApp } from '../core/resolve-app.js';
 import { TERRITORY_NAMES } from '../core/territory-names.js';
@@ -1184,7 +1184,7 @@ export async function executePricingTool(
     let product: string | undefined;
     let productId = app?.id ?? '';
     if (!isApp) {
-      const target = await resolveIapTarget(ctx.http, String(args.iap), app);
+      const target = await resolveIapTarget(ctx.http, args.iap, app);
       productId = target.id;
       product = target.product;
     }
@@ -1376,7 +1376,7 @@ async function subscriptionPricesInPlace(
 ): Promise<Set<string>> {
   const { items } = await http.collect<any>(
     `/v1/subscriptions/${encodeURIComponent(subId)}/prices`,
-    { limit: 200 },
+    { include: 'territory,subscriptionPricePoint', limit: 200 },
     10
   );
   const byTerritory = new Map<string, Array<{ start: string | null; point: string }>>();
@@ -1447,49 +1447,17 @@ async function resolveIap(
   /** A price write must not land on a near-miss: no substring fallback, and a name two IAPs share is refused. */
   exactOnly = false
 ): Promise<{ id: string; name: string; productId: string }> {
-  const basePath = `/v1/apps/${encodeURIComponent(appId)}/inAppPurchasesV2`;
-  const trimmed = wanted.trim();
-  const needle = trimmed.toLowerCase();
-  const mapIap = (i: any) => ({
-    id: String(i.id),
-    name: String(i.attributes?.name ?? ''),
-    productId: String(i.attributes?.productId ?? ''),
-  });
-
-  if (trimmed) {
-    const byProductRes = await http.collect<any>(basePath, { 'filter[productId]': trimmed, limit: 200 }, 1);
-    const byProduct = byProductRes.items.map(mapIap).filter((i) => i.productId.toLowerCase() === needle);
-    if (byProduct.length === 1) return byProduct[0];
-    if (byProduct.length > 1) {
-      if (exactOnly) {
-        throw new AscApiError(
-          `"${wanted}" names ${byProduct.length} in-app purchases (${byProduct.map((i) => i.productId).join(', ')}); use the exact product ID.`,
-          0
-        );
-      }
-      return byProduct[0];
-    }
-
-    const byNameRes = await http.collect<any>(basePath, { 'filter[name]': trimmed, limit: 200 }, 1);
-    const byName = byNameRes.items.map(mapIap).filter((i) => i.name.toLowerCase() === needle);
-    if (byName.length === 1) return byName[0];
-    if (byName.length > 1) {
-      if (exactOnly) {
-        throw new AscApiError(
-          `"${wanted}" names ${byName.length} in-app purchases (${byName.map((i) => i.productId).join(', ')}); use the exact product ID.`,
-          0
-        );
-      }
-      return byName[0];
-    }
-  }
-
   const { items, hasMore } = await http.collect<any>(
-    basePath,
+    `/v1/apps/${encodeURIComponent(appId)}/inAppPurchasesV2`,
     { limit: 200 },
     5
   );
-  const iaps = items.map(mapIap);
+  const iaps = items.map((i: any) => ({
+    id: String(i.id),
+    name: String(i.attributes?.name ?? ''),
+    productId: String(i.attributes?.productId ?? ''),
+  }));
+  const needle = wanted.trim().toLowerCase();
   const exact = iaps.find((i) => i.productId.toLowerCase() === needle) ??
     iaps.find((i) => i.name.toLowerCase() === needle);
   if (hasMore && !exact) {
@@ -1529,16 +1497,19 @@ async function resolveIap(
 /** `iap` alone is an IAP ID; with an app it is a product ID or name inside it. */
 async function resolveIapTarget(
   http: AscHttpClient,
-  iap: string,
+  iap: unknown,
   app?: { id: string },
   exactOnly = false
 ): Promise<{ id: string; product: string }> {
-  const wanted = iap.trim();
+  if (typeof iap !== 'string' && !(typeof iap === 'number' && Number.isFinite(iap))) {
+    throw new AscApiError('Parameter "iap" must be a string resource ID.', 0);
+  }
+  const wanted = String(iap).trim();
   if (app) {
     const resolved = await resolveIap(http, app.id, wanted, exactOnly);
     return { id: resolved.id, product: resolved.productId || resolved.name };
   }
-  const res: any = await http.get(`/v2/inAppPurchases/${encodeURIComponent(wanted)}`);
+  const res: any = await http.get(`/v2/inAppPurchases/${encodePathSegment(wanted, 'iap')}`);
   if (!res?.data) throw new AscApiError(`No in-app purchase with ID ${wanted}. For a product ID, provide "app" too.`, 0);
   return {
     id: String(res.data.id),
@@ -1689,7 +1660,7 @@ async function equalizePrice(
 
   const { items } = await ctx.http.collect<any>(
     `/v1/subscriptionPricePoints/${encodeURIComponent(anchor.id)}/equalizations`,
-    { limit: 200 },
+    { include: 'territory', limit: 200 },
     5
   );
   const derived = items
@@ -1945,7 +1916,7 @@ async function createOffer(args: Record<string, unknown>, ctx: PricingContext): 
     );
     const eq = await ctx.http.collect<any>(
       `/v1/subscriptionPricePoints/${encodeURIComponent(anchor.id)}/equalizations`,
-      { limit: 200 },
+      { include: 'territory', limit: 200 },
       5
     );
     if (eq.hasMore) throw new AscApiError('Apple returned more equalized prices than could be read; nothing was sent.', 0);
@@ -2105,7 +2076,7 @@ async function introductoryOffers(args: Record<string, unknown>, ctx: PricingCon
 
   const existing = await ctx.http.collect<any>(
     `/v1/subscriptions/${encodeURIComponent(sub.id)}/introductoryOffers`,
-    { limit: 200 },
+    { include: 'territory,subscriptionPricePoint', limit: 200 },
     10
   );
   if (existing.hasMore) {
@@ -2300,7 +2271,7 @@ async function setIapPrice(args: Record<string, unknown>, ctx: PricingContext): 
   }
 
   const app = args.app ? await resolveApp(ctx.http, String(args.app)) : undefined;
-  const iap = await resolveIapTarget(ctx.http, String(args.iap), app, true);
+  const iap = await resolveIapTarget(ctx.http, args.iap, app, true);
 
   let schedule: any;
   try {
