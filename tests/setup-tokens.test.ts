@@ -4,9 +4,12 @@
  * if any text/surface pair drops below 4.5:1 or if the two dark blocks drift apart.
  */
 import { describe, it, expect } from 'vitest';
+import { SETUP_PAGE } from '../src/setup-page.js';
 import { DESIGN_TOKENS } from '../src/setup-tokens.js';
 
 const WCAG_AA_NORMAL_TEXT = 4.5;
+/** SC 1.4.11 (Non-text Contrast): the boundary of a control against what surrounds it. */
+const WCAG_AA_NON_TEXT = 3;
 
 function parseCustomProps(block: string): Record<string, string> {
   const props: Record<string, string> = {};
@@ -117,6 +120,24 @@ describe('DESIGN_TOKENS contrast and theme parity', () => {
         const ratio = contrastRatio(fgHex, bgHex);
         if (ratio < WCAG_AA_NORMAL_TEXT) {
           failures.push(`${themeName} ${fg} (${fgHex}) on ${bg} (${bgHex}) = ${ratio.toFixed(2)}:1`);
+        }
+      }
+      expect(failures).toEqual([]);
+    });
+
+    it(`keeps control borders at ≥ ${WCAG_AA_NON_TEXT}:1 on hover in the ${themeName} theme`, () => {
+      const failures: string[] = [];
+      for (const selector of ['.btn-secondary:hover', '.select:hover', '.input:hover', '.drop:hover']) {
+        const rule = SETUP_PAGE.split(`\n${selector}`)[1]?.match(/^[^{]*\{([^}]*)\}/)?.[1] ?? '';
+        const border = rule.match(/border-color:\s*var\((--[a-z-]+)\)/)?.[1] ?? '';
+        expect(tokens[border], `no border-color token in ${selector}`).toBeDefined();
+        // The control's own fill on hover, and the section it sits on.
+        const fill = rule.match(/background(?:-color)?:\s*var\((--[a-z-]+)\)/)?.[1] ?? '--bg';
+        for (const bg of [fill, '--bg-subtle']) {
+          const ratio = contrastRatio(tokens[border], tokens[bg]);
+          if (ratio < WCAG_AA_NON_TEXT) {
+            failures.push(`${selector} ${border} on ${bg} = ${ratio.toFixed(2)}:1`);
+          }
         }
       }
       expect(failures).toEqual([]);
