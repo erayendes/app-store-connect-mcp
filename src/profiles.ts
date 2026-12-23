@@ -16,7 +16,6 @@
  * registered next to the rest, or folded into one server with `--with-core`.
  */
 import { MACRO_COVERED, PROFILE_DATA, type GeneratedSubProfile } from './generated/profiles-data.js';
-import { OPERATIONS } from './generated/operations.js';
 import { PACKAGE, serverName } from './clients.js';
 
 export { MACRO_COVERED };
