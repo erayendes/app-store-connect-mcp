@@ -221,8 +221,96 @@ export function defaultSelection(): ProfileSelection {
   };
 }
 
+export interface ToolHome {
+  profile: Profile;
+  subProfile: SubProfile;
+}
+
+let profileByNameCache: Map<string, Profile> | undefined;
+
+function getProfileByName(): Map<string, Profile> {
+  if (!profileByNameCache) {
+    profileByNameCache = new Map(PROFILES.map((p) => [p.name, p]));
+  }
+  return profileByNameCache;
+}
+
+interface OperationIndexes {
+  profileNames: Map<string, string[]>;
+  homes: Map<string, ToolHome[]>;
+}
+
+let operationIndexesCache: OperationIndexes | undefined;
+
+function getOperationIndexes(): OperationIndexes {
+  if (operationIndexesCache) return operationIndexesCache;
+  const profileNames = new Map<string, string[]>();
+  const homes = new Map<string, ToolHome[]>();
+  for (const profile of PROFILES) {
+    const seenInProfile = new Set<string>();
+    for (const subProfile of profile.subProfiles) {
+      for (const op of subProfile.operations) {
+        let opHomes = homes.get(op);
+        if (!opHomes) {
+          opHomes = [];
+          homes.set(op, opHomes);
+        }
+        opHomes.push({ profile, subProfile });
+        if (!seenInProfile.has(op)) {
+          seenInProfile.add(op);
+          let names = profileNames.get(op);
+          if (!names) {
+            names = [];
+            profileNames.set(op, names);
+          }
+          names.push(profile.name);
+        }
+      }
+    }
+  }
+  operationIndexesCache = { profileNames, homes };
+  return operationIndexesCache;
+}
+
+let manualToolHomesCache: Map<string, ToolHome[]> | undefined;
+
+function getManualToolHomes(): Map<string, ToolHome[]> {
+  if (manualToolHomesCache) return manualToolHomesCache;
+  const homes = new Map<string, ToolHome[]>();
+  for (const profile of PROFILES) {
+    for (const subProfile of profile.subProfiles) {
+      for (const tool of subProfile.manualTools) {
+        let toolHomes = homes.get(tool);
+        if (!toolHomes) {
+          toolHomes = [];
+          homes.set(tool, toolHomes);
+        }
+        toolHomes.push({ profile, subProfile });
+      }
+    }
+  }
+  manualToolHomesCache = homes;
+  return manualToolHomesCache;
+}
+
+const subProfileIndexByProfile = new WeakMap<Profile, Map<string, SubProfile>>();
+
+function getSubProfileIndex(profile: Profile): Map<string, SubProfile> {
+  let index = subProfileIndexByProfile.get(profile);
+  if (!index) {
+    index = new Map();
+    for (const subProfile of profile.subProfiles) {
+      for (const op of subProfile.operations) {
+        if (!index.has(op)) index.set(op, subProfile);
+      }
+    }
+    subProfileIndexByProfile.set(profile, index);
+  }
+  return index;
+}
+
 export function resolveProfile(name: string): Profile | undefined {
-  return PROFILES.find((p) => p.name === name);
+  return getProfileByName().get(name);
 }
 
 /**
@@ -331,14 +419,37 @@ export function toolCountFor(selection: ProfileSelection): number {
  * so answering "where does this tool live" per domain named the wrong server.
  */
 export function profilesForOperation(operation: string): string[] {
-  return PROFILES.filter((p) => p.subProfiles.some((s) => s.operations.includes(operation))).map(
-    (p) => p.name
-  );
+  const names = getOperationIndexes().profileNames.get(operation);
+  return names ? [...names] : [];
 }
 
 /** Which sub-profile of a profile carries an operation, if any. */
 export function subProfileOwning(profile: Profile, operation: string): SubProfile | undefined {
-  return profile.subProfiles.find((s) => s.operations.includes(operation));
+  return getSubProfileIndex(profile).get(operation);
+}
+
+/** Every (profile, subProfile) carrying an operation, in PROFILES declaration order. */
+export function homesForOperation(operation: string): readonly ToolHome[] {
+  return getOperationIndexes().homes.get(operation) ?? [];
+}
+
+/** Preferred (profile, subProfile) carrying an operation, favoring ownProfile. */
+export function homeForOperation(operation: string, ownProfile?: string): ToolHome | undefined {
+  const homes = homesForOperation(operation);
+  if (!homes.length) return undefined;
+  return (ownProfile ? homes.find((h) => h.profile.name === ownProfile) : undefined) ?? homes[0];
+}
+
+/** Every (profile, subProfile) carrying a manual tool, in PROFILES declaration order. */
+export function homesForManualTool(tool: string): readonly ToolHome[] {
+  return getManualToolHomes().get(tool) ?? [];
+}
+
+/** Preferred (profile, subProfile) carrying a manual tool, favoring ownProfile. */
+export function homeForManualTool(tool: string, ownProfile?: string): ToolHome | undefined {
+  const homes = homesForManualTool(tool);
+  if (!homes.length) return undefined;
+  return (ownProfile ? homes.find((h) => h.profile.name === ownProfile) : undefined) ?? homes[0];
 }
 
 /** The exact command that registers a profile's server — a copy-paste remedy. */

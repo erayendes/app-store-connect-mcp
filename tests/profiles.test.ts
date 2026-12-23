@@ -5,10 +5,14 @@ import { join } from 'node:path';
 import {
   PROFILES,
   CORE_PROFILE,
+  defaultSelection,
   resolveProfile,
   resolveSelection,
   operationsFor,
   profilesForOperation,
+  subProfileOwning,
+  homeForOperation,
+  homeForManualTool,
   mergeSpecs,
 } from '../src/profiles.js';
 import { ToolRegistry, toolNameFor } from '../src/core/registry.js';
@@ -264,5 +268,49 @@ describe('mergeSpecs', () => {
     expect(mergeSpecs(['monetization:subscription', 'monetization'])).toEqual(['monetization']);
     const all = resolveProfile('testflight')!.subProfiles.map((s) => s.name).join(',');
     expect(mergeSpecs([`testflight:${all}`])).toEqual(['testflight']);
+  });
+});
+
+describe('indexed profile lookups', () => {
+  it('supports subProfileOwning on synthetic defaultSelection() profiles via WeakMap', () => {
+    const def = defaultSelection();
+    expect(PROFILES.some((p) => p === def.profile)).toBe(false);
+    expect(subProfileOwning(def.profile, 'apps.list')).toBe(def.subProfiles[0]);
+    // Second call hits the WeakMap cache and returns the same SubProfile.
+    expect(subProfileOwning(def.profile, 'apps.list')).toBe(def.subProfiles[0]);
+    expect(subProfileOwning(def.profile, 'subscriptions.get')).toBeUndefined();
+  });
+
+  it('preserves PROFILES declaration order in profilesForOperation and isolates returned arrays', () => {
+    for (const op of OPERATIONS) {
+      const expected = PROFILES.filter((p) =>
+        p.subProfiles.some((s) => s.operations.includes(op.name))
+      ).map((p) => p.name);
+      expect(profilesForOperation(op.name)).toEqual(expected);
+    }
+
+    const first = profilesForOperation('apps.list');
+    expect(first.length).toBeGreaterThan(0);
+    first.push('mutated');
+    expect(profilesForOperation('apps.list')).not.toContain('mutated');
+    expect(profilesForOperation('nonexistent.operation')).toEqual([]);
+  });
+
+  it('prefers ownProfile in homeForOperation and homeForManualTool, falling back to PROFILES order', () => {
+    expect(homeForOperation('subscriptions.update')).toMatchObject({
+      profile: { name: 'monetization' },
+      subProfile: { name: 'subscription' },
+    });
+    expect(homeForOperation('subscriptions.update', 'unknown-profile')).toMatchObject({
+      profile: { name: 'monetization' },
+      subProfile: { name: 'subscription' },
+    });
+    expect(homeForOperation('nonexistent.operation')).toBeUndefined();
+
+    // build__wait_for_processing is shared across distribution and testflight.
+    expect(homeForManualTool('build__wait_for_processing')?.profile.name).toBe('distribution');
+    expect(homeForManualTool('build__wait_for_processing', 'testflight')?.profile.name).toBe('testflight');
+    expect(homeForManualTool('build__wait_for_processing', 'unknown-profile')?.profile.name).toBe('distribution');
+    expect(homeForManualTool('nonexistent__tool')).toBeUndefined();
   });
 });

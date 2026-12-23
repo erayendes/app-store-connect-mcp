@@ -7,7 +7,15 @@ import { ToolRegistry, toolNameFor } from '../core/registry.js';
 import { OPERATIONS, SPEC_VERSION } from '../generated/operations.js';
 import { STOREKIT_TOOLS } from '../storekit/index.js';
 import { MACRO_TOOLS } from './catalog.js';
-import { MACRO_COVERED, PROFILES, type SubProfile } from '../profiles.js';
+import {
+  MACRO_COVERED,
+  PROFILES,
+  homeForManualTool,
+  homeForOperation,
+  homesForManualTool,
+  type SubProfile,
+  type ToolHome,
+} from '../profiles.js';
 import { PACKAGE, VERSION, serverName } from '../clients.js';
 import { installChannel, newerVersion, restartAdvice } from '../core/update-check.js';
 import type { AscHttpClient } from '../core/http.js';
@@ -163,11 +171,40 @@ function tokenTest(token: string): (haystack: string) => boolean {
  * Measured on the 265-phrasing corpus: 125 queries found their tool in the top
  * three before this and 136 after, with no query losing one it had.
  */
-function unaskedNameParts(name: string, tokens: string[]): number {
-  return name
-    .toLowerCase()
-    .split(/[._]/)
-    .filter((part) => !tokens.some((t) => part.includes(t) || t.includes(part))).length;
+interface IndexedOperation {
+  op: (typeof OPERATIONS)[number];
+  haystack: string;
+  nameParts: string[];
+}
+
+let operationSearchIndex: IndexedOperation[] | undefined;
+
+function getOperationSearchIndex(): IndexedOperation[] {
+  if (!operationSearchIndex) {
+    operationSearchIndex = OPERATIONS.map((op) => ({
+      op,
+      haystack: `${op.name} ${toolNameFor(op)} ${op.description} ${op.path}`.toLowerCase(),
+      nameParts: op.name.toLowerCase().split(/[._]/),
+    }));
+  }
+  return operationSearchIndex;
+}
+
+function unaskedNameParts(nameParts: readonly string[], tokens: readonly string[]): number {
+  let extra = 0;
+  for (let i = 0; i < nameParts.length; i++) {
+    const part = nameParts[i];
+    let matched = false;
+    for (let j = 0; j < tokens.length; j++) {
+      const t = tokens[j];
+      if (part.includes(t) || t.includes(part)) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) extra++;
+  }
+  return extra;
 }
 
 export function searchOperations(query: string): Array<(typeof OPERATIONS)[number]> {
@@ -175,13 +212,19 @@ export function searchOperations(query: string): Array<(typeof OPERATIONS)[numbe
   if (!tokens.length) return [];
 
   const tests = tokens.map(tokenTest);
-  const scored = OPERATIONS
-    .map((op) => {
-      const haystack = `${op.name} ${toolNameFor(op)} ${op.description} ${op.path}`.toLowerCase();
-      const score = tests.reduce((n, hit) => n + (hit(haystack) ? 1 : 0), 0);
-      return { op, score, extra: unaskedNameParts(op.name, tokens) };
-    })
-    .filter((s) => s.score > 0 && s.score >= Math.ceil(tokens.length / 2));
+  const minScore = Math.ceil(tokens.length / 2);
+  const index = getOperationSearchIndex();
+  const scored: Array<{ op: (typeof OPERATIONS)[number]; score: number; extra: number }> = [];
+
+  for (let i = 0; i < index.length; i++) {
+    const entry = index[i];
+    let score = 0;
+    for (let j = 0; j < tests.length; j++) {
+      if (tests[j](entry.haystack)) score++;
+    }
+    if (score === 0 || score < minScore) continue;
+    scored.push({ op: entry.op, score, extra: unaskedNameParts(entry.nameParts, tokens) });
+  }
 
   return scored
     .sort(
@@ -220,14 +263,12 @@ function matchByToken<T extends { name: string; description: string }>(
  * sit in several profiles on purpose; this server's own wins, so a match it
  * could serve is never sent elsewhere.
  */
-function homeOf(
-  carries: (sub: SubProfile) => boolean,
-  ownProfile?: string
-): { server?: string; subProfile?: string } {
-  const homes = PROFILES.flatMap((p) => p.subProfiles.filter(carries).map((s) => ({ p, s })));
-  const home = homes.find((h) => h.p.name === ownProfile) ?? homes[0];
+function formatHome(home: ToolHome | undefined): { server?: string; subProfile?: string } {
   if (!home) return {};
-  return { server: serverName(home.p.name), ...(home.s.name ? { subProfile: home.s.name } : {}) };
+  return {
+    server: serverName(home.profile.name),
+    ...(home.subProfile.name ? { subProfile: home.subProfile.name } : {}),
+  };
 }
 
 /** Every profile and sub-profile, for core's discovery answer. */
@@ -486,20 +527,7 @@ export async function executeMetaTool(
       const limit = Number(args.limit ?? 25);
       if (!query) return { matches: [], count: 0 };
 
-      const apiHits = searchOperations(query).filter(
-        (op) => !ctx.readOnly || op.readOnly
-      );
-      const apiMatches = apiHits.map((op) => ({
-        tool: toolNameFor(op),
-        domain: op.domain,
-        endpoint: `${op.method} ${op.path}`,
-        description: op.description,
-        loaded: Boolean(ctx.registry.get(op.name)),
-        // Served nowhere: the macro that replaced it is what to call.
-        ...(MACRO_COVERED[op.name]
-          ? { useInstead: MACRO_COVERED[op.name] }
-          : homeOf((s) => s.operations.includes(op.name), ctx.ownProfile)),
-      }));
+      const maxResults = Math.max(1, Math.min(limit, 100));
 
       // Neither StoreKit nor the macros come from the OpenAPI spec, so both are
       // invisible to a search over OPERATIONS. The macros are the costly half:
@@ -517,25 +545,47 @@ export async function executeMetaTool(
           endpoint,
           description: t.description,
           loaded: loaded(t.name),
-          ...homeOf((s) => s.manualTools.includes(t.name), ctx.ownProfile),
+          ...formatHome(homeForManualTool(t.name, ctx.ownProfile)),
         }));
 
       // Ahead of the generated tools, not after them. Appending macros below
       // hundreds of operations buried them below the slice — which is how a
       // macro written to replace a five-call chain lost to the five calls. A
       // macro that matches the query is the answer to it.
-      const matches = [
+      const extraMatches = [
         ...extras(
           MACRO_TOOLS.filter((t) => !ctx.readOnly || t.annotations?.readOnlyHint === true),
           'macro',
           'Heimdall macro',
           (name) => Boolean(ctx.macroOffered?.(name))
         ),
-        ...extras(STOREKIT_TOOLS.filter((t) => !ctx.readOnly || t.annotations?.readOnlyHint === true), 'storekit', 'App Store Server API', () =>
-          Boolean(ctx.storekitEnabled)
+        ...extras(
+          STOREKIT_TOOLS.filter((t) => !ctx.readOnly || t.annotations?.readOnlyHint === true),
+          'storekit',
+          'App Store Server API',
+          () => Boolean(ctx.storekitEnabled)
         ),
-        ...apiMatches,
-      ].slice(0, Math.max(1, Math.min(limit, 100)));
+      ];
+
+      const remaining = Math.max(0, maxResults - extraMatches.length);
+      const visibleApiHits = remaining > 0
+        ? searchOperations(query)
+            .filter((op) => !ctx.readOnly || op.readOnly)
+            .slice(0, remaining)
+        : [];
+      const apiMatches = visibleApiHits.map((op) => ({
+        tool: toolNameFor(op),
+        domain: op.domain,
+        endpoint: `${op.method} ${op.path}`,
+        description: op.description,
+        loaded: Boolean(ctx.registry.get(op.name)),
+        // Served nowhere: the macro that replaced it is what to call.
+        ...(MACRO_COVERED[op.name]
+          ? { useInstead: MACRO_COVERED[op.name] }
+          : formatHome(homeForOperation(op.name, ctx.ownProfile))),
+      }));
+
+      const matches = [...extraMatches, ...apiMatches].slice(0, maxResults);
 
       // An empty list reads as "no such capability", and the agent acts on it —
       // AI-201 ended with a model concluding App Store Connect could not set a
@@ -561,15 +611,14 @@ export async function executeMetaTool(
 
       const hints: string[] = [];
       for (const macro of unloaded.filter((m) => m.domain === 'macro')) {
-        const homes = PROFILES.flatMap((p) => p.subProfiles
-          .filter((s) => s.manualTools.includes(macro.tool))
-          .map((s) => s.name ? `${p.name}:${s.name}` : p.name));
+        const homes = homesForManualTool(macro.tool).map((h) =>
+          h.subProfile.name ? `${h.profile.name}:${h.subProfile.name}` : h.profile.name
+        );
         if (homes.length) hints.push(`${macro.tool}: register with \`npx -y ${PACKAGE} register ${homes.join(' ')}\`, then restart the client.`);
       }
       if (unloadedApiDomains.length) {
-        const unloadedOps = apiHits.filter(
-          (op) => matches.some((m) => m.tool === toolNameFor(op) && !m.loaded)
-        );
+        const unloadedTools = new Set(unloaded.map((m) => m.tool));
+        const unloadedOps = visibleApiHits.filter((op) => unloadedTools.has(toolNameFor(op)));
         const hint = ctx.missingToolsHint?.(unloadedOps);
         if (hint) hints.push(hint);
       }

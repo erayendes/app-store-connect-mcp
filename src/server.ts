@@ -981,23 +981,22 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           // setup registers, so "what else is there" is its question to answer.
           catalogue: Boolean(core),
           missingToolsHint: (ops) => {
-                const own = ops
-                  .map((op) => subProfileOwning(selection.profile, op.name))
-                  .filter((s): s is SubProfile => Boolean(s) && !loadedSubs.has(s!));
-                // profile:sub, so the command registers the slice that has the
-                // tool rather than a whole profile.
-                const specs = [
-                  ...new Set(
-                    ops
-                      .filter((op) => !subProfileOwning(selection.profile, op.name))
-                      .map((op) => {
-                        const home = profilesForOperation(op.name)[0];
-                        const sub = home ? subProfileOwning(resolveProfile(home)!, op.name) : undefined;
-                        return home ? (sub?.name ? `${home}:${sub.name}` : home) : undefined;
-                      })
-                      .filter((s): s is string => Boolean(s))
-                  ),
-                ];
+                const own: SubProfile[] = [];
+                const specSet = new Set<string>();
+                for (const op of ops) {
+                  const ownSub = subProfileOwning(selection.profile, op.name);
+                  if (ownSub) {
+                    if (!loadedSubs.has(ownSub)) own.push(ownSub);
+                    continue;
+                  }
+                  // profile:sub, so the command registers the slice that has the
+                  // tool rather than a whole profile.
+                  const home = profilesForOperation(op.name)[0];
+                  if (!home) continue;
+                  const sub = subProfileOwning(resolveProfile(home)!, op.name);
+                  specSet.add(sub?.name ? `${home}:${sub.name}` : home);
+                }
+                const specs = [...specSet];
                 const lines: string[] = [];
                 if (own.length) {
                   lines.push(

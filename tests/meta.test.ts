@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import {
   META_TOOLS,
   executeMetaTool,
@@ -7,6 +8,9 @@ import {
   probeCapabilities,
 } from '../src/tools/meta.js';
 import { AscApiError } from '../src/core/errors.js';
+import { createServer } from '../src/server.js';
+import { resolveSelection } from '../src/profiles.js';
+import type { ServerConfig } from '../src/core/config.js';
 
 const DAY = 86_400_000;
 
@@ -156,6 +160,81 @@ describe('asc__search_tools finds the macros', () => {
     expect(price.matches.some((m: any) => m.tool === 'pricing__set_subscription_price')).toBe(false);
     const offer = await searchReadOnly('make offer');
     expect(offer.matches.some((m: any) => m.tool === 'pricing__make_offer')).toBe(false);
+  });
+
+  it('slices to the clamped limit and passes only visible unloaded API ops to missingToolsHint', async () => {
+    const missingToolsHint = vi.fn((ops: Array<{ name: string }>) => `missing:${ops.length}`);
+
+    // Small limit filled entirely by macros/StoreKit: no API ops should be passed to missingToolsHint.
+    const macroOnly: any = await executeMetaTool(
+      'asc__search_tools',
+      { query: 'subscription', limit: 2 },
+      { ...ctx(), missingToolsHint }
+    );
+    expect(macroOnly.matches).toHaveLength(2);
+    expect(macroOnly.count).toBe(2);
+    expect(missingToolsHint).not.toHaveBeenCalled();
+
+    // Limit < 1 clamps to 1; limit > 100 clamps to 100.
+    const minClamped: any = await executeMetaTool(
+      'asc__search_tools',
+      { query: 'subscription', limit: 0 },
+      ctx()
+    );
+    expect(minClamped.matches).toHaveLength(1);
+
+    const maxClamped: any = await executeMetaTool(
+      'asc__search_tools',
+      { query: 'list', limit: 200 },
+      ctx()
+    );
+    expect(maxClamped.matches).toHaveLength(100);
+
+    // When API ops are visible within limit, missingToolsHint receives only the visible unloaded ones.
+    const withApi: any = await executeMetaTool(
+      'asc__search_tools',
+      { query: 'create certificate', limit: 2 },
+      { ...ctx(), missingToolsHint }
+    );
+    expect(withApi.matches).toHaveLength(2);
+    expect(missingToolsHint).toHaveBeenCalledTimes(1);
+    expect(missingToolsHint.mock.calls[0][0]).toHaveLength(2);
+    expect(withApi.hint).toContain('missing:2');
+  });
+
+  it('formats missingToolsHint for both unloaded own sub-profiles and sibling servers', async () => {
+    const serverConfig: ServerConfig = {
+      credentials: { keyId: '', issuerId: '' },
+      readOnly: false,
+      confirmWrites: 'off',
+      dryRun: false,
+      withCore: true,
+    };
+    const server = createServer(serverConfig, resolveSelection('monetization:subscription'));
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'meta-test', version: '0' }, { capabilities: {} });
+    await Promise.all([server.connect(st), client.connect(ct)]);
+    try {
+      // Unloaded own sub-profile: win-back offers live in monetization:subscription-win-back.
+      const ownRes = await client.callTool({
+        name: 'asc__search_tools',
+        arguments: { query: 'win back offer', limit: 5 },
+      });
+      const ownJson = JSON.parse((ownRes.content as Array<{ text: string }>)[0].text);
+      expect(ownJson.hint).toContain('subscription-win-back');
+      expect(ownJson.hint).toContain('asc__call');
+
+      // Sibling server: beta groups live in testflight:groups.
+      const otherRes = await client.callTool({
+        name: 'asc__search_tools',
+        arguments: { query: 'create beta group', limit: 5 },
+      });
+      const otherJson = JSON.parse((otherRes.content as Array<{ text: string }>)[0].text);
+      expect(otherJson.hint).toContain('ASC-TestFlight');
+      expect(otherJson.hint).toContain('testflight:groups');
+    } finally {
+      await client.close();
+    }
   });
 });
 
