@@ -20,7 +20,7 @@
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { McpToolDefinition } from '../core/registry.js';
-import type { AscHttpClient } from '../core/http.js';
+import { encodePathSegment, type AscHttpClient } from '../core/http.js';
 
 export const REVIEWS_AI_TOOLS: McpToolDefinition[] = [
   {
@@ -319,10 +319,10 @@ export async function executeReviewsAiTool(
 ): Promise<CallToolResult> {
   switch (name) {
     case 'reviews_ai__draft_response': {
-      const reviewId = String(args.review_id ?? '');
-      if (!reviewId) throw new Error('review_id is required.');
+      const encodedReviewId = encodePathSegment(args.review_id, 'review_id', name);
+      const reviewId = String(args.review_id);
 
-      const res: any = await ctx.http.get(`/v1/customerReviews/${encodeURIComponent(reviewId)}`);
+      const res: any = await ctx.http.get(`/v1/customerReviews/${encodedReviewId}`);
       const review = res?.data;
       if (!review) throw new Error(`Review ${reviewId} not found.`);
 
@@ -339,13 +339,13 @@ export async function executeReviewsAiTool(
     }
 
     case 'reviews_ai__triage': {
-      const appId = String(args.app_id ?? '');
-      if (!appId) throw new Error('app_id is required.');
+      const encodedAppId = encodePathSegment(args.app_id, 'app_id', name);
+      const appId = String(args.app_id);
       const limit = Math.max(1, Math.min(Number(args.limit ?? 50), 200));
       const unansweredOnly = args.unanswered_only !== false;
 
       const { items, hasMore } = await ctx.http.collect(
-        `/v1/apps/${encodeURIComponent(appId)}/customerReviews`,
+        `/v1/apps/${encodedAppId}/customerReviews`,
         {
           sort: '-createdDate',
           limit: Math.min(limit, 200),
@@ -381,8 +381,8 @@ export async function executeReviewsAiTool(
     }
 
     case 'reviews_ai__daily_briefing': {
-      const appId = String(args.app_id ?? '');
-      if (!appId) throw new Error('app_id is required.');
+      const encodedAppId = encodePathSegment(args.app_id, 'app_id', name);
+      const appId = String(args.app_id);
       const days = Math.max(1, Math.min(Number(args.days ?? 1), 30));
       const now = Date.now();
       const since = now - days * 86_400_000;
@@ -402,7 +402,7 @@ export async function executeReviewsAiTool(
         });
 
       const { items, hasMore } = await ctx.http.collect(
-        `/v1/apps/${encodeURIComponent(appId)}/customerReviews`,
+        `/v1/apps/${encodedAppId}/customerReviews`,
         { sort: '-createdDate', limit: 200 },
         10,
         reachedWindowStart

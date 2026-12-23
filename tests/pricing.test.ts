@@ -1438,3 +1438,17 @@ describe('pricing__make_offer — introductory', () => {
     expect(buildPricingPreview({ ...intro, undo: true }, 'pricing__make_offer')).toMatch(/DELETE an introductory offer/);
   });
 });
+
+describe('pricing IAP path traversal hardening', () => {
+  it.each(['.', '..', '%2e%2e', '.%2e', ['..']])(
+    'rejects %j in iap without issuing any HTTP request when app is omitted',
+    async (bad) => {
+      const c = ctx();
+      await expect(executePricingTool('pricing__get_iap_price', { iap: bad }, c)).rejects.toThrow();
+      await expect(
+        executePricingTool('pricing__set_iap_price', { iap: bad, territory: 'USA', price: '4.99' }, c)
+      ).rejects.toThrow();
+      expect(c.http.get).not.toHaveBeenCalled();
+    }
+  );
+});

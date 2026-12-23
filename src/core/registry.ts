@@ -5,12 +5,9 @@ import { CORE_SPEC, serverName } from '../clients.js';
  */
 import type { JSONValue } from '@modelcontextprotocol/server';
 import type { Operation } from './types.js';
-import type { AscHttpClient, Query } from './http.js';
-import {
-  loadFullBodySchemasSync,
-  loadFullOperations,
-  loadFullOperationsSync,
-} from './catalog-loader.js';
+import { encodePathSegment, type AscHttpClient, type Query } from './http.js';
+import { OPERATIONS } from '../generated/operations.js';
+import { BODY_SCHEMAS } from '../generated/body-schemas.js';
 import { AscApiError } from './errors.js';
 import { resolveApp } from './resolve-app.js';
 import { validateBody } from './validate.js';
@@ -48,10 +45,6 @@ export interface RegistryOptions {
   dryRun?: boolean;
   /** What to do about a refused write; the default is restarting without --read-only. */
   readOnlyRemedy?: string;
-  /** Pre-loaded operation definitions (e.g. from a profile chunk); falls back to full catalog when omitted. */
-  catalogOperations?: readonly Operation[];
-  /** Pre-loaded request body schemas (e.g. from a profile chunk); falls back to full catalog when omitted. */
-  catalogBodySchemas?: Readonly<Record<string, unknown>>;
 }
 
 export interface McpToolDefinition {
@@ -305,8 +298,7 @@ function announcesRisk(op: Operation): boolean {
 
 export function toMcpTool(
   op: Operation,
-  paramDefaults?: Record<string, string>,
-  bodySchemas?: Readonly<Record<string, unknown>>
+  paramDefaults?: Record<string, string>
 ): McpToolDefinition {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
@@ -364,7 +356,7 @@ export function toMcpTool(
   }
 
   if (op.hasBody) {
-    const schema = op.bodyRef ? (bodySchemas ?? loadFullBodySchemasSync())[op.bodyRef] : undefined;
+    const schema = op.bodyRef ? BODY_SCHEMAS[op.bodyRef] : undefined;
     properties.body = schema
       ? {
           description: `JSON:API request body (Apple schema: ${op.bodyRef}).`,
@@ -423,15 +415,10 @@ export class ToolRegistry {
   private readonly byToolName = new Map<string, Operation>();
   /** A name from before 3.4.1 -> operation, so saved prompts and logs keep working. */
   private readonly byLegacyName = new Map<string, Operation>();
-  private readonly catalogOperations?: readonly Operation[];
-  private readonly catalogBodySchemas?: Readonly<Record<string, unknown>>;
 
   constructor(private readonly options: RegistryOptions) {
-    this.catalogOperations = options.catalogOperations;
-    this.catalogBodySchemas = options.catalogBodySchemas;
     const wanted = new Set([...options.operations, ...(options.extraOperations ?? [])]);
-    const source = this.catalogOperations ?? loadFullOperationsSync();
-    for (const op of source) if (wanted.has(op.name)) this.add(op);
+    for (const op of OPERATIONS) if (wanted.has(op.name)) this.add(op);
   }
 
   /** Returns the public tool name if the operation was added, undefined if filtered out. */
@@ -463,8 +450,7 @@ export class ToolRegistry {
     const wanted = new Set(names.filter((n) => !this.ops.has(n)));
     if (!wanted.size) return [];
     const added: string[] = [];
-    const source = this.catalogOperations ?? loadFullOperationsSync();
-    for (const op of source) {
+    for (const op of OPERATIONS) {
       if (!wanted.has(op.name)) continue;
       const toolName = this.add(op);
       if (toolName) added.push(toolName);
@@ -477,9 +463,7 @@ export class ToolRegistry {
   }
 
   listTools(): McpToolDefinition[] {
-    return [...this.ops.values()].map((op) =>
-      toMcpTool(op, this.options.paramDefaults, this.catalogBodySchemas)
-    );
+    return [...this.ops.values()].map((op) => toMcpTool(op, this.options.paramDefaults));
   }
 
   get(name: string): Operation | undefined {
@@ -570,11 +554,7 @@ export class ToolRegistry {
     if (!op) {
       // A missing tool has three very different causes and the caller cannot
       // tell them apart. Each one points at a different fix.
-      const match = (ops: readonly Operation[]) =>
-        ops.find((o) => isToolNameOf(o, name) || o.name === decodeToolName(name));
-      const known =
-        (this.catalogOperations ? match(this.catalogOperations) : undefined) ??
-        match(await loadFullOperations());
+      const known = OPERATIONS.find((o) => isToolNameOf(o, name) || o.name === decodeToolName(name));
       if (!known) throw new AscApiError(`Unknown tool: ${name}`, 0);
       if (MACRO_COVERED[known.name]) throw new AscApiError(`Use ${MACRO_COVERED[known.name]} on ASC-Core; it replaces ${name}.`, 0);
 
@@ -605,21 +585,12 @@ export class ToolRegistry {
     let path = op.path;
     for (const param of op.pathParams) {
       const value = args[param];
-      if (value === undefined || value === null || value === '') {
-        throw new AscApiError(`Missing required parameter "${param}" for ${name}.`, 0);
-      }
-      // encodeURIComponent leaves dots alone, and URL resolution then treats
-      // "." and ".." as directory steps: `apps__get(id: "..")` went out as
-      // GET /v1/ instead of failing. The host is pinned, so no token leaves
-      // Apple, but the call still lands on an operation nobody chose.
-      if (value === '.' || value === '..') {
-        throw new AscApiError(
-          `Parameter "${param}" for ${name} must be a resource ID, not "${value}".`,
-          0
-        );
-      }
+      // Validate raw type and reject dot segments (including percent-encoded
+      // forms like %2e%2e) before string coercion or resolvePathValue so
+      // non-strings like [".."] cannot bypass the check or trigger lookups.
+      encodePathSegment(value, param, name);
       const resolved = await this.resolvePathValue(http, op.path, param, String(value));
-      path = path.replace(`{${param}}`, encodeURIComponent(resolved));
+      path = path.replace(`{${param}}`, encodePathSegment(resolved, param, name));
     }
 
     // Pagination follows Apple's cursor only for the list this call names:
@@ -670,7 +641,7 @@ export class ToolRegistry {
     // the machine — a typo'd field or wrong enum comes back with a field path
     // instead of an opaque Apple 409.
     if (op.hasBody && op.bodyRef && args.body !== undefined) {
-      const schema = (this.catalogBodySchemas ?? loadFullBodySchemasSync())[op.bodyRef];
+      const schema = BODY_SCHEMAS[op.bodyRef];
       if (schema) {
         const problems = validateBody(schema, args.body);
         if (problems.length) {

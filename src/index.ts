@@ -2,7 +2,6 @@
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Server } from '@modelcontextprotocol/server';
-import { SPEC_VERSION } from './generated/catalog-meta.js';
 import {
   PROFILES,
   defaultSelection,
@@ -14,7 +13,8 @@ import {
 import { PACKAGE, VERSION, serverName } from './clients.js';
 
 /** Exported so a test can prove the profile list here never drifts from the code. */
-export function helpText(): string {
+export async function helpText(): Promise<string> {
+  const { SPEC_VERSION } = await import('./generated/operations.js');
   return `Heimdall — App Store Connect MCP (asc-mcp) v${VERSION}
 MCP server for the Apple App Store Connect API (spec v${SPEC_VERSION}).
 
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
   const argv = process.argv.slice(2);
 
   if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(helpText());
+    console.log(await helpText());
     return;
   }
   if (argv.includes('--version') || argv.includes('-v')) {
@@ -231,21 +231,19 @@ async function main(): Promise<void> {
     throw err;
   }
 
-  const [{ serveStdio }, { createServer, servedToolCount }, { loadProfileCatalog }, { installChannel, refreshDistTags }] = await Promise.all([
+  const [{ serveStdio }, { createServer, servedToolCount, SPEC_VERSION }, { installChannel, refreshDistTags }] = await Promise.all([
     import('@modelcontextprotocol/server/stdio'),
     import('./server.js'),
-    import('./core/catalog-loader.js'),
     import('./core/update-check.js'),
   ]);
-  const catalog = await loadProfileCatalog(selection, config.withCore);
 
   // serveStdio picks the protocol era from the client's opening message and
   // builds the server then — possibly twice, when a probe is discarded. The
   // instance built here for the startup count is handed to the first build.
-  let first: Server | undefined = createServer(config, selection, catalog);
+  let first: Server | undefined = createServer(config, selection);
   const served = servedToolCount(first);
   serveStdio(() => {
-    const server = first ?? createServer(config, selection, catalog);
+    const server = first ?? createServer(config, selection);
     first = undefined;
     return server;
   });

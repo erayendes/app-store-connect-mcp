@@ -1,22 +1,23 @@
 /** Explicit media adapters. Paths and body types stay tied to Apple's catalog. */
-import { MEDIA_ENUMS } from '../generated/catalog-meta.js';
-import { loadFullBodySchemasSync, loadFullOperationsSync } from '../core/catalog-loader.js';
+import { OPERATIONS } from '../generated/operations.js';
+import { BODY_SCHEMAS } from '../generated/body-schemas.js';
 import { validateBody } from '../core/validate.js';
 import { AscApiError } from '../core/errors.js';
+import { encodePathSegment } from '../core/http.js';
 import type { Operation } from '../core/types.js';
 
 export const MEDIA_NAMES = { list: 'media__list', upload: 'media__upload', arrange: 'media__arrange', delete: 'media__delete' } as const;
 
 export function mediaOperation(name: string): Operation {
-  const op = loadFullOperationsSync().find((o) => o.name === name);
+  const op = OPERATIONS.find((o) => o.name === name);
   if (!op) throw new Error(`Missing media operation: ${name}`);
   return op;
 }
 
-export function mediaPath(name: string, id?: string): string {
+export function mediaPath(name: string, id?: unknown): string {
   const op = mediaOperation(name);
-  if (op.pathParams.length && !id) throw new Error(`Missing id for ${name}`);
-  return op.path.replace('{id}', encodeURIComponent(id ?? ''));
+  if (!op.pathParams.length) return op.path;
+  return op.path.replace('{id}', encodePathSegment(id, 'id', name));
 }
 
 export const MEDIA_OPS = {
@@ -136,21 +137,21 @@ export const MEDIA_TARGETS = { ...PAGE_TARGETS, ...FILE_TARGETS };
 /** These are fixed schema locations, not a schema interpretation engine. */
 export function mediaDataSchema(operation: string): any {
   const ref = mediaOperation(operation).bodyRef;
-  const schema: any = ref && loadFullBodySchemasSync()[ref];
+  const schema: any = ref && BODY_SCHEMAS[ref];
   if (!schema?.properties?.data) throw new Error(`Missing media body schema: ${operation}`);
   return schema.properties.data;
 }
-export const MEDIA_CATEGORIES: string[] = MEDIA_ENUMS.categories;
-export const MEDIA_PLACEMENT_TYPES: string[] = MEDIA_ENUMS.placementTypes;
+export const MEDIA_CATEGORIES: string[] = mediaDataSchema(MEDIA_ASSETS.image.create).properties.attributes.properties.category.enum;
+export const MEDIA_PLACEMENT_TYPES: string[] = mediaDataSchema(MEDIA_OPS.placement).properties.attributes.properties.placementType.enum;
 /** Per target: background files take no ASSET_SPI. */
 export const mediaAssetTypes = (adapter: FileAdapter): string[] => mediaDataSchema(adapter.create).properties.attributes.properties.assetType?.enum ?? [];
-export const MEDIA_FILE_ASSET_TYPES: string[] = MEDIA_ENUMS.fileAssetTypes;
-export const MEDIA_BUILD_UTIS: string[] = MEDIA_ENUMS.buildUtis;
+export const MEDIA_FILE_ASSET_TYPES: string[] = [...new Set<string>([FILE_TARGETS.background_asset_file, FILE_TARGETS.build_upload_file].flatMap(mediaAssetTypes))];
+export const MEDIA_BUILD_UTIS: string[] = mediaDataSchema(FILE_TARGETS.build_upload_file.create).properties.attributes.properties.uti.enum;
 
 export function mediaBody(operation: string, data: Record<string, unknown>): { data: Record<string, unknown> } {
   const op = mediaOperation(operation);
   const body = { data: { type: mediaDataSchema(operation).properties.type.enum[0], ...data } };
-  const errors = validateBody(loadFullBodySchemasSync()[op.bodyRef!], body);
+  const errors = validateBody(BODY_SCHEMAS[op.bodyRef!], body);
   if (errors.length) throw new AscApiError(errors.join('; '), 0);
   return body;
 }

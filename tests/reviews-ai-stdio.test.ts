@@ -262,4 +262,15 @@ describe.skipIf(!built)('reviews_ai__draft_response over stdio — real data pat
     // not Apple — proof this ran the real fetch-and-pack path, not a stub.
     expect(fixtureRequests).toBe(1);
   }, 30_000);
+
+  it('rejects dot-segment and array-coerced traversal over stdio with zero backend requests', async () => {
+    const before = fixtureRequests;
+    const triage = await c.call('reviews_ai__triage', { app_id: '..' });
+    expect(triage.error !== undefined || triage.result?.isError === true).toBe(true);
+
+    const reviewGet = await c.call('customer_reviews__get', { id: ['..'] });
+    expect(reviewGet.error !== undefined || reviewGet.result?.isError === true).toBe(true);
+
+    expect(fixtureRequests).toBe(before);
+  }, 30_000);
 });

@@ -35,7 +35,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { STRONG_CONFIRM_LEVELS, TYPED_BY_NAME, consequenceFor, type RiskLevel } from './risk.js';
 import { encodeToolName } from './registry.js';
-import { GET_BY_ID } from '../generated/catalog-meta.js';
+import { OPERATIONS } from '../generated/operations.js';
 import { REVIEW_RESOURCE_TYPES } from '../tools/release.js';
 import type { DialogText } from './native-confirm.js';
 
@@ -343,11 +343,18 @@ export async function withAppName(
 export const SELF_DESCRIBING = new Set(['territories']);
 
 /**
- * type -> the GET-by-id path Apple gives it, precomputed from the spec in
- * `src/generated/catalog-meta.ts`: 156 of the types that appear in write
- * bodies have one, and a handful sit under /v2.
+ * type -> the GET-by-id path Apple gives it, read off the spec rather than
+ * assumed: 156 of the types that appear in write bodies have one, and a
+ * handful sit under /v2.
  */
-export { GET_BY_ID };
+export const GET_BY_ID: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const op of OPERATIONS) {
+    const m = /^\/(v\d+)\/([A-Za-z0-9]+)\/\{id\}$/.exec(op.path);
+    if (op.method === 'GET' && m && !map.has(m[2])) map.set(m[2], `/${m[1]}/${m[2]}`);
+  }
+  return map;
+})();
 
 /**
  * The attributes Apple uses to name a thing, best first. A resource carries at

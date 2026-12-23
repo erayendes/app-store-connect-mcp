@@ -8,7 +8,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AppStoreServerAPIClient } from '@apple/app-store-server-library';
+import {
+  AppStoreServerAPIClient,
+  ExtendReasonCode,
+  GetTransactionHistoryVersion,
+  Status,
+} from '@apple/app-store-server-library';
 import { storekitRisk } from '../src/storekit/index.js';
 
 /** Methods deliberately left without a tool, each with the reason. */
@@ -34,6 +39,14 @@ describe('StoreKit coverage of the App Store Server Library', () => {
 
   it('declines only methods that still exist', () => {
     expect(Object.keys(DECLINED).filter((m) => !methods.includes(m))).toEqual([]);
+  });
+});
+
+describe('StoreKit enum values written out in src/storekit/index.ts', () => {
+  it('match the library, which is only loaded on the first call', () => {
+    expect([ExtendReasonCode.CUSTOMER_SATISFACTION, ExtendReasonCode.SERVICE_ISSUE_OR_OUTAGE]).toEqual([1, 3]);
+    expect([Status.ACTIVE, Status.BILLING_GRACE_PERIOD]).toEqual([1, 4]);
+    expect(GetTransactionHistoryVersion.V2).toBe('v2');
   });
 });
 
