@@ -29,6 +29,7 @@ const { startWebSetup, planForPage, planProjectSelection } = await import('../sr
 const { CLIENTS, PACKAGE, readRegistrations } = await import('../src/clients.js');
 const { buildRows, planChanges } = await import('../src/setup.js');
 const { SETUP_PAGE } = await import('../src/setup-page.js');
+const { DESIGN_TOKENS } = await import('../src/setup-tokens.js');
 const canListen = await new Promise<boolean>((resolve) => {
   const server = createServer();
   server.once('error', () => resolve(false));
@@ -241,6 +242,17 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("var nextRole = isAlert ? 'alert' : 'status';");
     expect(SETUP_PAGE).toContain("var nextLive = isAlert ? 'assertive' : 'polite';");
     expect(SETUP_PAGE).toContain("announce('Copied to clipboard')");
+  });
+
+  it('enforces a 24px minimum target size on secondary wizard buttons', () => {
+    expect(DESIGN_TOKENS).toMatch(/--target-min:\s*24px;/);
+    for (const selector of ['.stepback', '.help-link', '.copy']) {
+      const escaped = selector.replace('.', '\\.');
+      const match = SETUP_PAGE.match(new RegExp(`${escaped}\\s*\\{[^}]+\\}`));
+      expect(match, `missing CSS rule for ${selector}`).toBeTruthy();
+      expect(match![0]).toContain('min-width: var(--target-min)');
+      expect(match![0]).toContain('min-height: var(--target-min)');
+    }
   });
 });
 
