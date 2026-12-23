@@ -755,13 +755,16 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
       let approvedPlanFingerprint: string | undefined;
       // What the audit log records about this call: a write that runs for real.
       audited = !config.dryRun && isWriteTool(name);
+      // `metadata_ai__apply_localizations` reads a caller-supplied local file even in
+      // --dry-run mode, so dry-run must not silently bypass its confirmation gate.
+      const confirmInDryRun = config.dryRun && METADATA_I18N_WRITE_TOOLS.has(name);
       call.write = isWriteTool(name) ? (config.dryRun ? 'dry' : 'real') : undefined;
       const refuse = <T,>(how: Confirmation, response: T): T => {
-        logWrite({ tool: name, risk: auditRisk, confirmation: how, outcome: 'not run', args });
+        if (audited) logWrite({ tool: name, risk: auditRisk, confirmation: how, outcome: 'not run', args });
         return response;
       };
       // The risk is worked out for every real write, so the audit log rates it even with confirmation off.
-      if (audited) {
+      if (audited || confirmInDryRun) {
         const op = registry.get(name);
         // risk.ts lists a raw tool by its operation, not by its shorter public name.
         const listed = op ? encodeToolName(op.name) : name;

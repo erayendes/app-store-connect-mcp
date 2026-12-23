@@ -76,6 +76,8 @@ export const ASK_BY_DEFAULT: ReadonlySet<string> = new Set([
   'storekit__manage_retention_messaging',
   // A reply appears under the customer's review, for everyone to read.
   'customer_review_responses__create',
+  // Reads a local file and overwrites store text across multiple languages at once.
+  'metadata_ai__apply_localizations',
 ]);
 
 /** Of those, the ones that cannot be walked back ask for a typed CONFIRM, like the strong levels. */
