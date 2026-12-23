@@ -913,6 +913,44 @@ describe('bounded reads: hashing and sending from one descriptor', () => {
     });
   });
 
+  it('sends parts one at a time in offset order', async () => {
+    const partSize = 64 * 1024;
+    await withFile(Buffer.alloc(6 * partSize, 7), async (path) => {
+      const http = fileHttp('background_asset_file', { empty: true });
+      http.post.mockImplementation(async (_p: string, body: any) => ({ data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize).reverse() } } }));
+      let inFlight = 0, maxInFlight = 0;
+      const offsets: number[] = [];
+      http.uploadAssetPart.mockImplementation(async (op: any) => {
+        offsets.push(op.offset);
+        maxInFlight = Math.max(maxInFlight, ++inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+      });
+      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
+      expect(result).toMatchObject({ ok: true, parts: 6 });
+      expect(maxInFlight).toBe(1);
+      expect(offsets).toEqual([0, 1, 2, 3, 4, 5].map((i) => i * partSize));
+    });
+  });
+
+  it('sends no further parts after one fails', async () => {
+    const partSize = 64 * 1024;
+    await withFile(Buffer.alloc(6 * partSize, 7), async (path) => {
+      const http = fileHttp('background_asset_file', { empty: true });
+      http.post.mockImplementation(async (_p: string, body: any) => ({ data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize) } } }));
+      const offsets: number[] = [];
+      http.uploadAssetPart.mockImplementation(async (op: any) => {
+        offsets.push(op.offset);
+        await new Promise((r) => setTimeout(r, 5));
+        if (op.offset === partSize) throw new Error('part 2 failed');
+      });
+      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
+      expect(result).toMatchObject({ ok: false, failedPhase: 'upload', orphanReservationId: 'new', error: 'part 2 failed' });
+      expect(offsets).toEqual([0, partSize]);
+      expect(http.patch).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not commit when the file changes while its parts are sent', async () => {
     await withFile(Buffer.alloc(2 * 1024 * 1024, 1), async (path) => {
       const http = fileHttp('background_asset_file', { empty: true });

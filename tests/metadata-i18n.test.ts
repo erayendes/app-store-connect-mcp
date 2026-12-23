@@ -13,7 +13,8 @@
  * values from the user's file rather than from anything a model produced.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -289,7 +290,117 @@ describe('the file a non-programmer hands back', () => {
     expect(parseDelimited('{"tr":{"keywords":"kuran"}}').tr.keywords).toBe('kuran');
   });
 
-  it('says what is wrong with a file that has no locale column', () => {
-    expect(() => parseDelimited('language,description\ntr,x\n')).toThrow(/"locale" column/);
+  it('says what is wrong with a file that has no locale column without echoing file content', () => {
+    const err = (() => {
+      try {
+        parseDelimited('INERT_CANARY_ALPHA_7f3a9c=placeholder-value\n');
+        return null;
+      } catch (e) {
+        return e as Error;
+      }
+    })();
+    expect(err).toBeInstanceOf(AscApiError);
+    expect(err!.message).toMatch(/"locale" column/);
+    expect(err!.message).not.toContain('INERT_CANARY_ALPHA_7f3a9c');
+    expect(err!.message).not.toContain('placeholder-value');
+  });
+
+  it('rejects unterminated quoted strings without merging lines or leaking content', () => {
+    const input = 'prefix="INERT_CANARY_ALPHA_7f3a9c\nsecond_line=INERT_CANARY_BETA_2d8e4b';
+    const err = (() => {
+      try {
+        parseDelimited(input);
+        return null;
+      } catch (e) {
+        return e as Error;
+      }
+    })();
+    expect(err).toBeInstanceOf(AscApiError);
+    expect(err!.message).toMatch(/unterminated quoted/i);
+    expect(err!.message).not.toContain('INERT_CANARY_ALPHA_7f3a9c');
+    expect(err!.message).not.toContain('INERT_CANARY_BETA_2d8e4b');
+  });
+
+  it('rejects malformed JSON with a generic error that does not echo file content', () => {
+    const err = (() => {
+      try {
+        parseDelimited('{"INERT_CANARY_ALPHA_7f3a9c": broken}');
+        return null;
+      } catch (e) {
+        return e as Error;
+      }
+    })();
+    expect(err).toBeInstanceOf(AscApiError);
+    expect(err!.message).toMatch(/valid JSON/i);
+    expect(err!.message).not.toContain('INERT_CANARY_ALPHA_7f3a9c');
+    expect(err!.message).not.toContain('broken');
+  });
+
+  it('handles UTF-8 BOM and empty files cleanly', () => {
+    expect(parseDelimited('\uFEFFlocale,keywords\ntr,kuran\n').tr.keywords).toBe('kuran');
+    expect(parseDelimited('\uFEFF{"tr":{"keywords":"kuran"}}').tr.keywords).toBe('kuran');
+    expect(() => parseDelimited('')).toThrow(/empty/i);
+    expect(() => parseDelimited('\uFEFF   \n')).toThrow(/empty/i);
+  });
+});
+
+describe('file reading hardening in metadata_ai__apply_localizations', () => {
+  const mkDir = () => mkdtempSync(join(tmpdir(), 'heimdall-i18n-harden-'));
+
+  it('rejects relative file paths', async () => {
+    const { http } = fakeHttp();
+    await expect(
+      run('metadata_ai__apply_localizations', { app: 'Ask Quran', file_path: 'meta.csv' }, http)
+    ).rejects.toThrow(/absolute path/i);
+  });
+
+  it('rejects files without a .csv or .json extension', async () => {
+    const { http } = fakeHttp();
+    const dir = mkDir();
+    const envFile = join(dir, 'secrets.env');
+    writeFileSync(envFile, 'INERT_CANARY_ALPHA_7f3a9c=placeholder-value\n', 'utf8');
+    const err = await run('metadata_ai__apply_localizations', { app: 'Ask Quran', file_path: envFile }, http)
+      .then(() => null, (e) => e as Error);
+    expect(err).toBeInstanceOf(AscApiError);
+    expect(err!.message).toMatch(/\.csv or \.json/i);
+    expect(err!.message).not.toContain('INERT_CANARY_ALPHA_7f3a9c');
+  });
+
+  it('rejects non-regular files such as directories', async () => {
+    const { http } = fakeHttp();
+    const dir = join(mkDir(), 'not-a-file.csv');
+    mkdirSync(dir);
+    await expect(
+      run('metadata_ai__apply_localizations', { app: 'Ask Quran', file_path: dir }, http)
+    ).rejects.toThrow(/not a regular file|EISDIR|Could not read/i);
+  });
+
+  it('rejects oversized files exceeding the 1 MiB cap', async () => {
+    const { http } = fakeHttp();
+    const dir = mkDir();
+    const bigFile = join(dir, 'huge.csv');
+    writeFileSync(bigFile, 'locale,description\ntr,' + 'a'.repeat(1024 * 1024 + 16), 'utf8');
+    await expect(
+      run('metadata_ai__apply_localizations', { app: 'Ask Quran', file_path: bigFile }, http)
+    ).rejects.toThrow(/exceeds the 1048576-byte limit/i);
+  });
+
+  it.skipIf(process.platform === 'win32')('rejects symlinks to /dev/null and FIFOs without hanging', async () => {
+    const { http } = fakeHttp();
+    const dir = mkDir();
+
+    const devLink = join(dir, 'devnull.csv');
+    symlinkSync('/dev/null', devLink);
+    await expect(
+      run('metadata_ai__apply_localizations', { app: 'Ask Quran', file_path: devLink }, http)
+    ).rejects.toThrow(/not a regular file/i);
+
+    const fifo = join(dir, 'pipe.fifo');
+    execFileSync('mkfifo', [fifo]);
+    const fifoLink = join(dir, 'pipe-link.csv');
+    symlinkSync(fifo, fifoLink);
+    await expect(
+      run('metadata_ai__apply_localizations', { app: 'Ask Quran', file_path: fifoLink }, http)
+    ).rejects.toThrow(/not a regular file/i);
   });
 });
