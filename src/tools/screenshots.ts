@@ -28,6 +28,7 @@ const PLIST_SAMPLE_BYTES = 64 * 1024;
 const CHUNK_BYTES = 1024 * 1024;
 /** One reserved range is held at a time; a larger range is refused before it is read. */
 const MAX_PART_BYTES = 64 * 1024 * 1024;
+const MEDIA_READ_CONCURRENCY = 10;
 /** Arguments that mean something only for some file targets. */
 const FILE_ONLY_KEYS = ['uti', 'asset_type', 'build_version', 'build_short_version', 'replace'];
 const textField = { type: 'string', minLength: 1 };
@@ -162,6 +163,28 @@ const arrayIds = (args: Args, key: string, required = true): string[] => {
   return ids;
 };
 
+/** Maps items with a fixed worker limit while preserving input index order. */
+async function mapConcurrent<T, R>(items: readonly T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  if (!items.length) return [];
+  const results = new Array<R>(items.length);
+  let next = 0;
+  let aborted = false;
+  const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
+    while (!aborted) {
+      const i = next++;
+      if (i >= items.length) return;
+      try {
+        results[i] = await fn(items[i], i);
+      } catch (err) {
+        aborted = true;
+        throw err;
+      }
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 /** Bounded pagination fails closed: partial data cannot establish ownership or order. */
 export async function readMediaRows(http: AscHttpClient, operation: string, id?: string, query: Query = {}) {
   let next: string | undefined = mediaPath(operation, id);
@@ -285,16 +308,19 @@ async function populatePlacementPages(http: AscHttpClient, target: Target, files
   const count = files.reduce((sum, f) => sum + f.placements.length, 0);
   if (count > 200) fail('More than 200 placements; refusing an incomplete page preview. Filter asset_ids.');
   const seen = new Map<string, Page>(target.pages.map((page) => [`${page.target}/${page.id}`, page]));
+  const missing = new Map<string, { target: PageTarget; id: string }>();
   for (const file of files) {
     for (const row of file.placements) {
-      if (!placementPage(row) || !placementAsset(row)) fail(`Placement ${row.id} has no supported page or asset; refusing to infer ownership.`);
-      if (placementAsset(row) !== file.id) fail(`Placement ${row.id} is not for ${file.name}. Nothing was changed.`);
-      const found = placementPage(row)!;
+      const found = placementPage(row);
+      if (!found || !placementAsset(row)) return fail(`Placement ${row.id} has no supported page or asset; refusing to infer ownership.`);
+      if (placementAsset(row) !== file.id) return fail(`Placement ${row.id} is not for ${file.name}. Nothing was changed.`);
       const pageId = relId(row, found[1].relationship);
       const key = `${found[0]}/${pageId}`;
-      if (!seen.has(key)) seen.set(key, await resolvePage(http, target.app, found[0] as PageTarget, pageId));
+      if (!seen.has(key) && !missing.has(key)) missing.set(key, { target: found[0] as PageTarget, id: pageId });
     }
   }
+  const resolved = await mapConcurrent([...missing.entries()], MEDIA_READ_CONCURRENCY, async ([key, page]) => [key, await resolvePage(http, target.app, page.target, page.id)] as const);
+  for (const [key, page] of resolved) seen.set(key, page);
   target.pages = [...seen.values()];
 }
 async function pagePlacements(http: AscHttpClient, page: Page) {
@@ -324,24 +350,54 @@ async function listMedia(args: Args, http: AscHttpClient) {
   const libraryId = str(args, 'library_id');
   const refDataId = str(args, 'ref_data_id');
   if (libraryId && libraryId !== target.libraryId) fail(`Library ${libraryId} does not belong to ${target.app.name}.`);
-  if (libraryId) await getRow(http, MEDIA_OPS.libraryGet, libraryId);
   if (ids.length && target.target !== 'library') fail('asset_ids filters the library only.');
+  if (libraryId) await getRow(http, MEDIA_OPS.libraryGet, libraryId);
+  const refsPromise = refDataId
+    ? getRow(http, MEDIA_OPS.referenceGet, refDataId).then((row) => ({ rows: [row] }))
+    : readMediaRows(http, MEDIA_OPS.reference, undefined, { 'fields[appAssetLibraryRefData]': 'features,placementTypes,placementProfileGroups,imageSpecs,videoSpecs' });
+  refsPromise.catch(() => {});
   const files: File[] = [], pages = [];
   if (target.target === 'library') {
     files.push(...await libraryFiles(http, target, ids, true));
     await populatePlacementPages(http, target, files);
   } else {
-    for (const page of target.pages) {
-      const res = await pagePlacements(http, page);
-      const sets = new Map<string, { kind: string; placementType: string | null; placementGroup: string | null; count: number; placements: ReturnType<typeof showPlacement>[] }>();
+    const pageResults = await mapConcurrent(target.pages, MEDIA_READ_CONCURRENCY, (page) => pagePlacements(http, page));
+    const assetType: Record<MediaKind, string> = {
+      image: mediaDataSchema(MEDIA_ASSETS.image.create).properties.type.enum[0],
+      video: mediaDataSchema(MEDIA_ASSETS.video.create).properties.type.enum[0],
+    };
+    const includedAssets = new Map<string, Row>();
+    for (const res of pageResults) {
+      for (const row of res.included) {
+        if (row.type === assetType.image) includedAssets.set(`image/${row.id}`, row);
+        else if (row.type === assetType.video) includedAssets.set(`video/${row.id}`, row);
+      }
+    }
+    const missingAssets = new Map<string, { kind: MediaKind; assetId: string }>();
+    for (const res of pageResults) {
       for (const p of res.rows) {
         const kind: MediaKind = p.relationships?.video?.data ? 'video' : 'image';
         const assetId = placementAsset(p) ?? fail(`Placement ${p.id} has no asset relationship.`);
-        let file = files.find((f) => f.id === assetId && f.kind === kind);
+        const key = `${kind}/${assetId}`;
+        if (!includedAssets.has(key) && !missingAssets.has(key)) missingAssets.set(key, { kind, assetId });
+      }
+    }
+    const fetchedAssets = await mapConcurrent([...missingAssets.entries()], MEDIA_READ_CONCURRENCY, async ([key, { kind, assetId }]) => [key, await getRow(http, MEDIA_ASSETS[kind].get, assetId)] as const);
+    for (const [key, row] of fetchedAssets) includedAssets.set(key, row);
+    const filesByKey = new Map<string, File>();
+    for (let i = 0; i < target.pages.length; i++) {
+      const page = target.pages[i];
+      const res = pageResults[i];
+      const sets = new Map<string, { kind: string; placementType: string | null; placementGroup: string | null; count: number; placements: ReturnType<typeof showPlacement>[] }>();
+      for (const p of res.rows) {
+        const kind: MediaKind = p.relationships?.video?.data ? 'video' : 'image';
+        const assetId = placementAsset(p)!;
+        const fileKey = `${kind}/${assetId}`;
+        let file = filesByKey.get(fileKey);
         if (!file) {
-          const type = mediaDataSchema(MEDIA_ASSETS[kind].create).properties.type.enum[0];
-          const row = res.included.find((r) => r.id === assetId && r.type === type) ?? await getRow(http, MEDIA_ASSETS[kind].get, assetId);
+          const row = includedAssets.get(fileKey)!;
           file = { id: assetId, kind, row, name: row.attributes?.referenceName || row.attributes?.fileName || assetId, placements: [] };
+          filesByKey.set(fileKey, file);
           files.push(file);
         }
         const enriched = { ...p, relationships: { ...p.relationships, [PAGE_TARGETS[page.target].relationship]: { data: { id: page.id } } } };
@@ -354,7 +410,7 @@ async function listMedia(args: Args, http: AscHttpClient) {
       pages.push({ ...page, sets: [...sets.values()] });
     }
   }
-  const refs = refDataId ? { rows: [await getRow(http, MEDIA_OPS.referenceGet, refDataId)] } : await readMediaRows(http, MEDIA_OPS.reference, undefined, { 'fields[appAssetLibraryRefData]': 'features,placementTypes,placementProfileGroups,imageSpecs,videoSpecs' });
+  const refs = await refsPromise;
   return { app: `${target.app.name} (${target.app.id})`, target: target.target, libraryId: target.libraryId, assets: files.map(showFile), pages: target.target === 'library' ? target.pages.map((p) => ({ ...p, sets: [] })) : pages, limits: refs.rows.map((r) => compactLimits(r, target.target)) };
 }
 
@@ -890,8 +946,9 @@ async function checkedPlacements(args: Args, http: AscHttpClient, target: Target
   const ids = arrayIds(args, 'placement_ids');
   let rows: Row[];
   if (target.target === 'library') {
-    rows = [];
-    for (const id of ids) rows.push(await getRow(http, MEDIA_OPS.placementGet, id, { include: `image,video,${PLACEMENT_INCLUDES}` }));
+    rows = await mapConcurrent(ids, MEDIA_READ_CONCURRENCY, (id) =>
+      getRow(http, MEDIA_OPS.placementGet, id, { include: `image,video,${PLACEMENT_INCLUDES}` })
+    );
   } else {
     const all = (await pagePlacements(http, target.pages[0])).rows;
     rows = ids.map((id) => {
