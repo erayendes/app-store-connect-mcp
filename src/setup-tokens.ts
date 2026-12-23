@@ -3,6 +3,10 @@
  * \`setup --web\` page. Copied from kortext-tokens.css (2026-09-21); its rules
  * are in that system's DESIGN.md. Kortext's own state tags and badges are
  * left out. Build the page from these tokens; add no new colour or size.
+ *
+ * Intentional WCAG 2.2 AA (SC 1.4.3, ≥ 4.5:1) adjustments from upstream
+ * kortext-tokens.css (2026-09-21): light --fg-muted/#686872, --fg-faint/#6e6e77,
+ * --amber/#8a5c0e; dark --fg-muted/#8a8a94, --fg-faint/#7b7b85.
  */
 export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifted from kortext/ui/src/index.css (2026-09-21).
    The rules behind it: dev/DESIGN.md §0–7, §10, §16. Theme: <html data-theme="light|dark">,
@@ -33,8 +37,8 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   /* text */
   --fg: #18181b;
   --fg-secondary: #51515a;
-  --fg-muted: #76767f;
-  --fg-faint: #a3a3ad;
+  --fg-muted: #686872;
+  --fg-faint: #6e6e77;
 
   /* Primary action colors */
   --accent: #18181b;
@@ -48,7 +52,7 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   --green: #157a52;
   --green-bg: #eaf5ef;
   --green-border: #cfe9dd;
-  --amber: #9a6a16;
+  --amber: #8a5c0e;
   --amber-bg: #faf2e2;
   --amber-border: #ecdcb8;
   --red: #c5392f;
@@ -127,8 +131,8 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
 
   --fg: #ededef;
   --fg-secondary: #9c9ca5;
-  --fg-muted: #6e6e77;
-  --fg-faint: #54545c;
+  --fg-muted: #8a8a94;
+  --fg-faint: #7b7b85;
 
   /* Dark-theme primary action colors */
   --accent: #ededef;
@@ -181,8 +185,8 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
 
     --fg: #ededef;
     --fg-secondary: #9c9ca5;
-    --fg-muted: #6e6e77;
-    --fg-faint: #54545c;
+    --fg-muted: #8a8a94;
+    --fg-faint: #7b7b85;
 
     /* Dark-theme primary action colors */
     --accent: #ededef;
