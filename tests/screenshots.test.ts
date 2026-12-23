@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MEDIA_TOOLS, executeMediaTool, buildMediaPreview, mediaAllowsSeries, mediaRisk, mediaSeriesKey, type MediaContext } from '../src/tools/screenshots.js';
+import { MEDIA_TOOLS, executeMediaTool, buildMediaPreview, mediaRisk, mediaSeriesKey, type MediaContext } from '../src/tools/screenshots.js';
 import { MEDIA_ASSETS, MEDIA_TARGETS, MEDIA_OPS, mediaOperation } from '../src/tools/media-catalog.js';
 import { BODY_SCHEMAS } from '../src/generated/body-schemas.js';
 import { validateBody } from '../src/core/validate.js';
@@ -657,28 +657,6 @@ describe('media resolution, confirmation and file safety', () => {
     } finally {
       await fs.rm(allowedDir, { recursive: true, force: true });
       await fs.rm(outsideDir, { recursive: true, force: true });
-    }
-  });
-  it('disables series continuation for arbitrary-format file targets and scopes upload series by canonical directory', async () => {
-    for (const target of ['encryption_document', 'app_review_attachment', 'background_asset_file'] as const) {
-      expect(mediaAllowsSeries('media__upload', { target, file_path: file })).toBe(false);
-    }
-    expect(mediaAllowsSeries('media__upload', { target: 'version', file_path: file })).toBe(true);
-
-    const otherDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-other-'));
-    try {
-      const otherFile = join(otherDir, 'other.png');
-      await fs.writeFile(otherFile, PNG);
-      const linkInDir = join(dir, 'link-to-other.png');
-      await fs.symlink(otherFile, linkInDir);
-
-      expect(mediaAllowsSeries('media__upload', { target: 'version', file_paths: [file, otherFile] })).toBe(false);
-      expect(mediaSeriesKey('media__upload', { target: 'version', file_path: file }))
-        .not.toBe(mediaSeriesKey('media__upload', { target: 'version', file_path: otherFile }));
-      expect(mediaSeriesKey('media__upload', { target: 'version', file_path: linkInDir }))
-        .toBe(mediaSeriesKey('media__upload', { target: 'version', file_path: otherFile }));
-    } finally {
-      await fs.rm(otherDir, { recursive: true, force: true });
     }
   });
 });

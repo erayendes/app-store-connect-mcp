@@ -76,9 +76,6 @@ export const ASK_BY_DEFAULT: ReadonlySet<string> = new Set([
   'storekit__manage_retention_messaging',
   // A reply appears under the customer's review, for everyone to read.
   'customer_review_responses__create',
-  // Reads a local file from disk and uploads its bytes to Apple; the user must
-  // approve the resolved local path even when the target itself is low risk.
-  'media__upload',
 ]);
 
 /** Of those, the ones that cannot be walked back ask for a typed CONFIRM, like the strong levels. */

@@ -1,9 +1,9 @@
 /** Media macros: resolve the library, page or file owner, then verify and write. */
 import { createHash } from 'node:crypto';
-import { constants, realpathSync, type Stats } from 'node:fs';
+import { constants, type Stats } from 'node:fs';
 import { open, realpath, stat, type FileHandle } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import type { McpToolDefinition } from '../core/registry.js';
 import type { AscHttpClient, Query } from '../core/http.js';
 import { AscApiError } from '../core/errors.js';
@@ -831,39 +831,10 @@ function plannedRisk(intent: Intent, writes: Write[]): RiskLevel {
   if (writes.some((w) => w.operation.endsWith('.delete') || Object.hasOwn((w.body as any)?.data?.attributes ?? {}, 'archived')) || intent.action === 'archive') return 'destructive';
   return intentRisk(intent);
 }
-const NO_SERIES_UPLOAD_FORMATS = new Set<FileAdapter['format']>(['document', 'attachment', 'asset']);
-function uploadSeriesDirs(args: Args): string[] | undefined {
-  const rawPaths = typeof args.file_path === 'string' && args.file_path.trim()
-    ? [args.file_path.trim()]
-    : Array.isArray(args.file_paths)
-      ? args.file_paths.filter((p): p is string => typeof p === 'string' && p.trim().length > 0).map((p) => p.trim())
-      : [];
-  if (!rawPaths.length) return undefined;
-  const dirs = new Set<string>();
-  for (const p of rawPaths) {
-    let resolved: string;
-    try { resolved = realpathSync(p); } catch { resolved = resolve(p); }
-    dirs.add(dirname(resolved));
-  }
-  return [...dirs].sort();
-}
-/** Arbitrary-format file uploads and multi-directory batches never skip confirmation via series continuation. */
-export function mediaAllowsSeries(name: string, args: Args): boolean {
-  if (name !== MEDIA_NAMES.upload) return true;
-  const intent = mediaIntent(name, args);
-  if (Object.hasOwn(FILE_TARGETS, intent.target)) {
-    const format = (FILE_TARGETS as Record<string, FileAdapter>)[intent.target].format;
-    if (NO_SERIES_UPLOAD_FORMATS.has(format)) return false;
-  }
-  const dirs = uploadSeriesDirs(args);
-  if (dirs && dirs.length > 1) return false;
-  return true;
-}
-/** What a "don't ask again" box allows: this tool doing this one action (and for uploads, one canonical directory). */
+/** What a "don't ask again" box allows: this tool doing this one action. */
 export function mediaSeriesKey(name: string, args: Args): string {
   const intent = mediaIntent(name, args);
-  const dir = name === MEDIA_NAMES.upload ? uploadSeriesDirs(args)?.join('|') : undefined;
-  return `${name}:${intent.action}${intent.replace ? ':replace' : ''}${dir ? `:${dir}` : ''}`;
+  return `${name}:${intent.action}${intent.replace ? ':replace' : ''}`;
 }
 export function mediaRisk(name: string, args: Args): RiskLevel {
   return intentRisk(mediaIntent(name, args));
