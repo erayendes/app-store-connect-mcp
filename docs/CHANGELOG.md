@@ -10,6 +10,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **Setup offers Mogut again when no AI app has it.** A `~/.mogut` folder left from an earlier install used to count as Mogut being installed: setup stopped offering it, and Heimdall's tips named Mogut tools the AI app could not call. Now Mogut counts only when an MCP config has it: your AI apps' own settings, or the open project's files such as `.mcp.json`.
+
 ### [3.6.3] — 2026-12-15
 
 - 🛡️ **Security fixes, with thanks to [anciltech](https://github.com/anciltech).** anciltech went through Heimdall's code with great care and reported four security issues to us privately, before telling anyone else. Each report came with clear steps to check it. We looked into all four and fixed them in this release. The details are in the [security advisory](https://github.com/erayendes/app-store-connect-mcp/security/advisories/GHSA-q25q-36fg-xc3v). Please update.
@@ -622,6 +624,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+- **Hiçbir yapay zeka uygulamasında Mogut yoksa setup onu yine öneriyor.** Eski bir kurulumdan kalan `~/.mogut` klasörü Mogut kurulu sayılıyordu: setup Mogut'u önermeyi bırakıyor, Heimdall'ın ipuçları da uygulamanın çağıramadığı Mogut araçlarını söylüyordu. Artık Mogut yalnızca bir MCP ayarında kayıtlıysa kurulu sayılıyor: yapay zeka uygulamalarınızın kendi ayarlarında ya da açık projenin `.mcp.json` gibi dosyalarında.
 
 ### [3.6.3] — 2026-12-15
 

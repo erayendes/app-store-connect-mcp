@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMogutHints, mogutInstalled, mogutTopic, MOGUT_SETUP } from '../src/core/mogut-hint.js';
@@ -34,14 +34,25 @@ describe('createMogutHints', () => {
     expect(installed('nothing__here', undefined, {})).toBeUndefined();
   });
 
-  it('counts Mogut as installed once its folder exists', () => {
-    const home = mkdtempSync(join(tmpdir(), 'mogut-home-'));
+  it('counts Mogut as installed only where an MCP client has it registered', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mogut-clients-'));
+    const file = (name: string, text: string) => {
+      writeFileSync(join(dir, name), text);
+      return join(dir, name);
+    };
     try {
-      expect(mogutInstalled({ HOME: home })).toBe(false);
-      mkdirSync(join(home, '.mogut'));
-      expect(mogutInstalled({ HOME: home })).toBe(true);
+      // A leftover ~/.mogut is not an install: nothing is registered.
+      mkdirSync(join(dir, '.mogut'));
+      const none = file('none.json', JSON.stringify({ mcpServers: { 'ASC-Core': { command: 'npx' } } }));
+      expect(mogutInstalled([none, join(dir, 'missing.json'), file('broken.json', '{')])).toBe(false);
+      // Claude Code keeps per-project servers inside ~/.claude.json.
+      expect(mogutInstalled([file('claude.json', JSON.stringify({ projects: { '/p': { mcpServers: { mogut: { command: 'npx', args: ['-y', 'mogut'] } } } } }))])).toBe(true);
+      expect(mogutInstalled([file('vscode.json', JSON.stringify({ servers: { mogut: { command: 'mogut' } } }))])).toBe(true);
+      expect(mogutInstalled([file('config.toml', '[mcp_servers.mogut]\ncommand = "npx"\n')])).toBe(true);
+      // The word alone, as a value, is not an entry.
+      expect(mogutInstalled([file('other.json', JSON.stringify({ note: 'mogut', mcpServers: {} }))])).toBe(false);
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });
