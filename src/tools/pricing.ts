@@ -677,7 +677,8 @@ async function resolvePricePoint(
   const { items } = await http.collect<any>(
     `/v1/subscriptions/${encodeURIComponent(subscriptionId)}/pricePoints`,
     { 'filter[territory]': territory.toUpperCase(), limit: 200 },
-    10
+    10,
+    (collected) => collected.some((p: any) => Number(p.attributes?.customerPrice) === target)
   );
   const points = items.map((p: any) => ({
     id: String(p.id),
@@ -1375,7 +1376,7 @@ async function subscriptionPricesInPlace(
 ): Promise<Set<string>> {
   const { items } = await http.collect<any>(
     `/v1/subscriptions/${encodeURIComponent(subId)}/prices`,
-    { include: 'territory,subscriptionPricePoint', limit: 200 },
+    { limit: 200 },
     10
   );
   const byTerritory = new Map<string, Array<{ start: string | null; point: string }>>();
@@ -1407,10 +1408,16 @@ async function findPricePoint(
   what: string
 ): Promise<PricePoint> {
   const target = Number(normalizePrice(price));
+  const query: Record<string, string | number> = {
+    'filter[territory]': territory,
+    limit: 200,
+    ...(path.endsWith('/appPricePoints') ? { 'fields[appPricePoints]': 'customerPrice' } : {}),
+  };
   const { items } = await http.collect<any>(
     path,
-    { 'filter[territory]': territory, limit: 200 },
-    10
+    query,
+    10,
+    (collected) => collected.some((p: any) => Number(p.attributes?.customerPrice) === target)
   );
   const points = items.map((p: any) => ({
     id: String(p.id),
@@ -1440,17 +1447,49 @@ async function resolveIap(
   /** A price write must not land on a near-miss: no substring fallback, and a name two IAPs share is refused. */
   exactOnly = false
 ): Promise<{ id: string; name: string; productId: string }> {
-  const { items, hasMore } = await http.collect<any>(
-    `/v1/apps/${encodeURIComponent(appId)}/inAppPurchasesV2`,
-    { limit: 200 },
-    5
-  );
-  const iaps = items.map((i: any) => ({
+  const basePath = `/v1/apps/${encodeURIComponent(appId)}/inAppPurchasesV2`;
+  const trimmed = wanted.trim();
+  const needle = trimmed.toLowerCase();
+  const mapIap = (i: any) => ({
     id: String(i.id),
     name: String(i.attributes?.name ?? ''),
     productId: String(i.attributes?.productId ?? ''),
-  }));
-  const needle = wanted.trim().toLowerCase();
+  });
+
+  if (trimmed) {
+    const byProductRes = await http.collect<any>(basePath, { 'filter[productId]': trimmed, limit: 200 }, 1);
+    const byProduct = byProductRes.items.map(mapIap).filter((i) => i.productId.toLowerCase() === needle);
+    if (byProduct.length === 1) return byProduct[0];
+    if (byProduct.length > 1) {
+      if (exactOnly) {
+        throw new AscApiError(
+          `"${wanted}" names ${byProduct.length} in-app purchases (${byProduct.map((i) => i.productId).join(', ')}); use the exact product ID.`,
+          0
+        );
+      }
+      return byProduct[0];
+    }
+
+    const byNameRes = await http.collect<any>(basePath, { 'filter[name]': trimmed, limit: 200 }, 1);
+    const byName = byNameRes.items.map(mapIap).filter((i) => i.name.toLowerCase() === needle);
+    if (byName.length === 1) return byName[0];
+    if (byName.length > 1) {
+      if (exactOnly) {
+        throw new AscApiError(
+          `"${wanted}" names ${byName.length} in-app purchases (${byName.map((i) => i.productId).join(', ')}); use the exact product ID.`,
+          0
+        );
+      }
+      return byName[0];
+    }
+  }
+
+  const { items, hasMore } = await http.collect<any>(
+    basePath,
+    { limit: 200 },
+    5
+  );
+  const iaps = items.map(mapIap);
   const exact = iaps.find((i) => i.productId.toLowerCase() === needle) ??
     iaps.find((i) => i.name.toLowerCase() === needle);
   if (hasMore && !exact) {
@@ -1650,7 +1689,7 @@ async function equalizePrice(
 
   const { items } = await ctx.http.collect<any>(
     `/v1/subscriptionPricePoints/${encodeURIComponent(anchor.id)}/equalizations`,
-    { include: 'territory', limit: 200 },
+    { limit: 200 },
     5
   );
   const derived = items
@@ -1906,7 +1945,7 @@ async function createOffer(args: Record<string, unknown>, ctx: PricingContext): 
     );
     const eq = await ctx.http.collect<any>(
       `/v1/subscriptionPricePoints/${encodeURIComponent(anchor.id)}/equalizations`,
-      { include: 'territory', limit: 200 },
+      { limit: 200 },
       5
     );
     if (eq.hasMore) throw new AscApiError('Apple returned more equalized prices than could be read; nothing was sent.', 0);
@@ -2066,7 +2105,7 @@ async function introductoryOffers(args: Record<string, unknown>, ctx: PricingCon
 
   const existing = await ctx.http.collect<any>(
     `/v1/subscriptions/${encodeURIComponent(sub.id)}/introductoryOffers`,
-    { include: 'territory,subscriptionPricePoint', limit: 200 },
+    { limit: 200 },
     10
   );
   if (existing.hasMore) {
