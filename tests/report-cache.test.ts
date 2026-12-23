@@ -4,7 +4,7 @@
  * finished period is cached, today's and last week's never are, and an Apple
  * error is never stored.
  */
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -23,28 +23,39 @@ describe('report cache', () => {
     expect(periodEnd('last month')).toBeUndefined();
   });
 
-  it('keeps a finished period and hands it back', () => {
+  it('keeps a finished period, returns the decompressed buffer, and hands it back', async () => {
     const e = env();
     const query = { 'filter[reportDate]': '2025-06', 'filter[frequency]': 'MONTHLY', 'filter[vendorNumber]': '1' };
-    cacheReport('A/K1@api', '/v1/salesReports', query, blob, e);
-    expect(cachedReport('A/K1@api', '/v1/salesReports', query, e)).toEqual(blob);
+    const decompressed = await cacheReport('A/K1@api', '/v1/salesReports', query, blob, e);
+    expect(decompressed?.toString('utf8')).toBe('Units\n1\n');
+    expect(await cachedReport('A/K1@api', '/v1/salesReports', query, e)).toEqual(blob);
     // A different vendor is a different report.
-    expect(cachedReport('A/K1@api', '/v1/salesReports', { ...query, 'filter[vendorNumber]': '2' }, e)).toBeUndefined();
+    expect(await cachedReport('A/K1@api', '/v1/salesReports', { ...query, 'filter[vendorNumber]': '2' }, e)).toBeUndefined();
     // Another key never reads it, even with the same vendor number.
-    expect(cachedReport('B/K2@api', '/v1/salesReports', query, e)).toBeUndefined();
+    expect(await cachedReport('B/K2@api', '/v1/salesReports', query, e)).toBeUndefined();
   });
 
-  it('never keeps a body that does not unzip', () => {
+  it('never keeps a body that does not unzip', async () => {
     const e = env();
     const query = { 'filter[reportDate]': '2025-06' };
-    cacheReport('A/K1@api', '/v1/salesReports', query, { base64: 'not gzip' }, e);
-    expect(cachedReport('A/K1@api', '/v1/salesReports', query, e)).toBeUndefined();
+    expect(await cacheReport('A/K1@api', '/v1/salesReports', query, { base64: 'not gzip' }, e)).toBeUndefined();
+    expect(await cachedReport('A/K1@api', '/v1/salesReports', query, e)).toBeUndefined();
   });
 
-  it('never keeps a period that may still change', () => {
+  it('never keeps a period that may still change', async () => {
     const e = env();
     const query = { 'filter[reportDate]': iso(Date.now() - 3 * 86_400_000), 'filter[frequency]': 'DAILY' };
-    cacheReport('A/K1@api', '/v1/salesReports', query, blob, e);
-    expect(cachedReport('A/K1@api', '/v1/salesReports', query, e)).toBeUndefined();
+    expect(await cacheReport('A/K1@api', '/v1/salesReports', query, blob, e)).toBeUndefined();
+    expect(await cachedReport('A/K1@api', '/v1/salesReports', query, e)).toBeUndefined();
+  });
+
+  it('returns undefined without throwing when disk I/O fails', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cache-file-'));
+    const blockingFile = join(dir, 'not-a-dir');
+    writeFileSync(blockingFile, 'occupied');
+    const e = { ASC_STATE_DIR: blockingFile } as NodeJS.ProcessEnv;
+    const query = { 'filter[reportDate]': '2025-06' };
+    expect(await cacheReport('A/K1@api', '/v1/salesReports', query, blob, e)).toBeUndefined();
+    expect(await cachedReport('A/K1@api', '/v1/salesReports', query, e)).toBeUndefined();
   });
 });

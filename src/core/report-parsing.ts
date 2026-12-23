@@ -15,8 +15,11 @@
  * operation name, and is fully testable on its own with no HTTP, no registry,
  * and no Apple involved.
  */
-import { gunzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gunzip as gunzipCb } from 'node:zlib';
 import type { McpToolDefinition } from './registry.js';
+
+const gunzip = promisify(gunzipCb);
 
 /** Dotted operation names this module knows how to augment. */
 export const REPORT_TABLE_OPERATIONS: ReadonlySet<string> = new Set([
@@ -101,11 +104,12 @@ export function augmentReportTableTool(
  *   isn't actually gzipped): returns the original blob plus a `parseError`
  *   string, rather than throwing. The data is never lost.
  */
-export function maybeParseReportTable(
+export async function maybeParseReportTable(
   opName: string,
   args: Record<string, unknown>,
-  result: unknown
-): unknown {
+  result: unknown,
+  decompressed?: Buffer
+): Promise<unknown> {
   if (!isReportTableOperation(opName)) return result;
   if (args.parse !== true) return result;
 
@@ -119,8 +123,8 @@ export function maybeParseReportTable(
   const maxRows = clampMaxRows(args.max_rows);
 
   try {
-    const gzipped = Buffer.from(blob.base64, 'base64');
-    const tsv = gunzipSync(gzipped).toString('utf-8');
+    const raw = decompressed ?? (await gunzip(Buffer.from(blob.base64, 'base64')));
+    const tsv = raw.toString('utf-8');
     return parseTsv(tsv, maxRows);
   } catch (err) {
     return {
@@ -138,8 +142,9 @@ export function maybeParseReportTable(
  * analytics macro caps and shapes its rows identically to the sales and
  * finance reports, instead of inventing a second row format.
  */
-export function parseGzippedTsv(gzipped: Buffer, maxRows?: number): ParsedReportTable {
-  return parseTsv(gunzipSync(gzipped).toString('utf-8'), clampMaxRows(maxRows));
+export async function parseGzippedTsv(gzipped: Buffer, maxRows?: number): Promise<ParsedReportTable> {
+  const raw = await gunzip(gzipped);
+  return parseTsv(raw.toString('utf-8'), clampMaxRows(maxRows));
 }
 
 function clampMaxRows(raw: unknown): number {
@@ -152,26 +157,81 @@ function parseTsv(tsv: string, maxRows: number): ParsedReportTable {
   // Apple's TSV reports sometimes carry a leading BOM and always end with a
   // trailing newline; neither should become part of the header row or count
   // as a blank data row.
-  const withoutBom = tsv.charCodeAt(0) === 0xfeff ? tsv.slice(1) : tsv;
-  const lines = withoutBom.split(/\r\n|\n|\r/).filter((line) => line.length > 0);
+  const len = tsv.length;
+  let pos = len > 0 && tsv.charCodeAt(0) === 0xfeff ? 1 : 0;
 
-  if (lines.length === 0) {
+  let headers: string[] | undefined;
+  const rows: Record<string, string>[] = [];
+  let totalRows = 0;
+
+  const hasCr = tsv.indexOf('\r', pos) !== -1;
+
+  if (!hasCr) {
+    while (pos < len) {
+      let end = tsv.indexOf('\n', pos);
+      if (end === -1) end = len;
+
+      if (end > pos) {
+        if (headers === undefined) {
+          headers = tsv.slice(pos, end).split('\t');
+        } else {
+          totalRows++;
+          if (rows.length < maxRows) {
+            const cells = tsv.slice(pos, end).split('\t');
+            const row: Record<string, string> = {};
+            for (let i = 0; i < headers.length; i++) {
+              row[headers[i]] = cells[i] ?? '';
+            }
+            rows.push(row);
+          }
+        }
+      }
+
+      pos = end + 1;
+    }
+  } else {
+    let nextLf = tsv.indexOf('\n', pos);
+    let nextCr = tsv.indexOf('\r', pos);
+
+    while (pos < len) {
+      if (nextLf !== -1 && nextLf < pos) nextLf = tsv.indexOf('\n', pos);
+      if (nextCr !== -1 && nextCr < pos) nextCr = tsv.indexOf('\r', pos);
+
+      const lfPos = nextLf === -1 ? len : nextLf;
+      const crPos = nextCr === -1 ? len : nextCr;
+      const end = lfPos < crPos ? lfPos : crPos;
+
+      if (end > pos) {
+        if (headers === undefined) {
+          headers = tsv.slice(pos, end).split('\t');
+        } else {
+          totalRows++;
+          if (rows.length < maxRows) {
+            const cells = tsv.slice(pos, end).split('\t');
+            const row: Record<string, string> = {};
+            for (let i = 0; i < headers.length; i++) {
+              row[headers[i]] = cells[i] ?? '';
+            }
+            rows.push(row);
+          }
+        }
+      }
+
+      if (end < len) {
+        if (end === crPos && lfPos === end + 1) {
+          pos = end + 2;
+        } else {
+          pos = end + 1;
+        }
+      } else {
+        pos = len;
+      }
+    }
+  }
+
+  if (headers === undefined) {
     return { headers: [], rows: [], totalRows: 0, truncated: false };
   }
 
-  const headers = lines[0].split('\t');
-  const dataLines = lines.slice(1);
-  const totalRows = dataLines.length;
-  const truncated = totalRows > maxRows;
-
-  const rows = dataLines.slice(0, maxRows).map((line) => {
-    const cells = line.split('\t');
-    const row: Record<string, string> = {};
-    headers.forEach((header, i) => {
-      row[header] = cells[i] ?? '';
-    });
-    return row;
-  });
-
-  return { headers, rows, totalRows, truncated };
+  return { headers, rows, totalRows, truncated: totalRows > maxRows };
 }

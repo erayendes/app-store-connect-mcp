@@ -9,8 +9,8 @@
  *
  * No network, no Apple: every fixture is a TSV built and gzipped in-test.
  */
-import { beforeEach, describe, it, expect } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -19,6 +19,7 @@ import { ToolRegistry, toMcpTool, toolNameFor } from '../src/core/registry.js';
 import {
   augmentReportTableTool,
   maybeParseReportTable,
+  parseGzippedTsv,
   REPORT_TABLE_OPERATIONS,
 } from '../src/core/report-parsing.js';
 
@@ -70,23 +71,23 @@ describe('report-parsing module (isolation, no HTTP/registry)', () => {
   });
 
   describe('maybeParseReportTable', () => {
-    it.each(REPORT_OPS)('passes the blob through byte-for-byte when parse is absent (%s)', (opName) => {
-      const result = maybeParseReportTable(opName, {}, BLOB);
+    it.each(REPORT_OPS)('passes the blob through byte-for-byte when parse is absent (%s)', async (opName) => {
+      const result = await maybeParseReportTable(opName, {}, BLOB);
       expect(result).toEqual(BLOB);
     });
 
-    it.each(REPORT_OPS)('passes the blob through byte-for-byte when parse is explicitly false (%s)', (opName) => {
-      const result = maybeParseReportTable(opName, { parse: false }, BLOB);
+    it.each(REPORT_OPS)('passes the blob through byte-for-byte when parse is explicitly false (%s)', async (opName) => {
+      const result = await maybeParseReportTable(opName, { parse: false }, BLOB);
       expect(result).toEqual(BLOB);
     });
 
-    it('is a no-op for an operation it does not own, even with parse: true', () => {
-      const result = maybeParseReportTable('apps.list', { parse: true }, BLOB);
+    it('is a no-op for an operation it does not own, even with parse: true', async () => {
+      const result = await maybeParseReportTable('apps.list', { parse: true }, BLOB);
       expect(result).toEqual(BLOB);
     });
 
-    it.each(REPORT_OPS)('decodes headers and rows when parse is true (%s)', (opName) => {
-      const result = maybeParseReportTable(opName, { parse: true }, BLOB) as any;
+    it.each(REPORT_OPS)('decodes headers and rows when parse is true (%s)', async (opName) => {
+      const result = (await maybeParseReportTable(opName, { parse: true }, BLOB)) as any;
       expect(result.headers).toEqual(SAMPLE_HEADERS);
       expect(result.totalRows).toBe(3);
       expect(result.truncated).toBe(false);
@@ -99,63 +100,66 @@ describe('report-parsing module (isolation, no HTTP/registry)', () => {
       expect(result.base64).toBeUndefined();
     });
 
-    it('defaults max_rows to 200 and reports truncation past it', () => {
+    it('defaults max_rows to 200 and reports truncation past it', async () => {
       const headers = ['SKU', 'Units'];
       const rows = Array.from({ length: 250 }, (_, i) => [`sku-${i}`, String(i)]);
       const blob = { contentType: 'application/a-gzip', base64: gzipTsv(headers, rows) };
 
-      const result = maybeParseReportTable('sales_reports.list', { parse: true }, blob) as any;
+      const result = (await maybeParseReportTable('sales_reports.list', { parse: true }, blob)) as any;
       expect(result.totalRows).toBe(250);
       expect(result.rows).toHaveLength(200);
       expect(result.truncated).toBe(true);
     });
 
-    it('honors a caller-supplied max_rows', () => {
+    it('honors a caller-supplied max_rows', async () => {
       const headers = ['SKU'];
       const rows = Array.from({ length: 10 }, (_, i) => [`sku-${i}`]);
       const blob = { contentType: 'application/a-gzip', base64: gzipTsv(headers, rows) };
 
-      const result = maybeParseReportTable(
+      const result = (await maybeParseReportTable(
         'finance_reports.list',
         { parse: true, max_rows: 3 },
         blob
-      ) as any;
+      )) as any;
       expect(result.totalRows).toBe(10);
       expect(result.rows).toHaveLength(3);
       expect(result.truncated).toBe(true);
       expect(result.rows.map((r: any) => r.SKU)).toEqual(['sku-0', 'sku-1', 'sku-2']);
     });
 
-    it('does not report truncation when every row fits', () => {
-      const result = maybeParseReportTable(
+    it('does not report truncation when every row fits', async () => {
+      const result = (await maybeParseReportTable(
         'sales_reports.list',
         { parse: true, max_rows: 1000 },
         BLOB
-      ) as any;
+      )) as any;
       expect(result.truncated).toBe(false);
       expect(result.totalRows).toBe(3);
     });
 
-    it('clamps max_rows to the hard cap of 1000', () => {
+    it('clamps max_rows to the hard cap of 1000', async () => {
       const headers = ['SKU'];
       const rows = Array.from({ length: 1500 }, (_, i) => [`sku-${i}`]);
       const blob = { contentType: 'application/a-gzip', base64: gzipTsv(headers, rows) };
 
-      const result = maybeParseReportTable(
+      const result = (await maybeParseReportTable(
         'sales_reports.list',
         { parse: true, max_rows: 999_999 },
         blob
-      ) as any;
+      )) as any;
       expect(result.rows).toHaveLength(1000);
       expect(result.totalRows).toBe(1500);
       expect(result.truncated).toBe(true);
     });
 
-    it('falls back to a blob + parseError on corrupt gzip instead of throwing', () => {
+    it('falls back to a blob + parseError on corrupt gzip instead of throwing', async () => {
       const notGzip = { contentType: 'application/a-gzip', base64: Buffer.from('not actually gzip').toString('base64') };
-      const result = maybeParseReportTable('sales_reports.list', { parse: true }, notGzip) as any;
+      const result = (await maybeParseReportTable('sales_reports.list', { parse: true }, notGzip)) as any;
 
-      expect(() => maybeParseReportTable('sales_reports.list', { parse: true }, notGzip)).not.toThrow();
+      await expect(maybeParseReportTable('sales_reports.list', { parse: true }, notGzip)).resolves.toMatchObject({
+        base64: notGzip.base64,
+        contentType: notGzip.contentType,
+      });
       expect(result.parseError).toMatch(/gunzip|decode/i);
       // The original data is never lost.
       expect(result.base64).toBe(notGzip.base64);
@@ -163,10 +167,69 @@ describe('report-parsing module (isolation, no HTTP/registry)', () => {
       expect(result.headers).toBeUndefined();
     });
 
-    it('passes an unexpected result shape through untouched (e.g. no base64 field)', () => {
+    it('passes an unexpected result shape through untouched (e.g. no base64 field)', async () => {
       const weird = { data: [] };
-      const result = maybeParseReportTable('sales_reports.list', { parse: true }, weird);
+      const result = await maybeParseReportTable('sales_reports.list', { parse: true }, weird);
       expect(result).toEqual(weird);
+    });
+
+    it('reuses a pre-decompressed Buffer without gunzipping base64 again', async () => {
+      const rawTsv = Buffer.from('SKU\tUnits\ncom.example.app\t42\n', 'utf-8');
+      // Deliberately invalid base64 gzip: succeeds only if decompressed is reused.
+      const blobWithUnreadableBase64 = { contentType: 'application/a-gzip', base64: 'not-gzip' };
+
+      const result = (await maybeParseReportTable(
+        'sales_reports.list',
+        { parse: true },
+        blobWithUnreadableBase64,
+        rawTsv
+      )) as any;
+
+      expect(result).toEqual({
+        headers: ['SKU', 'Units'],
+        rows: [{ SKU: 'com.example.app', Units: '42' }],
+        totalRows: 1,
+        truncated: false,
+      });
+    });
+
+    it('strips a leading UTF-8 BOM and handles CRLF, CR, blank lines, and missing trailing columns', async () => {
+      const rawTsv =
+        '\uFEFF\r\n' +
+        'SKU\tUnits\tProceeds\r\n' +
+        'sku-1\t10\t9.99\r' +
+        '\r\n' +
+        'sku-2\t5\n' +
+        '\n' +
+        'sku-3\t1\t0.99\r\n\r\n';
+      const blob = {
+        contentType: 'application/a-gzip',
+        base64: gzipSync(Buffer.from(rawTsv, 'utf-8')).toString('base64'),
+      };
+
+      const result = (await maybeParseReportTable(
+        'sales_reports.list',
+        { parse: true, max_rows: 2 },
+        blob
+      )) as any;
+
+      expect(result).toEqual({
+        headers: ['SKU', 'Units', 'Proceeds'],
+        rows: [
+          { SKU: 'sku-1', Units: '10', Proceeds: '9.99' },
+          { SKU: 'sku-2', Units: '5', Proceeds: '' },
+        ],
+        totalRows: 3,
+        truncated: true,
+      });
+    });
+
+    it('handles empty and header-only TSV payloads', async () => {
+      const empty = await parseGzippedTsv(gzipSync(Buffer.from('\uFEFF\r\n\n', 'utf-8')));
+      expect(empty).toEqual({ headers: [], rows: [], totalRows: 0, truncated: false });
+
+      const headerOnly = await parseGzippedTsv(gzipSync(Buffer.from('SKU\tUnits\r\n', 'utf-8')));
+      expect(headerOnly).toEqual({ headers: ['SKU', 'Units'], rows: [], totalRows: 0, truncated: false });
     });
   });
 });
@@ -261,6 +324,40 @@ describe('report-table tools wired into ToolRegistry', () => {
 
     expect(result.parseError).toBeDefined();
     expect(result.base64).toBe(corrupt.base64);
+  });
+
+  it('serves a finished period from cache on the second read and still parses cleanly', async () => {
+    const registry = new ToolRegistry({ operations: OPERATIONS.map((o) => o.name), readOnly: true });
+    const request = vi.fn(() => Promise.resolve({ ...BLOB }));
+    const http = { request };
+    const args = { ...REQUIRED_ARGS['finance_reports.list'], parse: true };
+
+    const first = (await registry.execute(toolNameFor({ name: 'finance_reports.list' }), args, http as never)) as any;
+    const second = (await registry.execute(toolNameFor({ name: 'finance_reports.list' }), args, http as never)) as any;
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(first).toEqual(second);
+    expect(first.totalRows).toBe(3);
+  });
+
+  it('still parses cleanly on cache miss when report cache disk I/O fails', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'report-ro-'));
+    const blockingFile = join(dir, 'not-a-dir');
+    writeFileSync(blockingFile, 'occupied');
+    process.env.ASC_STATE_DIR = blockingFile;
+
+    const registry = new ToolRegistry({ operations: OPERATIONS.map((o) => o.name), readOnly: true });
+    const http = { request: () => Promise.resolve({ ...BLOB }) };
+
+    const result = (await registry.execute(
+      toolNameFor({ name: 'finance_reports.list' }),
+      { ...REQUIRED_ARGS['finance_reports.list'], parse: true },
+      http as never
+    )) as any;
+
+    expect(result.headers).toEqual(SAMPLE_HEADERS);
+    expect(result.totalRows).toBe(3);
+    expect(result.parseError).toBeUndefined();
   });
 
   it('an unrelated tool never gains parse/max_rows in its schema', () => {

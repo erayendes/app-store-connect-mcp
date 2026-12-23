@@ -620,7 +620,7 @@ export class ToolRegistry {
         );
       }
       const paginated = await http.request(op.method, nextUrl, { accept: op.accept });
-      return maybeParseReportTable(op.name, args, paginated);
+      return await maybeParseReportTable(op.name, args, paginated);
     }
 
     const query: Query = {};
@@ -681,15 +681,16 @@ export class ToolRegistry {
 
     const report = isReportTableOperation(op.name);
     const account = String((http as { account?: string }).account ?? '');
-    let result = report ? cachedReport(account, path, query) : undefined;
+    let result = report ? await cachedReport(account, path, query) : undefined;
+    let decompressed: Buffer | undefined;
     if (result === undefined) {
       result = await http.request(op.method, path, {
         query: Object.keys(query).length ? query : undefined,
         body: op.hasBody ? args.body : undefined,
         accept: op.accept,
       });
-      if (report) cacheReport(account, path, query, result);
+      if (report) decompressed = await cacheReport(account, path, query, result);
     }
-    return maybeParseReportTable(op.name, args, result);
+    return await maybeParseReportTable(op.name, args, result, decompressed);
   }
 }

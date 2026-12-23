@@ -6,12 +6,14 @@
  * error, goes to Apple each time.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gunzip as gunzipCb } from 'node:zlib';
 import type { Query } from './http.js';
 import { stateDir } from './shared-config.js';
 
+const gunzip = promisify(gunzipCb);
 const FINAL_AFTER_MS = 14 * 86_400_000;
 
 /** The last day a report date covers: a day, a week starting that day, a month or a year. */
@@ -39,26 +41,42 @@ function file(account: string, path: string, query: Query, env: NodeJS.ProcessEn
   return join(stateDir(env), 'report-cache', `${key}.json`);
 }
 
-export function cachedReport(account: string, path: string, query: Query, env: NodeJS.ProcessEnv = process.env): unknown {
+export async function cachedReport(
+  account: string,
+  path: string,
+  query: Query,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<unknown> {
   const at = file(account, path, query, env);
   if (!at) return undefined;
   try {
-    return JSON.parse(readFileSync(at, 'utf8'));
+    return JSON.parse(await readFile(at, 'utf8'));
   } catch {
     return undefined;
   }
 }
 
-export function cacheReport(account: string, path: string, query: Query, result: unknown, env: NodeJS.ProcessEnv = process.env): void {
+export async function cacheReport(
+  account: string,
+  path: string,
+  query: Query,
+  result: unknown,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<Buffer | undefined> {
   const at = file(account, path, query, env);
-  if (!at || result === undefined) return;
+  if (!at || result === undefined) return undefined;
   try {
     // A body that does not unzip is not kept: it would be served as fact next time.
     const blob = (result as { base64?: unknown }).base64;
-    if (typeof blob === 'string') gunzipSync(Buffer.from(blob, 'base64'));
-    mkdirSync(join(stateDir(env), 'report-cache'), { recursive: true, mode: 0o700 });
-    writeFileSync(at, JSON.stringify(result), { mode: 0o600 });
+    let decompressed: Buffer | undefined;
+    if (typeof blob === 'string') {
+      decompressed = await gunzip(Buffer.from(blob, 'base64'));
+    }
+    await mkdir(join(stateDir(env), 'report-cache'), { recursive: true, mode: 0o700 });
+    await writeFile(at, JSON.stringify(result), { mode: 0o600 });
+    return decompressed;
   } catch {
     // A cache that cannot be written only costs the next read a request.
+    return undefined;
   }
 }

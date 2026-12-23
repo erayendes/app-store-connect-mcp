@@ -272,7 +272,7 @@ export async function executeAnalyticsTool(
     const url = seg?.data?.attributes?.url;
     if (!url) continue;
     const bytes = await ctx.http.downloadAsset(String(url));
-    tables.push(parseGzippedTsv(bytes, maxRows));
+    tables.push(await parseGzippedTsv(bytes, maxRows));
   }
   if (!tables.length) {
     throw new AscApiError(
