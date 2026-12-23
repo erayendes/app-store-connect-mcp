@@ -23,11 +23,12 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   --bg: #ffffff;
   --bg-subtle: #fbfbfc;
   --bg-muted: #f5f5f6;
-  --bg-inset: #f7f7f8;
+  --bg-inset: #f2f2f5;
   --bg-hover: #f2f2f4;
   --bg-active: #ececef;
   --border: #eaeaec;
   --border-strong: #dcdce0;
+  --border-control: #767680;
 
   /* text */
   --fg: #18181b;
@@ -41,7 +42,7 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   --accent-fg: #ffffff;
   --accent-tint: #f4f4f5;
   --accent-tint-border: #e2e2e6;
-  --accent-ring: rgba(24, 24, 27, 0.16);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
   /* status — bare colour + bg + border */
   --green: #157a52;
@@ -116,11 +117,12 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   --bg: #0a0a0b;
   --bg-subtle: #0e0e10;
   --bg-muted: #161618;
-  --bg-inset: #121214;
+  --bg-inset: #18181c;
   --bg-hover: #1a1a1d;
   --bg-active: #212126;
   --border: #2a2a30;
   --border-strong: #3a3a42;
+  --border-control: #73737e;
 
   --fg: #ededef;
   --fg-secondary: #9c9ca5;
@@ -133,7 +135,6 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
   --accent-fg: #0a0a0b;
   --accent-tint: #1c1c20;
   --accent-tint-border: #2a2a30;
-  --accent-ring: rgba(237, 237, 239, 0.16);
 
   --green: #46c08a;
   --green-bg: #10231b;
@@ -169,11 +170,12 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
     --bg: #0a0a0b;
     --bg-subtle: #0e0e10;
     --bg-muted: #161618;
-    --bg-inset: #121214;
+    --bg-inset: #18181c;
     --bg-hover: #1a1a1d;
     --bg-active: #212126;
     --border: #2a2a30;
     --border-strong: #3a3a42;
+    --border-control: #73737e;
 
     --fg: #ededef;
     --fg-secondary: #9c9ca5;
@@ -186,7 +188,6 @@ export const DESIGN_TOKENS = `/* Kortext design tokens + base controls — lifte
     --accent-fg: #0a0a0b;
     --accent-tint: #1c1c20;
     --accent-tint-border: #2a2a30;
-    --accent-ring: rgba(237, 237, 239, 0.16);
 
     --green: #46c08a;
     --green-bg: #10231b;
@@ -301,8 +302,9 @@ body {
     color var(--speed) var(--ease);
 }
 .btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
 }
 .btn .ic {
   width: 14px;
@@ -331,12 +333,12 @@ body {
 .btn-secondary {
   background: var(--bg);
   color: var(--fg);
-  border-color: var(--border-strong);
+  border-color: var(--border-control);
   box-shadow: var(--shadow-xs);
 }
 .btn-secondary:hover {
   background: var(--bg-active);
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .btn-success {
   background: var(--green-bg);
@@ -410,8 +412,8 @@ body {
   font-weight: 500;
   line-height: 1;
   color: var(--fg);
-  background-color: var(--bg);
-  border: 1px solid var(--border-strong);
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-control);
   border-radius: var(--r-md);
   cursor: pointer;
   appearance: none;
@@ -426,11 +428,12 @@ body {
 }
 .select:hover {
   background-color: var(--bg-active);
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .select:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
   border-color: var(--accent);
 }
 .select[disabled] {
@@ -469,6 +472,11 @@ body {
   color: var(--fg);
   box-shadow: var(--shadow-xs);
 }
+.seg button:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
 /* Inputs */
 .input {
   height: var(--control-h);
@@ -476,10 +484,9 @@ body {
   padding: 0 10px;
   font-size: var(--fs-body);
   color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-control);
   border-radius: var(--r-md);
-  outline: none;
   font-family: inherit;
   transition:
     border-color var(--speed) var(--ease),
@@ -489,11 +496,16 @@ body {
   color: var(--fg-faint);
 }
 .input:hover {
-  border-color: var(--border-hover);
+  border-color: var(--fg-secondary);
 }
 .input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.input:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 .input:disabled {
   opacity: 0.5;
@@ -517,12 +529,19 @@ body {
   width: 16px;
   height: 16px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
+  border: 1px solid var(--border-control);
+  background: var(--bg-inset);
   flex: none;
   transition:
     background var(--speed) var(--ease),
-    border-color var(--speed) var(--ease);
+    border-color var(--speed) var(--ease),
+    box-shadow var(--speed) var(--ease);
+}
+.kx-req-check:focus-visible,
+.kx-task-box:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
 }
 .kx-req-check:checked,
 .kx-task-box:checked {

@@ -41,4 +41,18 @@ describe('the audit page', () => {
     if (process.platform !== 'win32') expect(statSync(path).mode & 0o777).toBe(0o600);
     vi.restoreAllMocks();
   });
+
+  it('embeds compliant inset control surfaces and dual-ring focus-visible styles without outline: none', () => {
+    const page = renderAuditPage([entry()]);
+    const start = page.indexOf('<style>') + '<style>'.length;
+    const css = page.slice(start, page.indexOf('</style>', start));
+    expect(css).toContain('--bg-inset: #f2f2f5;');
+    expect(css).toContain('--border-control: #767680;');
+    expect(css).toContain('--bg-inset: #18181c;');
+    expect(css).toContain('--border-control: #73737e;');
+    expect(css).toContain('--focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);');
+    expect(css).toContain('.input:focus-visible');
+    expect(css).toContain('outline: 2px solid transparent;');
+    expect(css).not.toMatch(/outline:\s*none/);
+  });
 });

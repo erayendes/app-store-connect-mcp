@@ -205,6 +205,34 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("scope() !== 'user'");
     expect(SETUP_PAGE).toContain("'Choose where Heimdall should go.'");
   });
+
+  it('defines compliant inset surfaces, control borders, and dual-ring focus-visible styles without outline: none', () => {
+    const start = SETUP_PAGE.indexOf('<style>') + '<style>'.length;
+    const css = SETUP_PAGE.slice(start, SETUP_PAGE.indexOf('</style>', start));
+    expect(css).toContain('--bg-inset: #f2f2f5;');
+    expect(css).toContain('--border-control: #767680;');
+    expect(css).toContain('--bg-inset: #18181c;');
+    expect(css).toContain('--border-control: #73737e;');
+    expect(css).toContain('--focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);');
+    expect(css).not.toMatch(/outline:\s*none/);
+    for (const selector of [
+      '.btn:focus-visible',
+      '.select:focus-visible',
+      '.input:focus-visible',
+      '.kx-req-check:focus-visible',
+      '.kx-task-box:focus-visible',
+      '.drop:focus-visible',
+      '.stepback:focus-visible',
+      '.pf:focus-visible',
+      '.tab:focus-visible',
+      '.copy:focus-visible',
+      '.help-link:focus-visible',
+    ]) {
+      expect(css).toContain(selector);
+    }
+    expect(css).toContain('outline: 2px solid transparent;');
+    expect(css).toContain('outline-offset: 2px;');
+  });
 });
 
 describe('setup --web, registration confirmation', () => {
