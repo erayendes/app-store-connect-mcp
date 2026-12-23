@@ -205,6 +205,155 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain("scope() !== 'user'");
     expect(SETUP_PAGE).toContain("'Choose where Heimdall should go.'");
   });
+
+  it('adds inline role="status" and aria-live="polite" to status containers and copy status', () => {
+    expect(SETUP_PAGE).toMatch(/<p id="reuseMsg" class="msg" role="status" aria-live="polite"><\/p>/);
+    expect(SETUP_PAGE).toMatch(/<p id="mogutHint" class="msg" role="status" aria-live="polite"><\/p>/);
+    expect(SETUP_PAGE).toMatch(/<span id="vmsg" class="msg" role="status" aria-live="polite"><\/span>/);
+    expect(SETUP_PAGE).toMatch(/<p id="fitMsg" class="msg" role="status" aria-live="polite"><\/p>/);
+    expect(SETUP_PAGE).toMatch(/<button class="btn btn-link-primary hidden" id="copy">Copy<\/button>\s*<span id="copyStatus" class="sr-only" role="status" aria-live="polite"><\/span>/);
+  });
+
+  it('switches setMsg to role="alert" for bad verification errors and restores role="status" otherwise', () => {
+    const start = SETUP_PAGE.indexOf('function setMsg(id, text, kind)');
+    const end = SETUP_PAGE.indexOf('function updateKeyNeeds()', start);
+    const setMsgSrc = SETUP_PAGE.slice(start, end);
+    const attrs: Record<string, string> = {};
+    let focused = false;
+    const node = {
+      textContent: '',
+      className: '',
+      setAttribute: (k: string, v: string) => { attrs[k] = v; },
+      focus: () => { focused = true; },
+    };
+    const run = (text: string, kind?: string) =>
+      runInNewContext(`${setMsgSrc}\nsetMsg('vmsg', text, kind);`, { $: () => node, text, kind });
+
+    run('Checking with Apple…');
+    expect(attrs).toEqual({ role: 'status', 'aria-live': 'polite' });
+    expect(node.textContent).toBe('Checking with Apple…');
+    expect(focused).toBe(false);
+
+    run('Apple rejected this key.', 'bad');
+    expect(attrs).toEqual({ role: 'alert', 'aria-live': 'assertive' });
+    expect(node.textContent).toBe('Apple rejected this key.');
+    expect(node.className).toBe('msg bad');
+    expect(focused).toBe(false);
+
+    run('✓ Apple accepted the key.', 'ok');
+    expect(attrs).toEqual({ role: 'status', 'aria-live': 'polite' });
+    expect(node.className).toBe('msg ok');
+    expect(focused).toBe(false);
+  });
+
+  it('focusFirstControl skips h2 [data-back], hidden, disabled, and locked controls and focuses with preventScroll', () => {
+    const start = SETUP_PAGE.indexOf('function isVisible(node)');
+    const end = SETUP_PAGE.indexOf('function go(n)', start);
+    const helperSrc = SETUP_PAGE.slice(start, end);
+
+    const makeNode = (opts: {
+      id: string;
+      dataBack?: boolean;
+      inH2?: boolean;
+      disabled?: boolean;
+      locked?: boolean;
+      hidden?: boolean;
+      type?: string;
+      hiddenAncestor?: boolean;
+      display?: string;
+    }) => {
+      const focusCalls: unknown[] = [];
+      return {
+        id: opts.id,
+        disabled: Boolean(opts.disabled),
+        hidden: Boolean(opts.hidden),
+        type: opts.type || '',
+        focusCalls,
+        hasAttribute: (name: string) => name === 'data-back' && Boolean(opts.dataBack),
+        getAttribute: () => null,
+        classList: { contains: (c: string) => c === 'locked' && Boolean(opts.locked) },
+        closest: (sel: string) => {
+          if (sel === 'h2') return opts.inH2 ? {} : null;
+          if (sel.includes('.hidden')) return opts.hiddenAncestor ? {} : null;
+          return null;
+        },
+        focus: (arg?: unknown) => { focusCalls.push(arg); },
+        _display: opts.display || 'block',
+      };
+    };
+
+    const backBtn = makeNode({ id: 'back', dataBack: true, inH2: true });
+    const hiddenInput = makeNode({ id: 'hiddenInput', hiddenAncestor: true });
+    const disabledBtn = makeNode({ id: 'disabledBtn', disabled: true });
+    const lockedDrop = makeNode({ id: 'drop', locked: true });
+    const displayNone = makeNode({ id: 'none', display: 'none' });
+    const firstValid = makeNode({ id: 'firstValid' });
+    const secondValid = makeNode({ id: 'secondValid' });
+
+    const section = {
+      querySelectorAll: () => [backBtn, hiddenInput, disabledBtn, lockedDrop, displayNone, firstValid, secondValid],
+    };
+    const focused = runInNewContext(`${helperSrc}\nfocusFirstControl(section);`, {
+      section,
+      window: { getComputedStyle: (n: any) => ({ display: n._display, visibility: 'visible' }) },
+    }) as any;
+
+    expect(focused.id).toBe('firstValid');
+    expect(firstValid.focusCalls).toEqual([{ preventScroll: true }]);
+    expect(backBtn.focusCalls).toEqual([]);
+    expect(secondValid.focusCalls).toEqual([]);
+  });
+
+  it('copyText updates its inline role="status" element without moving focus', async () => {
+    const start = SETUP_PAGE.indexOf('function copyText(button, text, statusEl)');
+    const end = SETUP_PAGE.indexOf('function chip(text)', start);
+    const copySrc = SETUP_PAGE.slice(start, end);
+
+    const attrs: Record<string, string> = {};
+    let buttonFocused = false;
+    let statusFocused = false;
+    let scheduled: (() => void) | undefined;
+    const status = {
+      textContent: '',
+      getAttribute: (k: string) => (k === 'role' ? 'status' : null),
+      focus: () => { statusFocused = true; },
+    };
+    const button = {
+      textContent: 'Copy',
+      copyTimer: 0,
+      nextElementSibling: status,
+      getAttribute: (k: string) => attrs[k] || null,
+      setAttribute: (k: string, v: string) => { attrs[k] = v; },
+      focus: () => { buttonFocused = true; },
+    };
+    let copied = '';
+    runInNewContext(`${copySrc}\ncopyText(button, 'Check my connection.', status);`, {
+      button,
+      status,
+      navigator: { clipboard: { writeText: (t: string) => { copied = t; return Promise.resolve(); } } },
+      clearTimeout: () => {},
+      setTimeout: (fn: () => void) => { scheduled = fn; return 1; },
+    });
+    await Promise.resolve();
+
+    expect(copied).toBe('Check my connection.');
+    expect(button.textContent).toBe('Copied');
+    expect(status.textContent).toBe('Copied to clipboard');
+    expect(buttonFocused).toBe(false);
+    expect(statusFocused).toBe(false);
+
+    scheduled?.();
+    expect(button.textContent).toBe('Copy');
+    expect(status.textContent).toBe('');
+  });
+
+  it('wires go(n), #adminHelp, #cancel, expired-link, and chip for focus and inline status', () => {
+    expect(SETUP_PAGE).toContain("focusFirstControl($('s' + n));");
+    expect(SETUP_PAGE).toContain("copy.focus({ preventScroll: true });");
+    expect(SETUP_PAGE).toContain("main.setAttribute('tabindex', '-1');");
+    expect(SETUP_PAGE).toContain("main.focus({ preventScroll: true });");
+    expect(SETUP_PAGE).toContain("wrap.append(el('span', 'q', text), button, status);");
+  });
 });
 
 describe('setup --web, registration confirmation', () => {

@@ -148,6 +148,7 @@ pre.out { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-i
   padding: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-label); margin: var(--sp-3) 0 0; }
 a { color: var(--fg); }
 .hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 </style>
 </head>
 <body>
@@ -205,7 +206,7 @@ a { color: var(--fg); }
       <button type="button" class="btn btn-link-primary" id="adminHelp">I don’t have an API key / I am not an Admin</button>
       <div id="reuseBox" class="saved hidden">
         <div>Using your saved key: <span class="mono" id="savedKey"></span><span id="savedRole" class="role-tag"></span></div>
-        <p id="reuseMsg" class="msg"></p>
+        <p id="reuseMsg" class="msg" role="status" aria-live="polite"></p>
         <div class="row reuse-actions">
           <button class="btn btn-link-primary" id="reuseNo">Use a new key instead</button>
         </div>
@@ -213,7 +214,7 @@ a { color: var(--fg); }
       <div id="keyBox" class="saved hidden">
         <div id="mogutBox" class="hidden">
           <div>Mogut already has a key: <span class="mono" id="mogutKey"></span></div>
-          <p id="mogutHint" class="msg"></p>
+          <p id="mogutHint" class="msg" role="status" aria-live="polite"></p>
           <div class="row reuse-actions"><button class="btn btn-secondary" id="useMogut">Use Mogut’s key</button></div>
         </div>
         <div class="field-row">
@@ -239,8 +240,8 @@ a { color: var(--fg); }
         <textarea class="input help hidden" id="pem" placeholder="Only if you can't use the file: -----BEGIN PRIVATE KEY-----" spellcheck="false"></textarea>
         <div class="drop" id="drop" tabindex="0">Drop the .p8 file here, or click to choose it</div>
         <input type="file" id="file" accept=".p8" class="hidden">
-        <div class="row"><button class="btn btn-secondary" id="verify">Check with Apple</button><button class="btn btn-link-primary hidden" id="backToSaved">Use the saved key instead</button><span id="vmsg" class="msg"></span></div>
-        <p id="fitMsg" class="msg"></p>
+        <div class="row"><button class="btn btn-secondary" id="verify">Check with Apple</button><button class="btn btn-link-primary hidden" id="backToSaved">Use the saved key instead</button><span id="vmsg" class="msg" role="status" aria-live="polite"></span></div>
+        <p id="fitMsg" class="msg" role="status" aria-live="polite"></p>
       </div>
     </div>
 
@@ -292,6 +293,7 @@ a { color: var(--fg); }
     <div class="copywrap">
       <pre id="out" class="out hidden"></pre>
       <button class="btn btn-link-primary hidden" id="copy">Copy</button>
+      <span id="copyStatus" class="sr-only" role="status" aria-live="polite"></span>
     </div>
     <div class="next"><b>What’s next</b><ol id="nextSteps"></ol></div>
     <div class="next tips"><b>Tips</b><ul id="tips"></ul></div>
@@ -327,7 +329,18 @@ a { color: var(--fg); }
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function check() { var b = el('input', 'kx-req-check'); b.type = 'checkbox'; return b; }
-  function setMsg(id, text, kind) { var m = $(id); m.textContent = text; m.className = 'msg ' + (kind || ''); }
+  function setMsg(id, text, kind) {
+    var m = $(id);
+    if (kind === 'bad') {
+      m.setAttribute('role', 'alert');
+      m.setAttribute('aria-live', 'assertive');
+    } else {
+      m.setAttribute('role', 'status');
+      m.setAttribute('aria-live', 'polite');
+    }
+    m.textContent = text;
+    m.className = 'msg ' + (kind || '');
+  }
   function updateKeyNeeds() {
     var picked = leaves(allPicks());
     var need = $('need'); need.replaceChildren();
@@ -798,6 +811,28 @@ a { color: var(--fg); }
       msg.classList.toggle('warn', Boolean(text));
     }
   }
+  function isVisible(node) {
+    if (!node || node.hidden || node.type === 'hidden') return false;
+    if (node.closest && node.closest('.hidden, [hidden], [inert]')) return false;
+    if (typeof window !== 'undefined' && window.getComputedStyle) {
+      const style = window.getComputedStyle(node);
+      if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+    }
+    return true;
+  }
+  function focusFirstControl(section) {
+    if (!section) return null;
+    const controls = section.querySelectorAll('input, textarea, button, a[href], [tabindex="0"]');
+    for (let i = 0; i < controls.length; i++) {
+      const node = controls[i];
+      if (node.hasAttribute('data-back') && node.closest && node.closest('h2')) continue;
+      if (node.disabled || node.getAttribute('aria-disabled') === 'true' || (node.classList && node.classList.contains('locked'))) continue;
+      if (!isVisible(node)) continue;
+      node.focus({ preventScroll: true });
+      return node;
+    }
+    return null;
+  }
   function go(n) {
     step = n;
     for (let i = 1; i <= 5; i++) $('s' + i).classList.toggle('hidden', i !== n);
@@ -808,6 +843,7 @@ a { color: var(--fg); }
     showDesktopNote();
     invalidatePlan();
     window.scrollTo(0, 0);
+    focusFirstControl($('s' + n));
     track('setup_step_viewed', { step: 's' + n });
   }
   document.querySelectorAll('[data-next]').forEach(function (button) {
@@ -963,20 +999,30 @@ a { color: var(--fg); }
     $('unchanged').textContent = unchanged.length ? 'No change in ' + unchanged.join(', ') + '.' : '';
   }
 
-  function copyText(button, text) {
+  function copyText(button, text, statusEl) {
     const label = button.getAttribute('data-copy-label') || button.textContent;
+    const status = statusEl || (button.nextElementSibling && button.nextElementSibling.getAttribute('role') === 'status' ? button.nextElementSibling : null);
     button.setAttribute('data-copy-label', label);
     navigator.clipboard.writeText(text).then(function () {
       clearTimeout(button.copyTimer);
       button.textContent = 'Copied';
-      button.copyTimer = setTimeout(function () { button.textContent = label; }, 1500);
+      if (status) {
+        status.textContent = '';
+        status.textContent = 'Copied to clipboard';
+      }
+      button.copyTimer = setTimeout(function () {
+        button.textContent = label;
+        if (status) status.textContent = '';
+      }, 1500);
     });
   }
   function chip(text) {
-    const wrap = el('span', 'qwrap'), button = el('button', 'copy', 'Copy');
+    const wrap = el('span', 'qwrap'), button = el('button', 'copy', 'Copy'), status = el('span', 'sr-only');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
     button.type = 'button';
-    button.onclick = function () { copyText(button, text); };
-    wrap.append(el('span', 'q', text), button);
+    button.onclick = function () { copyText(button, text, status); };
+    wrap.append(el('span', 'q', text), button, status);
     return wrap;
   }
   function showDone(r, here) {
@@ -1056,18 +1102,24 @@ a { color: var(--fg); }
       say(e.message);
     });
   };
-  $('copy').onclick = function () { copyText(this, $('out').textContent); };
+  $('copy').onclick = function () { copyText(this, $('out').textContent, $('copyStatus')); };
 
   $('adminHelp').onclick = function () {
     this.disabled = true;
     call('admin-help', Object.assign(selection(), event('setup_abandoned', { reason: 'admin_help', step: 's' + step }))).then(function (r) {
       finished = true;
       const main = document.querySelector('main'), copy = el('button', 'btn btn-secondary', 'Copy message');
-      copy.onclick = function () { copyText(copy, r.message); };
+      const copyStatus = el('span', 'sr-only');
+      copyStatus.setAttribute('role', 'status');
+      copyStatus.setAttribute('aria-live', 'polite');
+      copy.onclick = function () { copyText(copy, r.message, copyStatus); };
+      const actions = el('div', 'row');
+      actions.append(copy, copyStatus);
       main.replaceChildren(
         el('h2', '', 'Send this message to your App Store Connect admin'),
-        el('pre', 'out', r.message), copy,
+        el('pre', 'out', r.message), actions,
         el('p', '', 'Setup stopped. Nothing was changed. Run setup again when the key is ready.'));
+      copy.focus({ preventScroll: true });
     }).catch(function (e) {
       if (finished) return;
       stepMessage(e.message);
@@ -1076,11 +1128,14 @@ a { color: var(--fg); }
   };
   $('cancel').onclick = function () {
     finished = true;
-    document.querySelector('main').inert = true;
+    const main = document.querySelector('main');
+    main.inert = true;
     function end() {
-      document.querySelector('main').textContent = 'Setup cancelled. Nothing was changed. To start again, run ' +
+      main.textContent = 'Setup cancelled. Nothing was changed. To start again, run ' +
         ((state && state.setupCommand) || 'npx -y ${PACKAGE} setup') + ' --web in your terminal; it prints a new link.';
-      document.querySelector('main').inert = false;
+      main.inert = false;
+      main.setAttribute('tabindex', '-1');
+      main.focus({ preventScroll: true });
     }
     call('cancel', event('setup_abandoned', { reason: 'cancel', step: 's' + step })).then(end, end);
   };
@@ -1142,7 +1197,10 @@ a { color: var(--fg); }
     track('setup_step_viewed', { step: 's1' });
   }).catch(function (e) {
     if (finished) return;
-    document.querySelector('main').textContent = 'This link has expired or is invalid. To start again, run npx -y ${PACKAGE} setup --web in your terminal. (' + e.message + ')';
+    const main = document.querySelector('main');
+    main.textContent = 'This link has expired or is invalid. To start again, run npx -y ${PACKAGE} setup --web in your terminal. (' + e.message + ')';
+    main.setAttribute('tabindex', '-1');
+    main.focus({ preventScroll: true });
   });
 })();
 </script>
