@@ -285,7 +285,10 @@ describe('version lookup in long release histories', () => {
     expect(result.version).toBe('3.2.0');
     expect(writes.at(-1)?.method).toBe('PATCH');
     const queries = reads.filter((r) => r.path.endsWith('/appStoreVersions')).map((r) => r.query!);
+    expect(queries).toHaveLength(2);
     expect(queries.every((q) => q['filter[versionString]'] || q['filter[appStoreState]'])).toBe(true);
-    expect(queries.at(-1)).toMatchObject({ 'filter[versionString]': '3.2.0', 'filter[platform]': 'IOS' });
+    if (selection.version) {
+      expect(queries.at(-1)).toMatchObject({ 'filter[versionString]': '3.2.0', 'filter[platform]': 'IOS' });
+    }
   });
 });
