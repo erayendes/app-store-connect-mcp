@@ -561,4 +561,303 @@ describe('media resolution, confirmation and file safety', () => {
     expect(http.post).not.toHaveBeenCalled();
     await expect(executeMediaTool('media__arrange', { ...pageArgs('version'), action: 'place', asset_ids: ['vid'], placement_type: 'APP_SCREENSHOT' }, context(http))).rejects.toThrow(/requires a image/);
   });
+  it('shows the canonical realpath and byte size in upload previews and dialogs', async () => {
+    const linked = join(dir, 'alias.png');
+    await fs.symlink(file, linked);
+    const canonical = await fs.realpath(file);
+    const http = fakeHttp();
+
+    const pagePreview = await buildMediaPreview('media__upload', { ...uploadArgs(), file_path: linked }, http as any);
+    expect(pagePreview.message).toContain(`${canonical} (new image, ${PNG.length} bytes)`);
+    expect(pagePreview.dialog.body).toContain(canonical);
+    expect(pagePreview.dialog.body).toContain(`${PNG.length} bytes`);
+
+    const second = join(dir, 'second.png');
+    await fs.writeFile(second, PNG);
+    const canonicalSecond = await fs.realpath(second);
+    const { file_path: _fp, ...batchBase } = uploadArgs();
+    const batch = await buildMediaPreview('media__upload', { ...batchBase, file_paths: [linked, second] }, http as any);
+    expect(batch.message).toContain(`${canonical} (new image, ${PNG.length} bytes)`);
+    expect(batch.message).toContain(`${canonicalSecond} (new image, ${PNG.length} bytes)`);
+    expect(batch.dialog.body).toContain(canonical);
+    expect(batch.dialog.body).toContain(canonicalSecond);
+
+    const fileHttpMock = {
+      get: vi.fn(async (path: string) => {
+        if (path === '/v1/apps') return { data: [{ id: 'app', attributes: { name: 'Example', bundleId: 'example.app' } }] };
+        if (path === '/v1/appStoreReviewDetails/rev-1') return { data: { id: 'rev-1', attributes: {}, relationships: { appStoreVersion: link('v1') } } };
+        if (path === '/v1/appStoreVersions/v1') return { data: { id: 'v1', attributes: { versionString: '3.0', platform: 'IOS' }, relationships: { app: link('app') } } };
+        if (path === '/v1/appStoreReviewDetails/rev-1/appStoreReviewAttachments') return { data: [] };
+        throw new Error(`Unexpected GET ${path}`);
+      }),
+      post: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+      uploadAssetPart: vi.fn(),
+    };
+    const note = join(dir, 'notes.txt');
+    await fs.writeFile(note, 'review attachment payload');
+    const noteLink = join(dir, 'notes-link.txt');
+    await fs.symlink(note, noteLink);
+    const canonicalNote = await fs.realpath(note);
+    const filePreview = await buildMediaPreview('media__upload', { app: 'Example', target: 'app_review_attachment', page_id: 'rev-1', file_path: noteLink }, fileHttpMock as any);
+    expect(filePreview.message).toContain(`New file:   ${canonicalNote} (25 bytes)`);
+    expect(filePreview.dialog.body).toContain(`New file: ${canonicalNote} (25 bytes,`);
+  });
+  it('blocks restricted credential paths and configured private keys directly and via symlinks', async () => {
+    const http = fakeHttp();
+    const restrictedDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-config-'));
+    const savedConfigDir = process.env.ASC_CONFIG_DIR;
+    try {
+      process.env.ASC_CONFIG_DIR = restrictedDir;
+      const secretInConfig = join(restrictedDir, 'config.json');
+      await fs.writeFile(secretInConfig, PNG);
+      const linkToConfig = join(dir, 'escape-config.png');
+      await fs.symlink(secretInConfig, linkToConfig);
+
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: secretInConfig }, context(http))).rejects.toThrow(/restricted credential or config directory/);
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: linkToConfig }, context(http))).rejects.toThrow(/restricted credential or config directory/);
+
+      const keyFile = join(dir, 'AuthKey_TEST.p8');
+      await fs.writeFile(keyFile, PNG);
+      const linkToKey = join(dir, 'escape-key.png');
+      await fs.symlink(keyFile, linkToKey);
+
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: keyFile }, context(http, { uploadPolicy: { privateKeyPath: keyFile } }))).rejects.toThrow(/configured private key/);
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: linkToKey }, context(http, { uploadPolicy: { privateKeyPath: keyFile } }))).rejects.toThrow(/configured private key/);
+      expect(http.get).not.toHaveBeenCalled();
+      expect(http.post).not.toHaveBeenCalled();
+    } finally {
+      if (savedConfigDir === undefined) delete process.env.ASC_CONFIG_DIR;
+      else process.env.ASC_CONFIG_DIR = savedConfigDir;
+      await fs.rm(restrictedDir, { recursive: true, force: true });
+    }
+  });
+  it('enforces ASC_UPLOAD_DIR allowlist with canonical realpath prefix checks', async () => {
+    const allowedDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-allowed-'));
+    const outsideDir = await fs.mkdtemp(join(tmpdir(), 'heimdall-outside-'));
+    try {
+      const okFile = join(allowedDir, 'ok.png');
+      const outsideFile = join(outsideDir, 'outside.png');
+      const escapeLink = join(allowedDir, 'escape.png');
+      await fs.writeFile(okFile, PNG);
+      await fs.writeFile(outsideFile, PNG);
+      await fs.symlink(outsideFile, escapeLink);
+
+      const http = fakeHttp();
+      const policy = { allowedDirs: [allowedDir] };
+      const okRes: any = await executeMediaTool('media__upload', { ...uploadArgs(), file_path: okFile }, context(http, { uploadPolicy: policy }));
+      expect(okRes.ok).toBe(true);
+
+      const blockedHttp = fakeHttp();
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: outsideFile }, context(blockedHttp, { uploadPolicy: policy }))).rejects.toThrow(/outside ASC_UPLOAD_DIR/);
+      await expect(executeMediaTool('media__upload', { ...uploadArgs(), file_path: escapeLink }, context(blockedHttp, { uploadPolicy: policy }))).rejects.toThrow(/outside ASC_UPLOAD_DIR/);
+      expect(blockedHttp.get).not.toHaveBeenCalled();
+      expect(blockedHttp.post).not.toHaveBeenCalled();
+    } finally {
+      await fs.rm(allowedDir, { recursive: true, force: true });
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('bounded concurrency and deterministic ordering', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('populatePlacementPages deduplicates repeated page keys, caps concurrent resolvePage calls, and preserves first-seen page order', async () => {
+    const pageCount = 15;
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const resolveCalls: string[] = [];
+
+    // 15 unique version localizations, each referenced twice across image and video placements.
+    const imgPlacements = Array.from({ length: pageCount }, (_, i) => ({
+      type: 'appAssetLibraryPlacements',
+      id: `pi-${i}`,
+      attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+      relationships: { image: link('img'), appStoreVersionLocalization: link(`loc-${i}`) },
+    }));
+    const vidPlacements = Array.from({ length: pageCount }, (_, i) => ({
+      type: 'appAssetLibraryPlacements',
+      id: `pv-${i}`,
+      attributes: { placementType: 'APP_PREVIEW', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+      relationships: { video: link('vid'), appStoreVersionLocalization: link(`loc-${pageCount - 1 - i}`) },
+    }));
+
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      if (path === '/v1/appAssetLibraryImages/img/placements') return { data: imgPlacements };
+      if (path === '/v1/appAssetLibraryVideos/vid/placements') return { data: vidPlacements };
+      const locMatch = path.match(/^\/v1\/appStoreVersionLocalizations\/(loc-\d+)$/);
+      if (locMatch) {
+        const id = locMatch[1];
+        const idx = Number(id.split('-')[1]);
+        resolveCalls.push(id);
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        // Reverse delay so later pages finish first, verifying first-seen order is preserved.
+        await sleep((pageCount - idx) * 2 + 5);
+        inFlight--;
+        return { data: withIncludes({ id, attributes: { locale: `en-${String(idx).padStart(2, '0')}` }, relationships: { appStoreVersion: link('v1') } }, query) };
+      }
+      return original(path, query);
+    });
+
+    const result: any = await executeMediaTool('media__list', pageArgs('library'), context(http));
+    expect(resolveCalls).toHaveLength(pageCount);
+    expect(new Set(resolveCalls).size).toBe(pageCount);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(10);
+    expect(result.pages.map((p: any) => p.id)).toEqual(Array.from({ length: pageCount }, (_, i) => `loc-${i}`));
+  });
+
+  it('populatePlacementPages validates all placement rows before calling resolvePage', async () => {
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+    const resolveCalls: string[] = [];
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      if (path === '/v1/appAssetLibraryImages/img/placements') {
+        return {
+          data: [
+            { type: 'appAssetLibraryPlacements', id: 'p-ok', attributes: {}, relationships: { image: link('img'), appStoreVersionLocalization: link('loc-1') } },
+            { type: 'appAssetLibraryPlacements', id: 'p-bad', attributes: {}, relationships: { image: link('other-img'), appStoreVersionLocalization: link('loc-2') } },
+          ],
+        };
+      }
+      if (path === '/v1/appAssetLibraryVideos/vid/placements') return { data: [] };
+      if (path.startsWith('/v1/appStoreVersionLocalizations/loc-')) {
+        resolveCalls.push(path);
+      }
+      return original(path, query);
+    });
+
+    await expect(executeMediaTool('media__list', pageArgs('library'), context(http))).rejects.toThrow(/is not for Hero image/);
+    expect(resolveCalls).toEqual([]);
+  });
+
+  it('listMedia fetches multiple locale pages, missing assets, and reference data concurrently in deterministic order', async () => {
+    const localeCount = 14;
+    const locales = Array.from({ length: localeCount }, (_, i) => ({
+      id: `loc-${i}`,
+      attributes: { locale: `en-${String(i).padStart(2, '0')}` },
+    }));
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+
+    let placementsInFlight = 0;
+    let maxPlacementsInFlight = 0;
+    let missingAssetsInFlight = 0;
+    let maxMissingAssetsInFlight = 0;
+    let refInFlight = 0;
+    let refOverlappedWithPlacements = false;
+    const missingAssetCalls: string[] = [];
+
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      if (path === '/v1/appStoreVersions/v1/appStoreVersionLocalizations') return { data: locales };
+      const placementMatch = path.match(/^\/v1\/appStoreVersionLocalizations\/(loc-\d+)\/placements$/);
+      if (placementMatch) {
+        const id = placementMatch[1];
+        const idx = Number(id.split('-')[1]);
+        placementsInFlight++;
+        if (refInFlight > 0) refOverlappedWithPlacements = true;
+        maxPlacementsInFlight = Math.max(maxPlacementsInFlight, placementsInFlight);
+        await sleep((localeCount - idx) * 2 + 10);
+        placementsInFlight--;
+        // Share 7 missing assets across 14 locales (each asset appears on 2 locales) to test deduplication + concurrency.
+        const assetId = `missing-img-${idx % 7}`;
+        return {
+          data: [{
+            type: 'appAssetLibraryPlacements',
+            id: `p-${idx}`,
+            attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+            relationships: { image: link(assetId) },
+          }],
+          included: [],
+        };
+      }
+      const assetMatch = path.match(/^\/v1\/appAssetLibraryImages\/(missing-img-\d+)$/);
+      if (assetMatch) {
+        const assetId = assetMatch[1];
+        const idx = Number(assetId.split('-')[2]);
+        missingAssetCalls.push(assetId);
+        missingAssetsInFlight++;
+        maxMissingAssetsInFlight = Math.max(maxMissingAssetsInFlight, missingAssetsInFlight);
+        await sleep((7 - idx) * 2 + 10);
+        missingAssetsInFlight--;
+        return { data: { type: 'appAssetLibraryImages', id: assetId, attributes: { fileName: `${assetId}.png`, referenceName: `Asset ${idx}`, state: 'COMPLETE' } } };
+      }
+      if (path === '/v1/appAssetLibraryRefData') {
+        refInFlight++;
+        await sleep(15);
+        if (placementsInFlight > 0) refOverlappedWithPlacements = true;
+        refInFlight--;
+        return original(path, query);
+      }
+      return original(path, query);
+    });
+
+    const result: any = await executeMediaTool('media__list', { app: 'Example', target: 'version' }, context(http));
+    expect(maxPlacementsInFlight).toBeGreaterThan(1);
+    expect(maxPlacementsInFlight).toBeLessThanOrEqual(10);
+    expect(refOverlappedWithPlacements).toBe(true);
+    expect(missingAssetCalls).toHaveLength(7);
+    expect(maxMissingAssetsInFlight).toBeGreaterThan(1);
+    expect(maxMissingAssetsInFlight).toBeLessThanOrEqual(10);
+
+    // Exact original locale and first-seen asset order preserved despite reverse delays.
+    expect(result.pages.map((p: any) => p.id)).toEqual(Array.from({ length: localeCount }, (_, i) => `loc-${i}`));
+    expect(result.assets.map((a: any) => a.id)).toEqual(Array.from({ length: 7 }, (_, i) => `missing-img-${i}`));
+    expect(result.assets[0].placements.map((p: any) => p.id)).toEqual(['p-0', 'p-7']);
+  });
+
+  it('checkedPlacements fetches library placement_ids concurrently while preserving ids order', async () => {
+    const count = 15;
+    const ids = Array.from({ length: count }, (_, i) => `p-${i}`);
+    const http = fakeHttp('version');
+    const original = http.get.getMockImplementation()!;
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    http.get.mockImplementation(async (path: string, query?: any) => {
+      const m = path.match(/^\/v1\/appAssetLibraryPlacements\/(p-\d+)$/);
+      if (m) {
+        const id = m[1];
+        const idx = Number(id.split('-')[1]);
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        // Reverse delay so later IDs resolve first.
+        await sleep((count - idx) * 2 + 5);
+        inFlight--;
+        return {
+          data: withIncludes({
+            type: 'appAssetLibraryPlacements',
+            id,
+            attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+            relationships: { image: link('img'), appStoreVersionLocalization: link('loc') },
+          }, query),
+        };
+      }
+      if (path === '/v1/appStoreVersionLocalizations/loc/placements') {
+        return {
+          data: ids.map((id) => ({
+            type: 'appAssetLibraryPlacements',
+            id,
+            attributes: { placementType: 'APP_SCREENSHOT', placementGroup: 'phone', state: 'PARENT_APPROVED' },
+            relationships: { image: link('img') },
+          })),
+        };
+      }
+      return original(path, query);
+    });
+
+    const result: any = await executeMediaTool(
+      'media__arrange',
+      { app: 'Example', target: 'library', action: 'reorder', placement_ids: ids, placement_group: 'phone' },
+      context(http, { dryRun: true })
+    );
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(10);
+    expect(result.wouldSend[0].body.data.relationships.orderedPlacements.data.map((r: any) => r.id)).toEqual(ids);
+  });
 });

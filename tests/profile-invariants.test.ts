@@ -421,8 +421,8 @@ describe('unknown profiles', () => {
     for (const p of PROFILES) expect(message).toContain(p.name);
   });
 
-  it('describes the safe no-argument starter set in help', () => {
-    const help = helpText();
+  it('describes the safe no-argument starter set in help', async () => {
+    const help = await helpText();
     expect(help).toContain('ASC-Default');
     expect(help).toContain('forced read-only');
     expect(help).not.toContain('A profile is required');
@@ -430,17 +430,18 @@ describe('unknown profiles', () => {
 });
 
 describe('help text', () => {
-  it('lists exactly the profiles that exist', () => {
-    const help = helpText();
+  it('lists exactly the profiles that exist', async () => {
+    const help = await helpText();
     for (const p of PROFILES) expect(help).toContain(p.name);
     // A hand-maintained list drifts on the first change; this catches the drift
     // in the other direction too. (`general:app-information` is live.)
     expect(help).not.toMatch(/app-info(?!rmation)/);
   });
 
-  it('shows the sub-profile syntax and the core flag', () => {
-    expect(helpText()).toContain('monetization:subscription,subscription-offers');
-    expect(helpText()).toContain('--with-core');
+  it('shows the sub-profile syntax and the core flag', async () => {
+    const help = await helpText();
+    expect(help).toContain('monetization:subscription,subscription-offers');
+    expect(help).toContain('--with-core');
   });
 });
 

@@ -42,6 +42,15 @@ describe('the audit page', () => {
     vi.restoreAllMocks();
   });
 
+  it('embeds accessible control border tokens and unified focus-visible outlines', () => {
+    const page = renderAuditPage([entry()]);
+    expect(page).toContain('--border-control: #767680;');
+    expect(page.match(/--border-control:\s*#6b6b76;/g)).toHaveLength(2);
+    expect(page).not.toMatch(/outline\s*:\s*none/i);
+    expect(page).toContain('outline: 2px solid var(--accent);');
+    expect(page).toContain('outline-offset: 2px;');
+  });
+
   it('includes responsive reflow rules, focusable scroll wrapper styles, and a persistent live status region', () => {
     const page = renderAuditPage([entry()]);
     expect(page).toContain('.table-wrap { overflow-x: auto; max-width: 100%;');

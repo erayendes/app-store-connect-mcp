@@ -11,6 +11,9 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServer } from '../src/server.js';
@@ -74,12 +77,13 @@ async function connect(
     readOnly?: boolean;
     profile?: string;
     clientName?: string;
+    uploadDirs?: string[];
   } = {}
 ) {
   const [ct, st] = InMemoryTransport.createLinkedPair();
   const build = () =>
     createServer(
-      { ...config, readOnly: options.readOnly ?? config.readOnly, confirmWrites: options.confirmWrites ?? config.confirmWrites, nativeConfirm: options.nativeConfirm },
+      { ...config, readOnly: options.readOnly ?? config.readOnly, confirmWrites: options.confirmWrites ?? config.confirmWrites, nativeConfirm: options.nativeConfirm, uploadDirs: options.uploadDirs },
       resolveSelection(options.profile ?? 'testflight')
     );
   if (era === 'modern') {
@@ -875,5 +879,63 @@ describe.each(['legacy', 'modern'] as const)('release confirmation regressions o
       expect(textOf(res)).not.toMatch(/ASC_CONFIRM_WRITES=0|--no-confirm/);
       expect(sent.every((s) => s.startsWith('GET'))).toBe(true);
     } finally { await client.close(); }
+  });
+});
+
+describe.each(['legacy', 'modern'] as const)('media__upload path controls on a %s connection', (era) => {
+  it('refuses a path outside uploadDirs in the default mode without asking', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'heimdall-gate-upload-'));
+    try {
+      const canary = join(dir, 'canary.txt');
+      await writeFile(canary, 'inert canary payload');
+      const fetch = vi.fn(async () => { throw new Error('Unexpected Apple request'); });
+      vi.stubGlobal('fetch', fetch);
+      const { client } = await connect(era, CONFIRM, { noElicitation: true, nativeConfirm: true, profile: 'core', uploadDirs: [join(dir, 'allowed')] });
+      try {
+        const result: any = await client.callTool({
+          name: 'media__upload',
+          arguments: { app: 'Example', target: 'app_review_attachment', page_id: 'rev-1', file_path: canary },
+        });
+        expect(result.isError).toBe(true);
+        expect(textOf(result)).toMatch(/outside ASC_UPLOAD_DIR/);
+        expect(vi.mocked(nativeConfirm)).not.toHaveBeenCalled();
+        expect(fetch).not.toHaveBeenCalled();
+      } finally { await client.close(); }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('shows the resolved path when every change is confirmed', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'heimdall-gate-upload-'));
+    try {
+      const canary = join(dir, 'canary.txt');
+      await writeFile(canary, 'inert canary payload');
+      const canonical = await realpath(canary);
+      const writes: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const path = new URL(String(url)).pathname;
+        const method = init?.method ?? 'GET';
+        if (method !== 'GET') writes.push(`${method} ${path}`);
+        const body = path === '/v1/apps'
+          ? { data: [{ id: 'app-1', attributes: { name: 'Example', bundleId: 'com.example' } }] }
+          : path === '/v1/appStoreReviewDetails/rev-1'
+            ? { data: { id: 'rev-1', attributes: {}, relationships: { appStoreVersion: { data: { id: 'v1' } } } } }
+            : path === '/v1/appStoreVersions/v1'
+              ? { data: { id: 'v1', attributes: { versionString: '1.0', platform: 'IOS' }, relationships: { app: { data: { id: 'app-1' } } } } }
+              : { data: [] };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }));
+      vi.mocked(nativeConfirm).mockResolvedValue('cancelled');
+      const { client } = await connect(era, { action: 'decline' }, { noElicitation: true, nativeConfirm: true, confirmWrites: 'all', profile: 'core' });
+      try {
+        const result: any = await client.callTool({
+          name: 'media__upload',
+          arguments: { app: 'Example', target: 'app_review_attachment', page_id: 'rev-1', file_path: canary },
+        });
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(nativeConfirm)).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(nativeConfirm).mock.calls[0][0].body).toContain(canonical);
+        expect(writes).toEqual([]);
+      } finally { await client.close(); }
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });

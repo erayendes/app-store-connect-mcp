@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, realpath, rm, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -653,7 +653,8 @@ describe('single-file owners: first upload, empty to-one and replace', () => {
       expect(preview.message).toContain(`${adapter.delete} [file1]`);
       expect(preview.dialog).toMatchObject({ title: expect.stringMatching(/^Replace the .+\?$/), action: 'Replace' });
       expect(preview.dialog!.body).toMatch(/^Example · .+\n\nNew file: .+\nReplaced: .+[\s\S]*can’t be recovered\.$/);
-      expect(preview.dialog!.title + preview.dialog!.body).not.toMatch(/\[file1\]|_|\.delete/);
+      // The dialog shows the real path, and a macOS temp folder can have "_" in its name.
+      expect((preview.dialog!.title + preview.dialog!.body).replace(await realpath(path), '')).not.toMatch(/\[file1\]|_|\.delete/);
       const result: any = await executeMediaTool('media__upload', { ...args, replace: true }, { http: http as any, approvedPlanFingerprint: preview.planFingerprint });
       expect(result).toMatchObject({ ok: true, deleted: ['file1'], fileId: 'new' });
       expect(http.delete.mock.calls.map(([p]) => p)).toEqual([pathFor(adapter.delete!, 'file1')]);
@@ -908,6 +909,44 @@ describe('bounded reads: hashing and sending from one descriptor', () => {
       const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'encryption_document', page_id: 'parent', file_path: path }, { http: http as any });
       expect(result).toMatchObject({ ok: false, failedPhase: 'upload', orphanReservationId: 'new' });
       expect(result.note).toContain('Apple reserved file new');
+      expect(http.patch).not.toHaveBeenCalled();
+    });
+  });
+
+  it('sends parts one at a time in offset order', async () => {
+    const partSize = 64 * 1024;
+    await withFile(Buffer.alloc(6 * partSize, 7), async (path) => {
+      const http = fileHttp('background_asset_file', { empty: true });
+      http.post.mockImplementation(async (_p: string, body: any) => ({ data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize).reverse() } } }));
+      let inFlight = 0, maxInFlight = 0;
+      const offsets: number[] = [];
+      http.uploadAssetPart.mockImplementation(async (op: any) => {
+        offsets.push(op.offset);
+        maxInFlight = Math.max(maxInFlight, ++inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+      });
+      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
+      expect(result).toMatchObject({ ok: true, parts: 6 });
+      expect(maxInFlight).toBe(1);
+      expect(offsets).toEqual([0, 1, 2, 3, 4, 5].map((i) => i * partSize));
+    });
+  });
+
+  it('sends no further parts after one fails', async () => {
+    const partSize = 64 * 1024;
+    await withFile(Buffer.alloc(6 * partSize, 7), async (path) => {
+      const http = fileHttp('background_asset_file', { empty: true });
+      http.post.mockImplementation(async (_p: string, body: any) => ({ data: { id: 'new', attributes: { uploadOperations: ranges(body.data.attributes.fileSize, partSize) } } }));
+      const offsets: number[] = [];
+      http.uploadAssetPart.mockImplementation(async (op: any) => {
+        offsets.push(op.offset);
+        await new Promise((r) => setTimeout(r, 5));
+        if (op.offset === partSize) throw new Error('part 2 failed');
+      });
+      const result: any = await executeMediaTool('media__upload', { app: 'Example', target: 'background_asset_file', page_id: 'parent', file_path: path, asset_type: 'ASSET' }, { http: http as any });
+      expect(result).toMatchObject({ ok: false, failedPhase: 'upload', orphanReservationId: 'new', error: 'part 2 failed' });
+      expect(offsets).toEqual([0, partSize]);
       expect(http.patch).not.toHaveBeenCalled();
     });
   });
