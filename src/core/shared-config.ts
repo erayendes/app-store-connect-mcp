@@ -17,6 +17,13 @@ export interface SharedConfig {
   privateKeyKeychain?: string;
   /** Absolute path to the .p8 (non-macOS fallback). */
   privateKeyPath?: string;
+  /**
+   * The In-App Purchase key that signs offers: a different key from the one
+   * above, from the same account, so it shares `issuerId`.
+   */
+  iapKeyId?: string;
+  iapPrivateKeyKeychain?: string;
+  iapPrivateKeyPath?: string;
   vendorNumber?: string;
   bundleId?: string;
   appAppleId?: number;

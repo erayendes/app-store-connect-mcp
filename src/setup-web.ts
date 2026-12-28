@@ -60,7 +60,12 @@ import {
   preselect,
   registeredAcross,
   rolesFor,
+  iapKeyProblem,
+  sameAccount,
   saveCredentials,
+  saveIapKey,
+  savedApiKey,
+  signsOffers,
   WRITE_MODES,
   draftsReviewReplies,
   isSupportUrl,
@@ -274,6 +279,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
         version: HEIMDALL_VERSION,
         existing: existing ? {
           keyId: existing.keyId, issuerId: existing.issuerId, vendorNumber: existing.vendorNumber ?? '',
+          iapKeyId: existing.iapKeyId ?? '',
           writeMode: existing.writeMode ?? 'strong', reviewsBrand: existing.reviewsBrand ?? null,
         } : null,
         // Only the Key ID reaches the page; the key itself stays here until verify reads it again.
@@ -301,6 +307,7 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
           roles: rolesFor(r),
           parent: r.item.parent ?? null,
           vendor: r.profile.name === 'analytics',
+          iap: signsOffers(r),
           brand: draftsReviewReplies(r),
         })),
         preselected: preselect(rows, registeredAcross(present).union),
@@ -396,6 +403,19 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
     async apply(body) {
       const reuse = body.reuse === true && readSharedConfig() !== undefined;
       if (!reuse && !verified) throw new HttpError(409, 'Verify the credentials first.');
+      // Checked before anything is written. An unchanged Key ID with no file keeps the saved key.
+      const iapKeyId = String(body.iapKeyId ?? '').trim();
+      const iapPem = String(body.iapPem ?? '').trim();
+      const saved = readSharedConfig();
+      // Switching accounts drops the saved one, so its prefilled Key ID then needs a file too.
+      const kept = saved && (reuse || sameAccount(saved.issuerId, verified!.issuerId)) ? saved.iapKeyId : undefined;
+      const newIapKey = Boolean(iapPem) || (iapKeyId !== '' && iapKeyId !== kept);
+      if (newIapKey) {
+        const problem = iapPem
+          ? iapKeyProblem(iapKeyId, iapPem, reuse ? savedApiKey() : verified)
+          : 'Add the .p8 file of the In-App Purchase key, or clear its Key ID.';
+        if (problem) throw new HttpError(400, problem);
+      }
       const parts = plan(body);
       const steps = parts.flatMap((part) => part.steps);
       // Claude Desktop writes its own settings back while it runs, so a change
@@ -434,13 +454,15 @@ export async function startWebSetup(options: WebSetupOptions = {}): Promise<WebS
           const kept = body.brand === true ? brand : { reviewsBrand: readSharedConfig()?.reviewsBrand };
           const saved = saveCredentials({ keyId: verified.keyId, issuerId: verified.issuerId, vendorNumber: text('vendorNumber'), writeMode, ...kept }, verified.pem, verified.mogut?.path, console.log, !verified.mogut);
           if (verified.mogut) log(mogutLinkLine(saved));
-          verified = undefined;
         } else if (reuse) {
           // Keeping the saved key does not mean keeping it incomplete: what was
           // filled in now is added to it, and nothing else is touched.
           const vendorNumber = text('vendorNumber');
           updateSharedConfig({ ...(vendorNumber ? { vendorNumber } : {}), writeMode, ...brand });
         }
+        if (newIapKey) saveIapKey(iapKeyId, iapPem, undefined, log);
+        // Only now: a failed save above must leave Install able to run again.
+        verified = undefined;
         // The page shows only one line per app; the key is already confirmed by step 2.
         for (const part of parts) {
           if (!part.root) {

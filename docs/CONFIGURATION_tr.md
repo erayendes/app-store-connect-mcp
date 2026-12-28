@@ -60,6 +60,8 @@ Bazı yapay zekâ uygulamaları Heimdall'ın sorusunu gösteremez; Claude masaü
 | `ASC_PRIVATE_KEY` | Yol yerine `.p8` dosyasının içeriği |
 | `ASC_PRIVATE_KEY_KEYCHAIN` | Anahtarı tutan macOS Keychain kaydının `service/account` adı (yalnızca macOS) |
 | `ASC_VENDOR_NUMBER` | Satış ve finans raporları için gerekli |
+| `ASC_IAP_KEY_ID` | In-App Purchase anahtarınızın Key ID'si. Yalnızca teklif imzalamak için gerekli |
+| `ASC_IAP_PRIVATE_KEY_PATH` | Bu anahtarın `.p8` dosyasının tam yolu. `ASC_IAP_PRIVATE_KEY` ve `ASC_IAP_PRIVATE_KEY_KEYCHAIN`, `ASC_PRIVATE_KEY` ve `ASC_PRIVATE_KEY_KEYCHAIN` gibi çalışır |
 
 Anahtarı yalnızca bir yoldan verin. Birden fazlası girilmişse önce `ASC_PRIVATE_KEY`, sonra Keychain, sonra dosya yolu kullanılır.
 

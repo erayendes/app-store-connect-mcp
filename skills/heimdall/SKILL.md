@@ -186,11 +186,11 @@ default.
 
 A large profile takes a colon and a list of sub-profiles —
 `monetization:subscription,subscription-offers` is 69 tools where
-`monetization` is 190. Worth suggesting for `monetization`, `game-center`,
+`monetization` is 192. Worth suggesting for `monetization`, `game-center`,
 `distribution`, `testflight`, `general` and `marketing`. The server is still
 `ASC-Monetization`.
 
-Heimdall serves 796 distinct tools across 14 profiles: 738 reachable Apple operations plus 58 hand-written tools.
+Heimdall serves 798 distinct tools across 14 profiles: 738 reachable Apple operations plus 60 hand-written tools.
 
 ## Prefer the macro over the chain
 
@@ -267,6 +267,12 @@ the report, where the raw chain ends holding a link.
   bundle ID up; it can be left out when the account has one app or
   `ASC_BUNDLE_ID` is set. `environment` (`Production` by default, or
   `Sandbox`) is optional too.
+- Signing offers: `storekit__sign_promotional_offer` and
+  `storekit__sign_introductory_offer` (`monetization:transactions`) need an
+  In-App Purchase key, a different key from the API key. If the tool says it is
+  missing, the user adds it in `setup`; never ask for it. A signature gives a
+  real discount: pass the customer's `transaction_id` so only that customer can
+  use it.
 - Subscriptions and in-app purchases are v2 only. The v1 localization, image
   and submission tools Apple retired are not served; use the `*_v2` tools and
   their versions.

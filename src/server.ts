@@ -29,7 +29,7 @@ import {
   METADATA_I18N_WRITE_TOOLS,
   executeMetadataI18nTool,
 } from './tools/metadata-i18n.js';
-import { STOREKIT_TOOLS, STOREKIT_TOOL_NAMES, StoreKitService, storekitDialog, storekitRisk } from './storekit/index.js';
+import { SIGNING_TOOLS, STOREKIT_TOOLS, STOREKIT_TOOL_NAMES, StoreKitService, storekitDialog, storekitRisk } from './storekit/index.js';
 import {
   PRICING_TOOL_NAMES,
   executePricingTool,
@@ -854,7 +854,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           };
           if (!canElicit && !canDialog) return refuse('blocked', blocked);
           // What the prompt shows; the fingerprint stays on the arguments as sent.
-          const uploadPolicy = { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath };
+          const uploadPolicy = { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path };
           const mediaPreview = MEDIA_TOOL_NAMES.has(name) ? await buildMediaPreview(name, args, http, uploadPolicy) : undefined;
           const shownWithPlan = mediaPreview
             ? { ...args, planFingerprint: mediaPreview.planFingerprint }
@@ -895,7 +895,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
                 await buildWritePreview(
                   name,
                   // StoreKit tools live outside the spec and carry their own risk.
-                  { method: 'POST', path: 'App Store Server API', risk },
+                  SIGNING_TOOLS.has(name)
+                    ? { method: 'SIGN', path: 'on this computer; nothing is sent to Apple', risk }
+                    : { method: 'POST', path: 'App Store Server API', risk },
                   shown
                 ),
                 storekitDialog(name, shown, { environment: config.storekit?.environment === 'Sandbox' ? 'Sandbox' : 'Production' })
@@ -1056,14 +1058,14 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           : NOTARY_TOOL_NAMES.has(name)
           ? await executeNotaryTool(name, args, {
               http: notaryHttp, s3Origin: config.baseUrl, dryRun: config.dryRun, approvedPlanFingerprint,
-              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath },
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path },
               signal: ctx.mcpReq.signal, progress: progressSender(ctx.mcpReq),
             })
           : await executeMediaTool(name, args, {
               http,
               dryRun: config.dryRun,
               approvedPlanFingerprint,
-              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath },
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path },
             });
         // Macro results are hand-built and small, so the read ones can also go
         // back as structuredContent against their declared outputSchema. Apple

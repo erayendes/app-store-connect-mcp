@@ -335,6 +335,7 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain('<span class="field" id="keyFileLabel">Key file (.p8)');
     expect(SETUP_PAGE).not.toMatch(/<label\s+class="field"\s*>/);
     expect(SETUP_PAGE).toContain('<div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel drop">');
+    expect(SETUP_PAGE).toContain('<div class="drop" id="iapDrop" role="button" tabindex="0" aria-labelledby="iapFileLabel iapDrop">');
     expect(SETUP_PAGE).toContain("$('drop').setAttribute('aria-disabled', 'true');");
     expect(SETUP_PAGE).toContain("$('drop').tabIndex = -1;");
 
@@ -342,7 +343,7 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain('id="pem" aria-label="Private key (.p8) PEM contents"');
 
     // Requirement 3: [data-help] disclosure attributes and initial #how sync.
-    for (const id of ['how', 'pem', 'vendorHelp']) {
+    for (const id of ['how', 'pem', 'vendorHelp', 'iapHelp']) {
       expect(SETUP_PAGE).toContain(`data-help="${id}" aria-controls="${id}" aria-expanded="false"`);
     }
     expect(SETUP_PAGE).toContain(`document.querySelector('[data-help="how"]').setAttribute('aria-expanded', 'true');`);
@@ -722,4 +723,26 @@ describe('which store platforms a project builds', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+describe.skipIf(!canListen)('the In-App Purchase key', () => {
+  const headerOnly = '-----BEGIN PRIVATE KEY-----';
+  it('is refused before anything is written when it is incomplete or not a key', async () => {
+    await post('verify', { keyId: 'ABC123XYZ9', issuerId: '57246e4f-1a2b-4c3d-9e8f-0123456789ab', pem: headerOnly });
+    const analytics = buildRows().find((r) => r.profile.name === 'analytics')!.index;
+    const apply = (extra: object) => post('apply', { picked: [analytics], clients: ['other'], ...extra });
+    for (const extra of [{ iapKeyId: 'IAPKEY0000' }, { iapKeyId: 'IAPKEY0000', iapPem: 'junk' }]) {
+      expect((await apply(extra)).status).toBe(400);
+    }
+    expect((await apply({ iapKeyId: '', iapPem: '' })).status).toBe(200);
+  }, 30_000);
+
+  it('asks for the file again when the account changes, even with the saved Key ID left in the box', async () => {
+    writeFileSync(join(process.env.ASC_CONFIG_DIR!, 'config.json'), JSON.stringify({ keyId: 'OLDKEY0000', issuerId: 'another', iapKeyId: 'IAPKEY0000' }));
+    await post('verify', { keyId: 'ABC123XYZ9', issuerId: '57246e4f-1a2b-4c3d-9e8f-0123456789ab', pem: headerOnly });
+    const analytics = buildRows().find((r) => r.profile.name === 'analytics')!.index;
+    const body = { picked: [analytics], clients: ['other'], iapKeyId: 'IAPKEY0000' };
+    expect((await post('apply', body)).status).toBe(400);
+    expect((await post('apply', { ...body, reuse: true })).status).toBe(200);
+  }, 30_000);
 });

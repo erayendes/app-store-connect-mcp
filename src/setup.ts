@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline/promises';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync, chmodSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeKeychainPassword } from './core/keychain.js';
+import { isP256Key, sameKey, writeKeychainPassword } from './core/keychain.js';
 import { findMogutKey, linkMogut, mogutConfigPath } from './core/mogut-key.js';
 import { MOGUT_LINE, MOGUT_SETUP, mogutInstalled } from './core/mogut-hint.js';
 import {
@@ -712,11 +712,71 @@ export function updateSharedConfig(extras: Partial<SharedConfig>): string | unde
 }
 
 /**
- * Store the private key and write the shared config. On macOS the key goes to
- * the Keychain. Elsewhere the config points at the .p8: at the file the user
- * named in the terminal, or, when only its contents arrived (the browser
- * setup cannot see paths), at a copy only this user can read.
+ * Put a private key where the server can read it. On macOS it goes to the
+ * Keychain. Elsewhere the config points at the .p8: at the file the user named
+ * in the terminal, or, when only its contents arrived (the browser setup
+ * cannot see paths), at a copy only this user can read.
  */
+function storeKey(
+  name: string,
+  label: string,
+  pem: string,
+  resolvedPath: string | undefined,
+  log: (line: string) => void,
+  fromP8 = true
+): { keychain?: string; path?: string } {
+  if (process.platform === 'darwin') {
+    writeKeychainPassword(KEYCHAIN_SERVICE, name, pem);
+    log(`\n✓ ${label} stored in the macOS Keychain (${KEYCHAIN_SERVICE}/${name}).`);
+    if (fromP8) log('  The .p8 file is no longer needed at runtime — archive it somewhere safe.');
+    return { keychain: `${KEYCHAIN_SERVICE}/${name}` };
+  }
+  if (resolvedPath) {
+    log(`\n✓ Using the .p8 at ${resolvedPath} (keep the file in place).`);
+    return { path: resolvedPath };
+  }
+  const dir = sharedConfigDir();
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const copy = join(dir, `${name}.p8`);
+  writeFileSync(copy, `${pem}\n`, { mode: 0o600 });
+  chmodSync(copy, 0o600);
+  log(`\n✓ ${label} saved to ${copy}, readable only by you.`);
+  return { path: copy };
+}
+
+/** Whether a pick signs offers, the one job that needs an In-App Purchase key. */
+export const signsOffers = (r: Row): boolean =>
+  r.profile.name === 'monetization' && (!r.subProfile?.name || r.subProfile.name === 'transactions');
+
+/** What is wrong with an In-App Purchase key, or undefined. Checked on this computer only. */
+export function iapKeyProblem(iapKeyId: string, pem: string, api: { keyId?: string; pem?: string } = {}): string | undefined {
+  if (!isValidKeyId(iapKeyId)) return 'The In-App Purchase Key ID should be 8–12 letters and digits.';
+  if (iapKeyId === api.keyId || (api.pem && sameKey(pem, api.pem))) return "That is your App Store Connect API key. Signing offers takes a different key, which you create on the In-App Purchase page.";
+  if (!isP256Key(pem)) return "The In-App Purchase key file doesn't look like a .p8 key.";
+  return undefined;
+}
+
+/** The saved API key, to tell the two keys apart; the Key ID alone when it cannot be read. */
+export function savedApiKey(): { keyId?: string; pem?: string } {
+  const keyId = readSharedConfig()?.keyId;
+  try {
+    const { privateKey, privateKeyPath } = loadConfig([]).credentials;
+    return { keyId, pem: privateKey ?? readFileSync(privateKeyPath!, 'utf8') };
+  } catch {
+    return { keyId };
+  }
+}
+
+/** Save the In-App Purchase key next to the API key already in the shared config. */
+export function saveIapKey(iapKeyId: string, pem: string, resolvedPath: string | undefined, log: (line: string) => void = console.log): void {
+  const at = storeKey(`SubscriptionKey_${iapKeyId}`, 'In-App Purchase key', pem, resolvedPath, log);
+  updateSharedConfig({ iapKeyId, iapPrivateKeyKeychain: at.keychain, iapPrivateKeyPath: at.path });
+}
+
+/** Issuer IDs name the account; Apple shows them in lower case, but people paste either. */
+export const sameAccount = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** Store the private key and write the shared config. */
 export function saveCredentials(
   fields: Omit<SharedConfig, 'privateKeyKeychain' | 'privateKeyPath'>,
   pem: string,
@@ -725,24 +785,15 @@ export function saveCredentials(
   // False when the key came from Mogut: the user handed over no .p8 to archive.
   fromP8 = true
 ): string {
-  const shared: SharedConfig = { ...fields };
-  if (process.platform === 'darwin') {
-    const account = `AuthKey_${fields.keyId}`;
-    writeKeychainPassword(KEYCHAIN_SERVICE, account, pem);
-    shared.privateKeyKeychain = `${KEYCHAIN_SERVICE}/${account}`;
-    log(`\n✓ Private key stored in the macOS Keychain (${KEYCHAIN_SERVICE}/${account}).`);
-    if (fromP8) log('  The .p8 file is no longer needed at runtime — archive it somewhere safe.');
-  } else if (resolvedPath) {
-    shared.privateKeyPath = resolvedPath;
-    log(`\n✓ Using the .p8 at ${resolvedPath} (keep the file in place).`);
-  } else {
-    const dir = sharedConfigDir();
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const copy = join(dir, `AuthKey_${fields.keyId}.p8`);
-    writeFileSync(copy, `${pem}\n`, { mode: 0o600 });
-    chmodSync(copy, 0o600);
-    shared.privateKeyPath = copy;
-    log(`\n✓ Private key saved to ${copy}, readable only by you.`);
+  // A new key of the same account keeps the In-App Purchase key; another account's would sign for the wrong one.
+  const saved = readSharedConfig();
+  const iap = saved && sameAccount(saved.issuerId, fields.issuerId)
+    ? { iapKeyId: saved.iapKeyId, iapPrivateKeyKeychain: saved.iapPrivateKeyKeychain, iapPrivateKeyPath: saved.iapPrivateKeyPath }
+    : {};
+  const at = storeKey(`AuthKey_${fields.keyId}`, 'Private key', pem, resolvedPath, log, fromP8);
+  const shared: SharedConfig = { ...iap, ...fields, privateKeyKeychain: at.keychain, privateKeyPath: at.path };
+  if (saved?.iapKeyId && !shared.iapKeyId) {
+    log(`✓ In-App Purchase key ${saved.iapKeyId} belongs to the previous account, so Heimdall no longer uses it.`);
   }
   const configPath = writeSharedConfig(shared);
   log(`✓ Shared config written to ${configPath}.`);
@@ -785,11 +836,14 @@ export function isValidIssuerId(v: string): boolean {
  * unreadable path, or a file with no PEM header, re-prompts with a hint rather
  * than aborting the wizard.
  */
-async function readP8(ask: Ask): Promise<{ resolvedPath: string; pem: string }> {
+async function readP8(ask: Ask): Promise<{ resolvedPath: string; pem: string }>;
+async function readP8(ask: Ask, optional: true): Promise<{ resolvedPath: string; pem: string } | undefined>;
+async function readP8(ask: Ask, optional = false): Promise<{ resolvedPath: string; pem: string } | undefined> {
   for (;;) {
     const p8Path = cleanPath(
-      await ask('Path to the .p8 file (tip: drag the file into this window): ')
+      await ask(`Path to the .p8 file (${optional ? 'Enter to skip; ' : ''}tip: drag the file into this window): `, !optional)
     );
+    if (optional && !p8Path) return undefined;
     try {
       const resolvedPath = realpathSync(p8Path);
       const pem = readFileSync(resolvedPath, 'utf8').trim();
@@ -1003,6 +1057,26 @@ export async function runSetup(): Promise<void> {
     } else {
       const updated = updateSharedConfig({ ...(vendorNumber ? { vendorNumber } : {}), writeMode, ...brand });
       if (updated) console.log(`\n✓ Shared config updated at ${updated}.`);
+    }
+
+    if (picked.some(signsOffers)) {
+      const savedId = readSharedConfig()?.iapKeyId;
+      for (;;) {
+        const iapKeyId = await ask(
+          `\nIn-App Purchase Key ID, only for signing offers (Enter to ${savedId ? `keep ${savedId}` : 'skip'}).\n` +
+            'It is a separate key: App Store Connect → Users and Access → Integrations → In-App Purchase: ',
+          false
+        );
+        if (!iapKeyId) break;
+        const key = await readP8(ask, true);
+        if (!key) break;
+        const problem = iapKeyProblem(iapKeyId, key.pem, credentials ?? savedApiKey());
+        if (!problem) {
+          saveIapKey(iapKeyId, key.pem, key.resolvedPath);
+          break;
+        }
+        console.log(`  ${problem}`);
+      }
     }
 
     const clients = await selectClients(ask);

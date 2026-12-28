@@ -196,6 +196,9 @@ rm -rf ~/.config/asc-mcp
 # The key in the macOS Keychain, if you used it
 security delete-generic-password -s asc-mcp -a AuthKey_XXXXXXXXXX
 
+# The In-App Purchase key, if you added one
+security delete-generic-password -s asc-mcp -a SubscriptionKey_XXXXXXXXXX
+
 # The package, only if you installed it globally
 npm uninstall -g @erayendes/asc-mcp
 ```

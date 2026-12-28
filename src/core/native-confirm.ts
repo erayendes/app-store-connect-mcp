@@ -173,7 +173,7 @@ export interface DialogText {
 }
 
 // A button named Cancel next to a Cancel button would say nothing, so that verb stays Allow.
-const BUTTON_VERBS = /^(Activate|Add|Answer|Apply|Archive|Assign|Change|Create|Deactivate|Delete|End|Expire|Extend|Finish|Give|Invite|Link|Mark|Pause|Place|Post|Register|Release|Remove|Rename|Reorder|Replace|Request|Resume|Revoke|Send|Set|Start|Stop|Submit|Turn|Unarchive|Unlink|Update|Upload|Withdraw)\b/;
+const BUTTON_VERBS = /^(Activate|Add|Answer|Apply|Archive|Assign|Change|Create|Deactivate|Delete|End|Expire|Extend|Finish|Give|Invite|Link|Mark|Pause|Place|Post|Register|Release|Remove|Rename|Reorder|Replace|Request|Resume|Revoke|Send|Set|Sign|Start|Stop|Submit|Turn|Unarchive|Unlink|Update|Upload|Withdraw)\b/;
 export const actionFor = (title: string): string | undefined =>
   /^Set up\b/.test(title) ? 'Create' : BUTTON_VERBS.exec(title)?.[1];
 

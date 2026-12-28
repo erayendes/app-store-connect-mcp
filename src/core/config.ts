@@ -9,6 +9,10 @@ export interface ServerConfig {
   credentials: JwtCredentials;
   /** Required by the sales and finance report endpoints. */
   vendorNumber?: string;
+  /** The In-App Purchase key that signs offers. Read from disk or the Keychain only when a tool signs. */
+  iapKey?: { keyId: string; privateKey?: string; keychainRef?: string; path?: string };
+  /** The API key came from the environment, so what setup saved is not read. */
+  credentialsFromEnv?: boolean;
   /** App Store Server API (StoreKit 2) settings. */
   storekit?: {
     /** Optional: the app a StoreKit call goes to when it names none. */
@@ -168,6 +172,17 @@ export function loadConfig(
       privateKeyPath,
       privateKey,
     },
+    credentialsFromEnv: envHasCreds,
+    iapKey: env.ASC_IAP_KEY_ID || env.ASC_IAP_PRIVATE_KEY || env.ASC_IAP_PRIVATE_KEY_KEYCHAIN || env.ASC_IAP_PRIVATE_KEY_PATH
+      ? {
+          keyId: env.ASC_IAP_KEY_ID ?? '',
+          privateKey: env.ASC_IAP_PRIVATE_KEY,
+          keychainRef: env.ASC_IAP_PRIVATE_KEY_KEYCHAIN,
+          path: env.ASC_IAP_PRIVATE_KEY_PATH,
+        }
+      : shared?.iapKeyId
+        ? { keyId: shared.iapKeyId, keychainRef: shared.iapPrivateKeyKeychain, path: shared.iapPrivateKeyPath }
+        : undefined,
     vendorNumber: env.ASC_VENDOR_NUMBER ?? shared?.vendorNumber,
     // Always present: the StoreKit tools look the app up per call, so a bundle
     // ID is only a default now, not the switch that turns them on.

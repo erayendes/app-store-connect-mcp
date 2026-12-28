@@ -16,7 +16,7 @@ Setup, seçtiklerinizin yanına **ASC-Core**'u da kaydeder: uygulamalarınızı 
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | Uygulama bilgileri | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Mağaza sayfası ve yorumlar | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
-| `monetization` | `ASC-Monetization` | Fiyatlar ve abonelikler | 190 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
+| `monetization` | `ASC-Monetization` | Fiyatlar ve abonelikler | 192 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
 | `provisioning` | `ASC-Provisioning` | Sertifikalar ve cihazlar | 41 | bundle, certificates, devices, profiles, wallet |
 | `testflight` | `ASC-TestFlight` | Beta testi | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Sunucunuza bildirimler | 9 | — |
@@ -58,7 +58,7 @@ Medya araçları (`media__*`) her ekran görüntüsünü, videoyu, görseli ve d
 <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step1.png" alt="Tarayıcıda kurulum, 1. adım: her profil araç sayısı ve token maliyetiyle; Monetization açık, iki alt profili seçili" width="560">
 
 [Kurulum](SETUP_tr.md) seçicisinde bir profili işaretleyin; imleci üstüne getirdiğinizde alt profillerin hepsi işaretli olarak açılır, istemediğinizi kaldırın.
-Örneğin `monetization` 190 araç; ama yalnızca abonelikler ve teklifleriyle uğraşıyorsanız 69 araçlık `monetization:subscription,subscription-offers` yeterlidir. Her iki durumda da sunucunun adı `ASC-Monetization` kalır.
+Örneğin `monetization` 192 araç; ama yalnızca abonelikler ve teklifleriyle uğraşıyorsanız 69 araçlık `monetization:subscription,subscription-offers` yeterlidir. Her iki durumda da sunucunun adı `ASC-Monetization` kalır.
 
 Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçları ve `asc__status`. Alt profillerinin yalnızca bir kısmıyla başlatılan bir sunucuya ayrıca `asc__call` ve `asc__describe` gelir; bunlar dışarıda bıraktığınız kısımlardaki okumalara ulaşır.
 
@@ -74,9 +74,9 @@ Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçl
 | Yayın yöneticisi | `distribution` + `general` | 151 |
 | ASO / pazarlama | `marketing` + `analytics` | 96 |
 | QA / TestFlight | `testflight` | 99 |
-| Monetizasyon | `monetization` | 206 |
+| Monetizasyon | `monetization` | 208 |
 | Oyun geliştirici | `game-center` + `distribution:version,publish` | 202 |
-| Müşteri desteği | `marketing:customer-reviews` + `monetization:transactions` | 51 |
+| Müşteri desteği | `marketing:customer-reviews` + `monetization:transactions` | 53 |
 | Build ve imzalama | `provisioning` + `xcode-cloud` | 101 |
 | Ekip yöneticisi | `access` | 33 |
 
@@ -795,7 +795,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `apps__asv_exps_v2__list` — Uygulamanın ürün sayfası testlerini listeler
 - `release__submit_items` — Ürün sayfası testini incelemeye gönderir
 
-### `monetization` · 190 araç
+### `monetization` · 192 araç
 
 **Sunucu:** `ASC-Monetization` · **Anahtar rolü:** App Manager
 
@@ -1053,7 +1053,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `win_back_offers__update` — Geri kazanma teklifinin koşullarını, tarihlerini ve tanıtım ayarlarını değiştirir
 - `pricing__make_offer` — Abonelik için tüm ülkelerde fiyatlı introductory, promosyon, geri kazanma veya elde tutma teklifi oluşturur
 
-#### `monetization:transactions` · 21 araç
+#### `monetization:transactions` · 23 araç
 
 **İçinde ne var:** App Store Server API: müşteri işlemleri, iadeler ve tüketim yanıtları, abonelik durumu, tek bir abonenin ya da tümünün yenileme tarihleri, retention mesajları.
 
@@ -1077,6 +1077,8 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `storekit__request_test_notification` — Apple'dan bildirim bağlantısını sınamak için deneme bildirimi göndermesini ister
 - `storekit__send_consumption_info` — İade talebi için Apple'a teslim ve kullanım bilgisini gönderir
 - `storekit__set_app_account_token` — Bir satın almayı kendi sisteminizdeki bir hesaba bağlar
+- `storekit__sign_promotional_offer` — Uygulamanızın promosyon teklifini gösterebilmesi için gereken imzayı oluşturur
+- `storekit__sign_introductory_offer` — Müşterinin tanıtım teklifinden yararlanıp yararlanamayacağını belirten imzayı oluşturur
 
 ### `provisioning` · 41 araç
 

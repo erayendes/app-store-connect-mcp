@@ -322,7 +322,7 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "transactions",
       operations: [],
-      manualTools: ["storekit__check_entitlement","storekit__extend_renewal_date","storekit__finish_transaction","storekit__get_app_transaction","storekit__get_mass_extension_status","storekit__get_notification_history","storekit__get_refund_history","storekit__get_retention_messaging","storekit__get_subscription_statuses","storekit__get_test_notification_status","storekit__get_transaction_history","storekit__get_transaction_info","storekit__lookup_order","storekit__manage_retention_messaging","storekit__mass_extend_renewal_date","storekit__request_test_notification","storekit__send_consumption_info","storekit__set_app_account_token"],
+      manualTools: ["storekit__check_entitlement","storekit__extend_renewal_date","storekit__finish_transaction","storekit__get_app_transaction","storekit__get_mass_extension_status","storekit__get_notification_history","storekit__get_refund_history","storekit__get_retention_messaging","storekit__get_subscription_statuses","storekit__get_test_notification_status","storekit__get_transaction_history","storekit__get_transaction_info","storekit__lookup_order","storekit__manage_retention_messaging","storekit__mass_extend_renewal_date","storekit__request_test_notification","storekit__send_consumption_info","storekit__set_app_account_token","storekit__sign_introductory_offer","storekit__sign_promotional_offer"],
       rootResources: [],
     },
     ],
