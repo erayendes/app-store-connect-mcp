@@ -16,13 +16,19 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { basename, isAbsolute } from 'node:path';
 import type { McpToolDefinition } from '../core/registry.js';
-import type { AscHttpClient } from '../core/http.js';
+import { AscHttpClient, type HttpOptions } from '../core/http.js';
+import type { TokenProvider } from '../core/jwt.js';
 import { AscApiError } from '../core/errors.js';
 import type { DialogText } from '../core/native-confirm.js';
 import { assertUploadPathAllowed, type UploadPathPolicy } from './screenshots.js';
 import type { Progress } from './testflight.js';
 
-export const NOTARY_BASE_URL = 'https://appstoreconnect.apple.com';
+const NOTARY_BASE_URL = 'https://appstoreconnect.apple.com';
+
+/** Same key as App Store Connect, another host. */
+export const notaryClient = (tokens: TokenProvider, opts: HttpOptions = {}): AscHttpClient =>
+  new AscHttpClient(tokens, { ...opts, baseUrl: opts.baseUrl ?? NOTARY_BASE_URL, alwaysJson: true });
+
 const SUBMISSIONS = '/notary/v2/submissions';
 /** Where Apple's notary bucket lives; S3 refuses a signature made for another region. */
 const S3_REGION = 'us-west-2';
@@ -115,7 +121,7 @@ export const NOTARY_TOOLS: McpToolDefinition[] = [
 export const NOTARY_TOOL_NAMES: ReadonlySet<string> = new Set(NOTARY_TOOLS.map((t) => t.name));
 
 export interface NotaryContext {
-  /** A client for NOTARY_BASE_URL, not for the App Store Connect API host. */
+  /** From notaryClient, not the client for the App Store Connect API host. */
   http: AscHttpClient;
   dryRun?: boolean;
   approvedPlanFingerprint?: string;

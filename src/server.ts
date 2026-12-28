@@ -43,7 +43,7 @@ import { ACCOUNT_TOOL_NAMES, executeAccountTool } from './tools/account.js';
 import { availablePrompts } from './prompts.js';
 import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releaseWritePreviewArgs } from './tools/release.js';
 import { TESTFLIGHT_TOOL_NAMES, executeTestflightTool, buildTestflightPreview, testflightDialog, testflightPreviewArgs, IMAGE_CONTENT, type ImageContent } from './tools/testflight.js';
-import { NOTARY_BASE_URL, NOTARY_TOOL_NAMES, executeNotaryTool, notaryDialog, notaryPreviewArgs } from './tools/notary.js';
+import { NOTARY_TOOL_NAMES, executeNotaryTool, notaryClient, notaryDialog, notaryPreviewArgs } from './tools/notary.js';
 import { ANALYTICS_TOOL_NAMES, executeAnalyticsTool } from './tools/analytics.js';
 import { CI_TOOL_NAMES, executeCiTool } from './tools/ci.js';
 import { OPERATIONS, SPEC_VERSION } from './generated/operations.js';
@@ -228,8 +228,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
   // ASC_BASE_URL redirects everything to a local fixture server for testing;
   // host-pinning then pins to that origin instead of Apple's.
   const http = new AscHttpClient(tokens, { baseUrl: config.baseUrl, rateLimit: config.rateLimit });
-  // Same key, another host.
-  const notaryHttp = new AscHttpClient(tokens, { baseUrl: config.baseUrl ?? NOTARY_BASE_URL, rateLimit: config.rateLimit });
+  const notaryHttp = notaryClient(tokens, { baseUrl: config.baseUrl, rateLimit: config.rateLimit });
 
   const isCore = selection.profile.name === CORE_PROFILE;
   /**
