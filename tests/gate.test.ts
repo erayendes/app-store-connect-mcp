@@ -103,6 +103,8 @@ describe('write-gate annotations (offline)', () => {
       'storekit__request_test_notification',
       'storekit__send_consumption_info',
       'storekit__set_app_account_token',
+      'storekit__sign_promotional_offer',
+      'storekit__sign_introductory_offer',
       'pricing__set_subscription_price',
       'pricing__equalize_price',
       'pricing__set_iap_price',

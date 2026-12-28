@@ -41,9 +41,12 @@ const EXTEND_SERVICE_ISSUE_OR_OUTAGE = 3 as ExtendReasonCode;
 const STATUS_ACTIVE = 1 as Status;
 const STATUS_BILLING_GRACE_PERIOD = 4 as Status;
 const HISTORY_VERSION_V2 = 'v2' as GetTransactionHistoryVersion;
+import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { PACKAGE } from '../clients.js';
 import { AscApiError } from '../core/errors.js';
+import { isP256Key, readKeychainPassword } from '../core/keychain.js';
 import { listWords, type DialogText } from '../core/native-confirm.js';
 import type { RiskLevel } from '../core/risk.js';
 import { TERRITORY_NAMES } from '../core/territory-names.js';
@@ -624,7 +627,57 @@ export const STOREKIT_TOOLS: McpToolDefinition[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true },
   },
+  {
+    name: 'storekit__sign_promotional_offer',
+    description:
+      'Sign a promotional offer, so your app can show it to a subscriber: Apple accepts the offer only with ' +
+      'this signature. Returns the compact JWS StoreKit 2 takes, or the older signature with its nonce and ' +
+      'timestamp. For testing an offer; in production your own server signs. Needs an In-App Purchase key, ' +
+      'which setup can save. Sends nothing to Apple. REVENUE-level write.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_id: { type: 'string', description: 'The subscription product ID.' },
+        offer_id: { type: 'string', description: 'The promotional offer identifier (offer code) set in App Store Connect.' },
+        format: {
+          type: 'string', enum: ['jws', 'legacy'], default: 'jws',
+          description: 'jws for promotionalOffer(_:compactJWS:). legacy for SKPaymentDiscount and promotionalOffer(offerID:keyID:nonce:signature:timestamp:).',
+        },
+        transaction_id: {
+          type: 'string',
+          description: 'jws only: any transaction ID or appTransactionId of the customer. Without it, any customer can use the signature.',
+        },
+        app_account_token: {
+          type: 'string',
+          description: 'legacy only: the appAccountToken or applicationUsername your app sets on the purchase. Leave out when it sets none; a mismatch makes Apple refuse the offer. It is signed in lower case, so the app must set it in lower case too.',
+        },
+      },
+      required: ['product_id', 'offer_id'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
+  {
+    name: 'storekit__sign_introductory_offer',
+    description:
+      'Sign whether one customer may get the introductory offer or free trial of a subscription, overriding ' +
+      "Apple's own eligibility check. Returns the compact JWS for introductoryOfferEligibility(compactJWS:). " +
+      'For testing; in production your own server signs. Needs an In-App Purchase key, which setup can save. ' +
+      'Sends nothing to Apple. REVENUE-level write.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_id: { type: 'string', description: 'The subscription product ID.' },
+        eligible: { type: 'boolean', description: 'true gives the customer the introductory offer, false withholds it.' },
+        transaction_id: { type: 'string', description: 'Any transaction ID or appTransactionId of the customer.' },
+      },
+      required: ['product_id', 'eligible', 'transaction_id'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
 ];
+
+/** These sign on this computer, so no App Store environment is involved. */
+const SIGNING_TOOLS = new Set(['storekit__sign_promotional_offer', 'storekit__sign_introductory_offer']);
 
 /** Writes that touch a customer's purchase or billing: typed CONFIRM, like a price change. */
 const STOREKIT_REVENUE = new Set([
@@ -633,6 +686,9 @@ const STOREKIT_REVENUE = new Set([
   'storekit__send_consumption_info',
   'storekit__set_app_account_token',
   'storekit__finish_transaction',
+  // A signature is a discount or a free trial someone can take.
+  'storekit__sign_promotional_offer',
+  'storekit__sign_introductory_offer',
 ]);
 
 /** The risk a StoreKit call carries; these tools live outside the spec's risk stamps. */
@@ -753,6 +809,23 @@ export function storekitDialog(
     case 'storekit__manage_retention_messaging':
       return retentionDialog(args, dialog);
 
+    case 'storekit__sign_promotional_offer':
+    case 'storekit__sign_introductory_offer': {
+      const promo = name === 'storekit__sign_promotional_offer';
+      return {
+        title: promo ? `Sign offer ${clip(args.offer_id, 60)}?` : `Sign introductory offer eligibility for ${clip(args.product_id, 60)}?`,
+        body: [
+          ...(app ? [/^\d+$/.test(app) ? `Apple ID ${app}` : app] : []),
+          ...(promo ? [`Product: ${clip(args.product_id, 100)}`] : [`Eligible: ${args.eligible === true ? 'yes' : 'no'}`]),
+          args.transaction_id ? `Customer transaction ${ending(args.transaction_id)}`
+            : args.app_account_token ? `Account token: ${prefix(args.app_account_token)}` : 'Not tied to a customer',
+          '',
+          promo ? 'Your app can use the signature to apply the discount.' : 'Your app can use the signature to override Apple\'s eligibility check.',
+        ].join('\n'),
+        action: 'Sign',
+      };
+    }
+
     default:
       return undefined;
   }
@@ -841,7 +914,7 @@ const APP_TRANSACTION_FIELDS = [
 // ID exists in exactly one environment, so a caller who has a sandbox ID can
 // force the sandbox client without reconfiguring the server.
 for (const tool of STOREKIT_TOOLS) {
-  (tool.inputSchema.properties as Record<string, unknown>).environment = {
+  if (!SIGNING_TOOLS.has(tool.name)) (tool.inputSchema.properties as Record<string, unknown>).environment = {
     type: 'string',
     enum: ['Production', 'Sandbox'],
     description:
@@ -872,6 +945,8 @@ export class StoreKitService {
   /** ASC_BUNDLE_ID, if set: the app a call without `app` goes to. */
   private readonly defaultApp?: AppTarget;
   private readonly http?: AscHttpClient;
+  private readonly iapKey: ServerConfig['iapKey'];
+  private readonly fromEnv: boolean;
   /** What each `app` argument resolved to, so a name costs one lookup per session. */
   private readonly targets = new Map<string, Promise<AppTarget>>();
   /** Apple's DER roots: the shipped G3 plus any configured, read once. */
@@ -893,6 +968,8 @@ export class StoreKitService {
       ? { bundleId: storekit.bundleId, appAppleId: storekit.appAppleId }
       : undefined;
     this.http = http;
+    this.iapKey = config.iapKey;
+    this.fromEnv = config.credentialsFromEnv === true;
     this.rootCertificates = [APPLE_ROOT_CA_G3, ...readRootCertificates(storekit.appleRootCerts)];
   }
 
@@ -1068,7 +1145,73 @@ export class StoreKitService {
     return client;
   }
 
+  /** The In-App Purchase key. Read per call: a server that never signs never opens it. */
+  private signingKey(): { keyId: string; pem: string } {
+    const key = this.iapKey;
+    if (key && !key.keyId) throw new AscApiError('An In-App Purchase key is set in the environment, but ASC_IAP_KEY_ID is missing. Ask the user to add it.', 0);
+    if (!key || !(key.privateKey || key.keychainRef || key.path)) {
+      throw new AscApiError(
+        'No In-App Purchase key is saved. Offers are signed with that key, not with the App Store Connect API key. ' +
+          (this.fromEnv
+            ? 'This server takes its keys from environment variables, so ask the user to set ASC_IAP_KEY_ID and ASC_IAP_PRIVATE_KEY_PATH next to them '
+            : `Ask the user to run "npx -y ${PACKAGE} setup" in a terminal, pick monetization:transactions and add the key `) +
+          '(App Store Connect → Users and Access → Integrations → In-App Purchase), then restart this app. ' +
+          'Do not ask for the key itself.',
+        0
+      );
+    }
+    let pem: string;
+    try {
+      pem = key.privateKey?.replace(/\\n/g, '\n') ?? (key.keychainRef ? readKeychainPassword(key.keychainRef) : readFileSync(key.path!, 'utf8'));
+    } catch {
+      throw new AscApiError(`The saved In-App Purchase key ${key.keyId} could not be read. Ask the user to run setup again and add it.`, 0);
+    }
+    if (!isP256Key(pem)) throw new AscApiError(`The saved In-App Purchase key ${key.keyId} is not a valid .p8 key. Ask the user to run setup again and add it.`, 0);
+    return { keyId: key.keyId, pem };
+  }
+
+  private async sign(name: string, args: Record<string, any>): Promise<unknown> {
+    const text = (field: string): string => {
+      const value = args[field];
+      if (typeof value !== 'string' || !value.trim()) throw new AscApiError(`"${field}" is required.`, 0);
+      return value.trim();
+    };
+    const optional = (field: string) => (args[field] === undefined || args[field] === '' ? undefined : text(field));
+    const productId = text('product_id');
+    const promo = name === 'storekit__sign_promotional_offer';
+    // Checked before the key is opened, and never coerced: "false" must not sign a free trial.
+    if (!promo && typeof args.eligible !== 'boolean') throw new AscApiError('"eligible" must be true or false.', 0);
+    const transactionId = promo ? optional('transaction_id') : text('transaction_id');
+    const offerId = promo ? text('offer_id') : '';
+    const token = optional('app_account_token');
+    if (promo && !['jws', 'legacy', undefined].includes(args.format)) throw new AscApiError('"format" must be jws or legacy.', 0);
+    const legacy = args.format === 'legacy';
+    if (promo && legacy && transactionId) throw new AscApiError('transaction_id works only with the jws format; the legacy one ties a customer with app_account_token.', 0);
+    if (promo && !legacy && token) throw new AscApiError('app_account_token works only with the legacy format; the jws one ties a customer with transaction_id.', 0);
+    const { keyId, pem } = this.signingKey();
+    // Sandbox here only skips the Apple ID lookup, which signing has no use for.
+    const { bundleId } = await this.target(args.app, 'Sandbox');
+    const lib = await loadStoreKitLib();
+    const about = { bundleId, productId, keyId };
+    if (!promo) {
+      return { ...about, eligible: args.eligible, compactJWS:
+        new lib.IntroductoryOfferEligibilitySignatureCreator(pem, keyId, this.issuerId, bundleId).createSignature(productId, args.eligible, transactionId!) };
+    }
+    if (!legacy) {
+      return { ...about, offerId,
+        compactJWS: new lib.PromotionalOfferV2SignatureCreator(pem, keyId, this.issuerId, bundleId).createSignature(productId, offerId, transactionId),
+        ...(transactionId ? {} : { note: 'Not tied to a customer: any customer can use it. Pass transaction_id to tie it to one.' }) };
+    }
+    // Lowercase, as Apple requires in both the signature and the app.
+    const nonce = randomUUID();
+    const timestamp = Date.now();
+    return { ...about, offerId, nonce, timestamp,
+      signature: new lib.PromotionalOfferSignatureCreator(pem, keyId, bundleId).createSignature(productId, offerId, token ?? '', nonce, timestamp),
+      note: 'Valid for 24 hours and for one purchase attempt, even a failed one. Pass keyId, nonce, timestamp and signature to the app unchanged.' };
+  }
+
   async execute(name: string, args: Record<string, any>): Promise<unknown> {
+    if (SIGNING_TOOLS.has(name)) return this.sign(name, args);
     const app = await this.target(args.app, this.envFor(args.environment));
     try {
       return await this.run(name, { ...args, _app: app }, await this.clientFor(args.environment, app));

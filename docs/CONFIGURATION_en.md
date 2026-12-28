@@ -60,6 +60,8 @@ Some AI apps can't show Heimdall's question; the Code tab in the Claude desktop 
 | `ASC_PRIVATE_KEY` | The contents of the `.p8` file, instead of a path |
 | `ASC_PRIVATE_KEY_KEYCHAIN` | `service/account` of a macOS Keychain entry holding the key (macOS only) |
 | `ASC_VENDOR_NUMBER` | Needed for sales and finance reports |
+| `ASC_IAP_KEY_ID` | Key ID of your In-App Purchase key. Needed only for signing offers |
+| `ASC_IAP_PRIVATE_KEY_PATH` | Full path to the In-App Purchase key's `.p8` file. `ASC_IAP_PRIVATE_KEY` and `ASC_IAP_PRIVATE_KEY_KEYCHAIN` work like `ASC_PRIVATE_KEY` and `ASC_PRIVATE_KEY_KEYCHAIN` |
 
 Give the key one way only. If more than one is set, `ASC_PRIVATE_KEY` wins, then the Keychain, then the path.
 

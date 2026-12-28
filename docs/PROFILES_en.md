@@ -16,7 +16,7 @@ Next to whatever you pick, setup registers **ASC-Core**: finding your apps, sear
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | App details | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Store page and reviews | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
-| `monetization` | `ASC-Monetization` | Prices and subscriptions | 190 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
+| `monetization` | `ASC-Monetization` | Prices and subscriptions | 192 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
 | `provisioning` | `ASC-Provisioning` | Certificates and devices | 41 | bundle, certificates, devices, profiles, wallet |
 | `testflight` | `ASC-TestFlight` | Beta testing | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Notifications to your server | 9 | — |
@@ -58,7 +58,7 @@ Its media tools (`media__*`) handle every screenshot, video, image and file. Sto
 <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step1.png" alt="The browser setup, step 1: each profile with its tool count and token cost; Monetization is open, with two of its sub-profiles ticked" width="560">
 
 Tick a profile in the [setup](SETUP_en.md) picker. When you move the cursor onto it, its sub-profiles open, all ticked; untick the ones you don't want.
-For example, `monetization` has 190 tools, but if you only work on subscriptions and their offers, the 69 tools in `monetization:subscription,subscription-offers` are enough. Either way, the server is still called `ASC-Monetization`.
+For example, `monetization` has 192 tools, but if you only work on subscriptions and their offers, the 69 tools in `monetization:subscription,subscription-offers` are enough. Either way, the server is still called `ASC-Monetization`.
 
 The tool counts on this page are what the server lists: its own tools plus `asc__status`. A server started with only some of its sub-profiles also gets `asc__call` and `asc__describe`, which reach the reads of the parts you left out.
 
@@ -74,9 +74,9 @@ A quick answer to "Which profiles should I install?" The counts include ASC-Core
 | Release manager | `distribution` + `general` | 151 |
 | ASO / marketing | `marketing` + `analytics` | 96 |
 | QA / TestFlight | `testflight` | 99 |
-| Monetization | `monetization` | 206 |
+| Monetization | `monetization` | 208 |
 | Game developer | `game-center` + `distribution:version,publish` | 202 |
-| Customer support | `marketing:customer-reviews` + `monetization:transactions` | 51 |
+| Customer support | `marketing:customer-reviews` + `monetization:transactions` | 53 |
 | Build and signing | `provisioning` + `xcode-cloud` | 101 |
 | Team admin | `access` | 33 |
 
@@ -795,7 +795,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `apps__asv_exps_v2__list` — Lists the app's product page tests
 - `release__submit_items` — Sends a product page test to review
 
-### `monetization` · 190 tools
+### `monetization` · 192 tools
 
 **Server:** `ASC-Monetization` · **Key role:** App Manager
 
@@ -1053,7 +1053,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `win_back_offers__update` — Changes a win-back offer's terms, dates and promotion settings
 - `pricing__make_offer` — Creates an introductory, promotional, win-back or retention offer for a subscription, priced in every country
 
-#### `monetization:transactions` · 21 tools
+#### `monetization:transactions` · 23 tools
 
 **What is inside:** App Store Server API: customer transactions, refunds and their consumption answers, subscription status, renewal dates for one subscriber or all, retention messaging.
 
@@ -1077,6 +1077,8 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `storekit__request_test_notification` — Asks Apple to send a test notification to check the notification endpoint
 - `storekit__send_consumption_info` — Sends Apple delivery and usage details for a refund request
 - `storekit__set_app_account_token` — Links a purchase to an account in your own system
+- `storekit__sign_promotional_offer` — Creates the signature your app needs for a promotional offer
+- `storekit__sign_introductory_offer` — Creates the signature that says whether a customer is eligible for an introductory offer
 
 ### `provisioning` · 41 tools
 
