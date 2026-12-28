@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { executeNotaryTool, notaryDialog, notaryFixFor, notaryPreviewArgs, signS3 } from '../src/tools/notary.js';
+import { executeNotaryTool, notaryClient, notaryDialog, notaryFixFor, notaryPreviewArgs, signS3 } from '../src/tools/notary.js';
 import { AscHttpClient } from '../src/core/http.js';
 import { AscApiError } from '../src/core/errors.js';
 
@@ -217,4 +217,15 @@ it('downloads from Amazon only when the caller names it, and never with our toke
 it('a team that never notarized anything has an empty history, not an error', async () => {
   const http = { get: async () => { throw new AscApiError('Not Found', 404); } } as never;
   expect(await executeNotaryTool('notary__history', {}, { http })).toEqual({ submissions: [], total: 0 });
+});
+
+describe('the Notary API client', () => {
+  it('reads the answers Apple labels application/octet-stream', async () => {
+    const row = { id: ID, attributes: { name: 'App.zip', createdDate: '2026-12-28T00:00:00Z', status: 'Accepted' } };
+    const fetched = vi.fn(async (_url: URL | string) => new Response(JSON.stringify({ data: [row] }), { headers: { 'content-type': 'application/octet-stream' } }));
+    vi.stubGlobal('fetch', fetched);
+    const res: any = await executeNotaryTool('notary__history', {}, { http: notaryClient({ getToken: async () => 't' } as never) });
+    expect(res).toMatchObject({ total: 1, submissions: [{ submissionId: ID, status: 'Accepted' }] });
+    expect(new URL(String(fetched.mock.calls[0][0])).host).toBe('appstoreconnect.apple.com');
+  });
 });
