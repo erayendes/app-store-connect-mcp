@@ -335,6 +335,7 @@ describe('setup page script', () => {
     expect(SETUP_PAGE).toContain('<span class="field" id="keyFileLabel">Key file (.p8)');
     expect(SETUP_PAGE).not.toMatch(/<label\s+class="field"\s*>/);
     expect(SETUP_PAGE).toContain('<div class="drop" id="drop" role="button" tabindex="0" aria-labelledby="keyFileLabel drop">');
+    expect(SETUP_PAGE).toContain('<div class="drop" id="iapDrop" role="button" tabindex="0" aria-labelledby="iapFileLabel iapDrop">');
     expect(SETUP_PAGE).toContain("$('drop').setAttribute('aria-disabled', 'true');");
     expect(SETUP_PAGE).toContain("$('drop').tabIndex = -1;");
 

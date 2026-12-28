@@ -29,7 +29,7 @@ import {
   METADATA_I18N_WRITE_TOOLS,
   executeMetadataI18nTool,
 } from './tools/metadata-i18n.js';
-import { STOREKIT_TOOLS, STOREKIT_TOOL_NAMES, StoreKitService, storekitDialog, storekitRisk } from './storekit/index.js';
+import { SIGNING_TOOLS, STOREKIT_TOOLS, STOREKIT_TOOL_NAMES, StoreKitService, storekitDialog, storekitRisk } from './storekit/index.js';
 import {
   PRICING_TOOL_NAMES,
   executePricingTool,
@@ -895,7 +895,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
                 await buildWritePreview(
                   name,
                   // StoreKit tools live outside the spec and carry their own risk.
-                  { method: 'POST', path: 'App Store Server API', risk },
+                  SIGNING_TOOLS.has(name)
+                    ? { method: 'SIGN', path: 'on this computer; nothing is sent to Apple', risk }
+                    : { method: 'POST', path: 'App Store Server API', risk },
                   shown
                 ),
                 storekitDialog(name, shown, { environment: config.storekit?.environment === 'Sandbox' ? 'Sandbox' : 'Production' })

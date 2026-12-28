@@ -7,6 +7,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { createServer } from '../src/server.js';
+import { resolveSelection } from '../src/profiles.js';
 import { STOREKIT_TOOLS, StoreKitService, storekitDialog, storekitRisk } from '../src/storekit/index.js';
 import { loadConfig, type ServerConfig } from '../src/core/config.js';
 import { iapKeyProblem, sameAccount, saveCredentials, saveIapKey } from '../src/setup.js';
@@ -149,4 +152,17 @@ describe('the saved key', () => {
     expect(iapKeyProblem('IAPKEY0000', '-----BEGIN PRIVATE KEY-----\nx', { keyId: 'APIKEY0000' })).toMatch(/doesn't look like/);
     expect(iapKeyProblem('x', IAP)).toMatch(/8–12/);
   });
+});
+
+it('the prompt says signing sends nothing to Apple', async () => {
+  const server = createServer({ ...config(KEY), confirmWrites: 'strong' }, resolveSelection('monetization:transactions'));
+  const client = new Client({ name: 'test', version: '1' }, { capabilities: { elicitation: { form: {} } } });
+  let asked = '';
+  client.setRequestHandler('elicitation/create', async (req) => { asked = req.params.message; return { action: 'decline' }; });
+  const [ct, st] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(st), client.connect(ct)]);
+  await client.callTool({ name: PROMO, arguments: { product_id: 'p', offer_id: 'o' } });
+  await client.close();
+  expect(asked).toMatch(/nothing is sent to Apple/);
+  expect(asked).not.toMatch(/POST/);
 });

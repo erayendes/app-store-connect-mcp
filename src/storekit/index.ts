@@ -677,7 +677,7 @@ export const STOREKIT_TOOLS: McpToolDefinition[] = [
 ];
 
 /** These sign on this computer, so no App Store environment is involved. */
-const SIGNING_TOOLS = new Set(['storekit__sign_promotional_offer', 'storekit__sign_introductory_offer']);
+export const SIGNING_TOOLS: ReadonlySet<string> = new Set(['storekit__sign_promotional_offer', 'storekit__sign_introductory_offer']);
 
 /** Writes that touch a customer's purchase or billing: typed CONFIRM, like a price change. */
 const STOREKIT_REVENUE = new Set([

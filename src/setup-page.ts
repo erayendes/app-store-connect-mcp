@@ -268,9 +268,9 @@ a { color: var(--fg); }
         create a key and download its .p8 file. You can leave this empty and add it later.
       </p>
       <input class="input mono" type="text" id="iapKeyId" placeholder="ABC123XYZ9" autocomplete="off" spellcheck="false">
-      <label class="field" for="iapFile">In-App Purchase key file (.p8) <span class="hint">— it stays on this computer</span></label>
-      <input class="input" type="file" id="iapFile" accept=".p8">
-      <p id="iapMsg" class="msg" role="status" aria-live="polite"></p>
+      <span class="field" id="iapFileLabel">In-App Purchase key file (.p8) <span class="hint">— it stays on this computer</span></span>
+      <div class="drop" id="iapDrop" role="button" tabindex="0" aria-labelledby="iapFileLabel iapDrop">Drop the .p8 file here, or click to choose it</div>
+      <input type="file" id="iapFile" accept=".p8" class="hidden">
     </div>
 
     <div class="row nav"><span class="msg" data-why role="status"></span><button class="btn btn-primary" data-next>Next</button></div>
@@ -444,32 +444,30 @@ a { color: var(--fg); }
     invalidatePlan();
   }
 
-  function readFile(file) {
-    var reader = new FileReader();
-    reader.onload = function () {
-      if (finished) return;
-      pem = String(reader.result || '').trim();
-      var d = $('drop');
-      if (pem.indexOf('PRIVATE KEY') === -1) { d.className = 'drop'; d.textContent = file.name + " doesn't look like a .p8 key. Try another file."; pem = ''; return; }
-      d.className = 'drop has'; d.textContent = '✓ ' + file.name;
-    };
-    reader.readAsText(file);
+  /** A .p8 box: click, keyboard or drop. got() receives the key, or '' when the file is not one. */
+  function keyDrop(dropId, fileId, got) {
+    var drop = $(dropId), input = $(fileId);
+    function open() { return !input.disabled; }
+    function read(file) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (finished) return;
+        var text = String(reader.result || '').trim(), ok = text.indexOf('PRIVATE KEY') !== -1;
+        drop.className = ok ? 'drop has' : 'drop';
+        drop.textContent = ok ? '✓ ' + file.name : file.name + " doesn't look like a .p8 key. Try another file.";
+        got(ok ? text : '');
+      };
+      reader.readAsText(file);
+    }
+    drop.onclick = function () { if (open()) input.click(); };
+    drop.onkeydown = function (e) { if (open() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); input.click(); } };
+    input.onchange = function () { if (this.files[0]) read(this.files[0]); };
+    drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = function () { drop.classList.remove('over'); };
+    drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (open() && e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); };
   }
-
-  $('iapFile').onchange = function () {
-    var file = this.files[0], reader = new FileReader();
-    iapPem = '';
-    setMsg('iapMsg', '');
-    invalidatePlan();
-    if (!file) return;
-    reader.onload = function () {
-      var text = String(reader.result || '').trim();
-      if (text.indexOf('PRIVATE KEY') === -1) return setMsg('iapMsg', file.name + " doesn't look like a .p8 key. Try another file.", 'bad');
-      iapPem = text;
-      invalidatePlan();
-    };
-    reader.readAsText(file);
-  };
+  keyDrop('drop', 'file', function (text) { pem = text; });
+  keyDrop('iapDrop', 'iapFile', function (text) { iapPem = text; invalidatePlan(); });
 
   $('reuseNo').onclick = function () {
     reuse = false; keyReady = newKeyReady;
@@ -488,15 +486,6 @@ a { color: var(--fg); }
       b.setAttribute('aria-expanded', String(open));
     };
   });
-
-  var drop = $('drop');
-  function dropOpen() { return !$('file').disabled; }
-  drop.onclick = function () { if (dropOpen()) $('file').click(); };
-  drop.onkeydown = function (e) { if (dropOpen() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); } };
-  $('file').onchange = function () { if (this.files[0]) readFile(this.files[0]); };
-  drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
-  drop.ondragleave = function () { drop.classList.remove('over'); };
-  drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (dropOpen() && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
 
   var verdicts = {
     ok: ['✓ Apple accepted the key.', 'ok'],
