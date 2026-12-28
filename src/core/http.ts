@@ -21,6 +21,8 @@ export const ASC_BASE_URL = `https://${ASC_HOST}`;
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
 
 export interface HttpOptions {
+  /** Read every answer as JSON: Apple's Notary API labels its own application/octet-stream. */
+  alwaysJson?: boolean;
   maxRetries?: number;
   timeoutMs?: number;
   rateLimit?: RateLimitOptions;
@@ -90,6 +92,7 @@ export function encodePathSegment(value: unknown, paramName: string, toolName?: 
 export class AscHttpClient {
   private readonly maxRetries: number;
   private readonly timeoutMs: number;
+  private readonly alwaysJson: boolean;
   private readonly baseUrl: string;
   private readonly allowedHost: string;
   private readonly allowedProtocol: string;
@@ -101,6 +104,7 @@ export class AscHttpClient {
   ) {
     this.maxRetries = opts.maxRetries ?? 3;
     this.timeoutMs = opts.timeoutMs ?? 60_000;
+    this.alwaysJson = opts.alwaysJson ?? false;
     this.baseUrl = (opts.baseUrl ?? ASC_BASE_URL).replace(/\/$/, '');
     const base = new URL(this.baseUrl);
     this.allowedHost = base.host;
@@ -189,7 +193,7 @@ export class AscHttpClient {
         if (res.ok) {
           if (res.status === 204) return undefined as T;
           const contentType = res.headers.get('content-type') ?? '';
-          if (contentType.includes('json')) return (await res.json()) as T;
+          if (this.alwaysJson || contentType.includes('json')) return (await res.json()) as T;
           // Sales and finance reports come back as gzipped TSV.
           const buf = Buffer.from(await res.arrayBuffer());
           return { contentType, base64: buf.toString('base64') } as T;
@@ -330,16 +334,16 @@ export class AscHttpClient {
    * Same reasoning as `uploadAssetPart`: no bearer token, because the URL
    * already carries its own signature and is not on the API host, and a host
    * check because the URL is API-supplied data rather than something the user
-   * typed.
+   * typed. `alsoAllowed` names a host outside Apple where Apple keeps that file.
    */
-  async downloadAsset(rawUrl: string, maxBytes = 64 * 1024 * 1024): Promise<Buffer> {
+  async downloadAsset(rawUrl: string, maxBytes = 64 * 1024 * 1024, alsoAllowed?: RegExp): Promise<Buffer> {
     let url: URL;
     try {
       url = new URL(rawUrl);
     } catch {
       throw new AscApiError(`Malformed asset URL: ${rawUrl}`, 0);
     }
-    const appleHost = url.protocol === 'https:' && /(^|\.)apple\.com$/.test(url.hostname);
+    const appleHost = url.protocol === 'https:' && (/(^|\.)apple\.com$/.test(url.hostname) || Boolean(alsoAllowed?.test(url.hostname)));
     const fixtureHost = url.protocol === this.allowedProtocol && url.host === this.allowedHost;
     if (!appleHost && !fixtureHost) {
       throw new AscApiError(

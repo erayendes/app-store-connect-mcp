@@ -9,6 +9,7 @@ import { ACCOUNT_TOOLS } from './account.js';
 import { METADATA_I18N_TOOLS } from './metadata-i18n.js';
 import { RELEASE_TOOLS } from './release.js';
 import { TESTFLIGHT_TOOLS } from './testflight.js';
+import { NOTARY_TOOLS } from './notary.js';
 
 export const MACRO_TOOLS = [
   ...PRICING_TOOLS,
@@ -21,4 +22,5 @@ export const MACRO_TOOLS = [
   ...METADATA_I18N_TOOLS,
   ...RELEASE_TOOLS,
   ...TESTFLIGHT_TOOLS,
+  ...NOTARY_TOOLS,
 ];

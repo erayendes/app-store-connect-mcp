@@ -12,7 +12,7 @@ Setup, seçtiklerinizin yanına **ASC-Core**'u da kaydeder: uygulamalarınızı 
 | `analytics` | `ASC-Analytics` | Satış ve raporlar | 19 | — |
 | `app-clips` | `ASC-AppClips` | App Clip'ler | 34 | — |
 | `background-assets` | `ASC-BackgroundAssets` | İndirilebilir içerik | 13 | — |
-| `distribution` | `ASC-Distribution` | Sürümler ve yayın | 83 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
+| `distribution` | `ASC-Distribution` | Sürümler ve yayın | 86 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | Uygulama bilgileri | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Mağaza sayfası ve yorumlar | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
@@ -71,7 +71,7 @@ Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçl
 
 | Rol | Kurun | Araç |
 |:--|:--|--:|
-| Yayın yöneticisi | `distribution` + `general` | 148 |
+| Yayın yöneticisi | `distribution` + `general` | 151 |
 | ASO / pazarlama | `marketing` + `analytics` | 96 |
 | QA / TestFlight | `testflight` | 99 |
 | Monetizasyon | `monetization` | 206 |
@@ -223,7 +223,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `bg_assets__vers__list` — Bir arka plan varlığına ait tüm sürümleri listeler
 - `release__submit_items` — Background asset sürümünü incelemeye gönderir
 
-### `distribution` · 83 araç
+### `distribution` · 86 araç
 
 **Sunucu:** `ASC-Distribution` · **Anahtar rolü:** App Manager
 
@@ -257,9 +257,9 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `review_details__update` — İnceleme iletişim ve erişim bilgilerini günceller
 - `asvs__review_detail__get` — Sürümün inceleme iletişim ve erişim bilgilerini getirir
 
-#### `distribution:builds` · 14 araç
+#### `distribution:builds` · 17 araç
 
-**İçinde ne var:** Yüklenen build'ler: yükleme kayıtları, paketler, dosya boyutları, build ayrıntıları.
+**İçinde ne var:** Yüklenen build'ler: yükleme kayıtları, paketler, dosya boyutları, build ayrıntıları. App Store dışında satılan Mac uygulamaları için notarization da burada.
 
 **Ne zaman gerekir:** Yüklediğiniz build'ler, boyutları ve ayrıntıları için. · **Anahtar rolü:** Developer
 
@@ -274,6 +274,9 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `builds__list` — Yüklenmiş build'leri listeler
 - `builds__update` — Build'in süresini bitirir veya şifreleme cevabını kaydeder
 - `build__wait_for_processing` — Yüklenen build'in işlenmesini bekler ve geçerli olup olmadığını söyler
+- `notary__submit` — Mac uygulamasını notarization için Apple'a gönderir
+- `notary__status` — Notarization sonucunu, sorun varsa nasıl düzeltileceğini gösterir
+- `notary__history` — Son notarization gönderimlerini listeler
 
 #### `distribution:dma-distribution` · 25 araç
 

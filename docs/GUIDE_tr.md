@@ -38,6 +38,7 @@ Aşağıdaki iş akışları bu tür uzun zincirleri tek adıma indiriyor. Sizin
 | build'i bulmak, beta gruplarını çözümlemek, eksik bağlantıları eklemek, What to Test yazmak, beta incelemesine göndermek | `testflight__assign_build_to_groups` | `testflight:groups` |
 | test edenler bir build'i göremediğinde işlenme durumuna, geçerlilik süresine, ihracat uyumluluğuna, beta incelemesine ve test gruplarına tek tek bakmak | `testflight__build_status` — bütün nedenleri bir kerede, her birinin çözümüyle, iç ve dış test edenler için ayrı söyler | `testflight:test-builds` |
 | yüklenen build'in işlenip işlenmediğine tekrar tekrar bakmak | `build__wait_for_processing` — varsayılan olarak 1 dakika, istenirse 15 dakikaya kadar bekler ve VALID olup olmadığını söyler; daha uzun bekleme için yeniden çağrılır | `testflight:test-builds` |
+| App Store dışında satılan bir Mac uygulaması için `xcrun notarytool submit` çalıştırmak, beklemek, sonra log'u okumak | `notary__submit`, ardından `notary__status` — Heimdall'daki anahtarı kullanır; her sorunun hangi dosyada olduğunu ve nasıl düzeltileceğini gösterir | `distribution:builds` |
 | kırk dilin mağaza metnini gözle karşılaştırmak | `metadata_ai__audit_localizations` | `distribution:version` |
 | her dile çeviriyi elle yapıştırmak | `metadata_ai__apply_localizations` — CSV veya JSON dosyadan | `distribution:version` |
 | sürüm + build + inceleme detayı + yerelleştirmeler + ekran görüntüleri, "gönderilebilir mi" sorusu için | `preflight__check_version` | `distribution:version` |
