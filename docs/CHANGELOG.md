@@ -17,7 +17,7 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 - **Stricter checks on translation files.** `metadata_ai__apply_localizations` now reads only `.csv` and `.json` files up to 1 MB, and needs the full path. When a file cannot be read, the error says why without showing what is in the file.
 - **A wrong ID can no longer reach another part of Apple's API.** An ID that is just `.` or `..`, or an address with `/../` in it, could change where a request went. Heimdall now refuses both. IDs with dots inside, such as `com.example.app`, still work.
 - **Less waiting.** Some tools now send Apple several requests at once instead of one by one. This covers analytics reports, TestFlight feedback, pre-release checks, Xcode Cloud build diagnosis, and page images and videos. Price lookups stop as soon as they find the price. Heimdall itself also starts faster.
-- **The setup page and the write log page are easier to use.** Text and borders have more contrast, it is easy to see which button is selected when you use the keyboard, and both pages fit narrow windows. In setup, small buttons are easier to click, and screen readers can read the choices and fields.
+- **The setup page and the write log page are easier to use.** Text and borders have more contrast, it is easy to see which button you are on when you use the keyboard, and both pages fit narrow windows. In setup, small buttons are easier to click. Screen readers can read the choices and fields, and they announce when a new step opens or an error appears.
 
 ### [3.6.3] — 2026-12-15
 
@@ -639,7 +639,7 @@ A safety release. Every change is now checked on your machine, shown to you befo
 - **Çeviri dosyaları daha sıkı kontrol ediliyor.** `metadata_ai__apply_localizations` artık yalnızca 1 MB'a kadar olan `.csv` ve `.json` dosyalarını okuyor ve dosyanın tam yolunu istiyor. Dosya okunamazsa hata mesajı bunun nedenini söylüyor, ama dosyanın içeriğini göstermiyor.
 - **İstekler hatalı bir ID yüzünden artık yanlış yere gitmiyor.** ID yerine yalnızca `.` ya da `..` yazılırsa veya adreste `/../` geçerse istek Apple API'sinin başka bir bölümüne gidebiliyordu. Heimdall artık ikisini de reddediyor. `com.example.app` gibi içinde nokta olan ID'ler çalışmaya devam ediyor.
 - **Daha az bekleme.** Bazı araçlar artık Apple'a istekleri tek tek göndermek yerine aynı anda birkaç istek gönderiyor. Bu; analiz raporları, TestFlight geri bildirimleri, yayın öncesi kontroller, Xcode Cloud derleme sorunları ile sayfa görselleri ve videoları için geçerli. Fiyat araması, fiyatı bulduğu anda duruyor. Heimdall'ın kendisi de daha hızlı açılıyor.
-- **Kurulum sayfasını ve yazma kaydı sayfasını kullanmak kolaylaştı.** Yazıların ve kenarlıkların kontrastı arttı, klavyeyle gezinirken hangi düğmede olduğunuz açıkça görülüyor ve iki sayfa da dar pencerelere sığıyor. Kurulumdaki küçük düğmelere artık daha rahat tıklanıyor; ekran okuyucular seçenekleri ve alanları okuyabiliyor.
+- **Kurulum sayfasını ve yazma kaydı sayfasını kullanmak kolaylaştı.** Yazıların ve kenarlıkların kontrastı arttı, klavyeyle gezinirken hangi düğmede olduğunuz açıkça görülüyor ve iki sayfa da dar pencerelere sığıyor. Kurulumdaki küçük düğmelere tıklamak artık daha kolay. Ekran okuyucular seçenekleri ve alanları okuyabiliyor; yeni bir adım açıldığında ya da hata çıktığında da haber veriyor.
 
 ### [3.6.3] — 2026-12-15
 
