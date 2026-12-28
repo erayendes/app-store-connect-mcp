@@ -13,7 +13,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 - **See where a submission stands.** `release__submission_status` shows each submission in App Review, how long ago you submitted it, and whether the next step is yours or Apple's. If a version hasn't been submitted yet, it lists what is missing.
 - **Withdraw a submission.** `release__cancel_submission` withdraws a submission that is waiting for review or in review. It always asks you first, then lets you know when you can submit again.
 - **Clearer errors when Apple won't accept a submission.** Apple often says only that an item "is not in valid state". Heimdall now shows the reasons Apple sends along with that error, such as an unanswered age rating question, and says how to fix each one.
-- **Two new tools.** Heimdall now has 793 tools.
+- **Notarize Mac apps you sell outside the App Store.** `notary__submit` sends your signed zip, dmg or pkg to Apple, using the key Heimdall already has. `notary__status` shows the result. If Apple finds problems, `notary__status` lists each one, with the file it's in and how to fix it. `notary__history` lists your recent notarizations.
+- **Five new tools.** Heimdall now has 796 tools.
 
 ### [3.7.0-beta.1] — 2026-12-28
 
@@ -642,7 +643,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 - **Gönderiminiz ne durumda?** `release__submission_status` App Review'daki her gönderimi, ne kadar önce gönderdiğinizi ve sıradaki adımın sizde mi Apple'da mı olduğunu gösteriyor. Sürüm henüz gönderilmediyse neyin eksik olduğunu listeliyor.
 - **Gönderimi geri çekme.** `release__cancel_submission` inceleme bekleyen ya da incelenmekte olan bir gönderimi geri çekiyor. Önce mutlaka size soruyor, sonra ne zaman yeniden gönderebileceğinizi söylüyor.
 - **Apple gönderimi kabul etmediğinde hata mesajları daha açık.** Apple çoğu zaman yalnızca öğenin durumunun uygun olmadığını ("is not in valid state") söylüyor. Heimdall artık Apple'ın bu hatayla birlikte gönderdiği nedenleri de (örneğin yanıtlanmamış bir yaş sınırı sorusu) gösteriyor ve her birini nasıl düzelteceğinizi söylüyor.
-- **İki yeni araç.** Heimdall artık 793 araç içeriyor.
+- **App Store dışında satılan Mac uygulamaları için notarization.** `notary__submit` imzaladığınız zip, dmg ya da pkg dosyasını Heimdall'daki anahtarla Apple'a gönderiyor. `notary__status` sonucu gösteriyor. Apple sorun bulursa araç, her sorunun hangi dosyada olduğunu ve nasıl düzeltileceğini de yazıyor. `notary__history` son gönderimlerinizi listeliyor.
+- **Beş yeni araç.** Heimdall artık 796 araç içeriyor.
 
 ### [3.7.0-beta.1] — 2026-12-28
 

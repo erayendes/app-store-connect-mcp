@@ -330,16 +330,16 @@ export class AscHttpClient {
    * Same reasoning as `uploadAssetPart`: no bearer token, because the URL
    * already carries its own signature and is not on the API host, and a host
    * check because the URL is API-supplied data rather than something the user
-   * typed.
+   * typed. `alsoAllowed` names a host outside Apple where Apple keeps that file.
    */
-  async downloadAsset(rawUrl: string, maxBytes = 64 * 1024 * 1024): Promise<Buffer> {
+  async downloadAsset(rawUrl: string, maxBytes = 64 * 1024 * 1024, alsoAllowed?: RegExp): Promise<Buffer> {
     let url: URL;
     try {
       url = new URL(rawUrl);
     } catch {
       throw new AscApiError(`Malformed asset URL: ${rawUrl}`, 0);
     }
-    const appleHost = url.protocol === 'https:' && /(^|\.)apple\.com$/.test(url.hostname);
+    const appleHost = url.protocol === 'https:' && (/(^|\.)apple\.com$/.test(url.hostname) || Boolean(alsoAllowed?.test(url.hostname)));
     const fixtureHost = url.protocol === this.allowedProtocol && url.host === this.allowedHost;
     if (!appleHost && !fixtureHost) {
       throw new AscApiError(

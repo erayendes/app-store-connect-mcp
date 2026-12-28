@@ -20,7 +20,7 @@ so every pack below counts it.
 
 | You are | Install | Tools |
 |:--|:--|--:|
-| Release manager | `core` + `distribution` + `general` | 148 |
+| Release manager | `core` + `distribution` + `general` | 151 |
 | ASO / marketing | `core` + `marketing` + `analytics` | 96 |
 | QA / TestFlight | `core` + `testflight` | 99 |
 | Monetization | `core` + `monetization` | 206 |
@@ -198,7 +198,7 @@ taşımıyor; bu yüzden aşağıdaki her paket onu da sayar.
 
 | Siz | Kurun | Araç |
 |:--|:--|--:|
-| Yayın yöneticisi | `core` + `distribution` + `general` | 148 |
+| Yayın yöneticisi | `core` + `distribution` + `general` | 151 |
 | ASO / pazarlama | `core` + `marketing` + `analytics` | 96 |
 | QA / TestFlight | `core` + `testflight` | 99 |
 | Monetizasyon | `core` + `monetization` | 206 |

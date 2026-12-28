@@ -104,7 +104,7 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "builds",
       operations: ["apps.build_uploads.list","build_bundles.build_bundle_file_sizes.list","build_upload_files.update","build_uploads.get","builds.app.get","builds.app_store_version.get","builds.get","builds.icons.list","builds.list","builds.update"],
-      manualTools: ["build__wait_for_processing"],
+      manualTools: ["build__wait_for_processing","notary__history","notary__status","notary__submit"],
       rootResources: ["apps","build_bundles","build_upload_files","build_uploads","builds"],
     },
     {

@@ -12,7 +12,7 @@ Next to whatever you pick, setup registers **ASC-Core**: finding your apps, sear
 | `analytics` | `ASC-Analytics` | Sales and reports | 19 | — |
 | `app-clips` | `ASC-AppClips` | App Clips | 34 | — |
 | `background-assets` | `ASC-BackgroundAssets` | Downloadable content | 13 | — |
-| `distribution` | `ASC-Distribution` | Releases | 83 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
+| `distribution` | `ASC-Distribution` | Releases | 86 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | App details | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Store page and reviews | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
@@ -71,7 +71,7 @@ A quick answer to "Which profiles should I install?" The counts include ASC-Core
 
 | Role | Install | Tools |
 |:--|:--|--:|
-| Release manager | `distribution` + `general` | 148 |
+| Release manager | `distribution` + `general` | 151 |
 | ASO / marketing | `marketing` + `analytics` | 96 |
 | QA / TestFlight | `testflight` | 99 |
 | Monetization | `monetization` | 206 |
@@ -223,7 +223,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `bg_assets__vers__list` — Lists every version of a background asset
 - `release__submit_items` — Sends a background asset version to review
 
-### `distribution` · 83 tools
+### `distribution` · 86 tools
 
 **Server:** `ASC-Distribution` · **Key role:** App Manager
 
@@ -257,9 +257,9 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `review_details__update` — Updates the review contact and access details
 - `asvs__review_detail__get` — Fetches a version's review contact and access details
 
-#### `distribution:builds` · 14 tools
+#### `distribution:builds` · 17 tools
 
-**What is inside:** Uploaded builds: upload sessions, bundles, file sizes, build details.
+**What is inside:** Uploaded builds: upload sessions, bundles, file sizes, build details. Also notarization for Mac apps sold outside the App Store.
 
 **When you need it:** The builds you uploaded, their sizes and details. · **Key role:** Developer
 
@@ -274,6 +274,9 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `builds__list` — Lists uploaded builds
 - `builds__update` — Expires a build or records its encryption answer
 - `build__wait_for_processing` — Waits for an uploaded build to finish processing and says whether it is valid
+- `notary__submit` — Sends a Mac app to Apple for notarization
+- `notary__status` — Shows the notarization result, and how to fix any problems
+- `notary__history` — Lists recent notarizations
 
 #### `distribution:dma-distribution` · 25 tools
 

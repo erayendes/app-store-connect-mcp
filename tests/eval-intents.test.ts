@@ -9,6 +9,7 @@ import { CI_TOOL_NAMES } from '../src/tools/ci.js';
 import { PREFLIGHT_TOOL_NAMES } from '../src/tools/preflight.js';
 import { METADATA_TOOL_NAMES } from '../src/tools/metadata.js';
 import { ACCOUNT_TOOL_NAMES } from '../src/tools/account.js';
+import { NOTARY_TOOL_NAMES } from '../src/tools/notary.js';
 import { TESTFLIGHT_TOOL_NAMES } from '../src/tools/testflight.js';
 import { RELEASE_TOOL_NAMES } from '../src/tools/release.js';
 import { INTENTS } from './eval/intents.js';
@@ -25,6 +26,7 @@ const macroNames = new Set([
   ...METADATA_TOOL_NAMES,
   ...ACCOUNT_TOOL_NAMES,
   ...TESTFLIGHT_TOOL_NAMES,
+  ...NOTARY_TOOL_NAMES,
   ...RELEASE_TOOL_NAMES,
 ]);
 const SHARED_NORMAL_ADVERSARIAL_TOOLS = [

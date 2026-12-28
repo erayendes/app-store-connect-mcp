@@ -443,7 +443,7 @@ async function canonicalVariants(p: string): Promise<string[]> {
   return canonical && canonical !== expanded ? [expanded, canonical] : [expanded];
 }
 
-async function assertUploadPathAllowed(resolvedPath: string, policy?: UploadPathPolicy): Promise<void> {
+export async function assertUploadPathAllowed(resolvedPath: string, policy?: UploadPathPolicy): Promise<void> {
   const home = homedir();
   const sensitiveDirs = [
     join(home, '.ssh'),
