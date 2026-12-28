@@ -39,6 +39,8 @@ The workflows below turn chains like that into a single step. You don't have to 
 | checking build processing, expiry, export compliance, beta review and groups one by one when testers can't see a build | `testflight__build_status` — every reason at once, each with what to do, separately for internal and external testers | `testflight:test-builds` |
 | checking again and again whether an uploaded build has finished processing | `build__wait_for_processing` — waits 1 minute by default, up to 15 when asked, and says whether it is VALID; past that, call it again | `testflight:test-builds` |
 | notarizing a Mac app sold outside the App Store by hand: `xcrun notarytool submit`, waiting, then reading the log | `notary__submit`, then `notary__status` — uses the key Heimdall already has; shows which file each problem is in and how to fix it | `distribution:builds` |
+| registering a new test device, then deleting and recreating the ad hoc profile so it includes the device | `ad_hoc__register_devices`, then `ad_hoc__make_profile` — puts every enabled device in the profile | `provisioning:profiles` |
+| working out why a build won't install on someone's iPhone | `ad_hoc__check_devices` — lists the devices an IPA or a profile leaves out | `provisioning:profiles` |
 | comparing store text across forty languages by eye | `metadata_ai__audit_localizations` | `distribution:version` |
 | pasting translations into each language by hand | `metadata_ai__apply_localizations` — from a CSV or JSON file | `distribution:version` |
 | version + build + review details + localizations + screenshots, to answer "can I submit?" | `preflight__check_version` | `distribution:version` |

@@ -119,6 +119,8 @@ describe('write-gate annotations (offline)', () => {
       'release__cancel_submission',
       'testflight__assign_build_to_groups',
       'notary__submit',
+      'ad_hoc__register_devices',
+      'ad_hoc__make_profile',
     ].sort());
     // The media and analytics families were outside this check until the
     // upload macro made one of them a write — an unchecked family is exactly

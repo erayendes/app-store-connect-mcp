@@ -44,6 +44,7 @@ import { availablePrompts } from './prompts.js';
 import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releaseWritePreviewArgs } from './tools/release.js';
 import { TESTFLIGHT_TOOL_NAMES, executeTestflightTool, buildTestflightPreview, testflightDialog, testflightPreviewArgs, IMAGE_CONTENT, type ImageContent } from './tools/testflight.js';
 import { NOTARY_TOOL_NAMES, executeNotaryTool, notaryClient, notaryDialog, notaryPreviewArgs } from './tools/notary.js';
+import { AD_HOC_TOOL_NAMES, adHocDialog, adHocPreview, executeAdHocTool } from './tools/ad-hoc.js';
 import { ANALYTICS_TOOL_NAMES, executeAnalyticsTool } from './tools/analytics.js';
 import { CI_TOOL_NAMES, executeCiTool } from './tools/ci.js';
 import { OPERATIONS, SPEC_VERSION } from './generated/operations.js';
@@ -784,6 +785,8 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
               'release'
             : NOTARY_TOOL_NAMES.has(name)
             ? 'low'
+            : AD_HOC_TOOL_NAMES.has(name)
+            ? 'infrastructure'
             : METADATA_I18N_WRITE_TOOLS.has(name)
             ? // One call rewrites the store listing in every language it names.
               // The raw tool behind it is `public` per operation; doing forty
@@ -801,9 +804,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         const asks =
           (config.confirmWrites !== 'off' || RELEASE_TOOL_NAMES.has(name)) &&
           (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(listed));
-        // Release writes are approved against an item list, and a notarization
-        // against one file's bytes, so each is asked.
-        const release = RELEASE_TOOL_NAMES.has(name) || NOTARY_TOOL_NAMES.has(name);
+        // Release writes are approved against an item list, a notarization against
+        // one file's bytes and a profile against its device list, so each is asked.
+        const release = RELEASE_TOOL_NAMES.has(name) || NOTARY_TOOL_NAMES.has(name) || name === 'ad_hoc__make_profile';
         // "Ask before every change" means every change: no "don't ask again" box there.
         const series = !release && config.confirmWrites !== 'all';
         // One media tool does several things: a yes to a run of page removals must
@@ -856,8 +859,13 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           // What the prompt shows; the fingerprint stays on the arguments as sent.
           const uploadPolicy = { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path };
           const mediaPreview = MEDIA_TOOL_NAMES.has(name) ? await buildMediaPreview(name, args, http, uploadPolicy) : undefined;
+          const adHoc = AD_HOC_TOOL_NAMES.has(name) ? await adHocPreview(name, args, http) : undefined;
+          // Nothing to change, so nothing to ask.
+          if (adHoc && 'done' in adHoc) return refuse('not asked', textResult(adHoc.done));
           const shownWithPlan = mediaPreview
             ? { ...args, planFingerprint: mediaPreview.planFingerprint }
+            : adHoc
+            ? adHoc.shown
             : op
             ? args
             : RELEASE_TOOL_NAMES.has(name)
@@ -889,7 +897,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
                   config.credentials.keyId,
                   http
                 )),
-                dialog: NOTARY_TOOL_NAMES.has(name) ? notaryDialog(shown) : releaseDialog(name, shown),
+                dialog: adHoc ? adHocDialog(name, shown) : NOTARY_TOOL_NAMES.has(name) ? notaryDialog(shown) : releaseDialog(name, shown),
               }
             : withDialog(
                 await buildWritePreview(
@@ -1055,6 +1063,11 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
               requireApprovedPlan: !config.dryRun, signal: ctx.mcpReq.signal })
           : TESTFLIGHT_TOOL_NAMES.has(name)
           ? await executeTestflightTool(name, args, { http, dryRun: config.dryRun, signal: ctx.mcpReq.signal, progress: progressSender(ctx.mcpReq) })
+          : AD_HOC_TOOL_NAMES.has(name)
+          ? await executeAdHocTool(name, args, {
+              http, dryRun: config.dryRun, approvedPlanFingerprint,
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path },
+            })
           : NOTARY_TOOL_NAMES.has(name)
           ? await executeNotaryTool(name, args, {
               http: notaryHttp, s3Origin: config.baseUrl, dryRun: config.dryRun, approvedPlanFingerprint,

@@ -26,7 +26,7 @@ so every pack below counts it.
 | Monetization | `core` + `monetization` | 208 |
 | Game developer | `core` + `game-center` + `distribution:version,publish` | 202 |
 | Customer support | `core` + `marketing:customer-reviews` + `monetization:transactions` | 53 |
-| Build & signing | `core` + `provisioning` + `xcode-cloud` | 101 |
+| Build & signing | `core` + `provisioning` + `xcode-cloud` | 104 |
 | Team admin | `core` + `access` | 33 |
 
 ```bash
@@ -204,7 +204,7 @@ taşımıyor; bu yüzden aşağıdaki her paket onu da sayar.
 | Monetizasyon | `core` + `monetization` | 208 |
 | Oyun geliştirici | `core` + `game-center` + `distribution:version,publish` | 202 |
 | Müşteri desteği | `core` + `marketing:customer-reviews` + `monetization:transactions` | 53 |
-| Build ve imzalama | `core` + `provisioning` + `xcode-cloud` | 101 |
+| Build ve imzalama | `core` + `provisioning` + `xcode-cloud` | 104 |
 | Ekip yöneticisi | `core` + `access` | 33 |
 
 ```bash
