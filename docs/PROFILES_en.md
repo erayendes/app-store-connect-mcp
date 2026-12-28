@@ -12,7 +12,7 @@ Next to whatever you pick, setup registers **ASC-Core**: finding your apps, sear
 | `analytics` | `ASC-Analytics` | Sales and reports | 19 | — |
 | `app-clips` | `ASC-AppClips` | App Clips | 34 | — |
 | `background-assets` | `ASC-BackgroundAssets` | Downloadable content | 13 | — |
-| `distribution` | `ASC-Distribution` | Releases | 81 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
+| `distribution` | `ASC-Distribution` | Releases | 83 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | App details | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Store page and reviews | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
@@ -71,11 +71,11 @@ A quick answer to "Which profiles should I install?" The counts include ASC-Core
 
 | Role | Install | Tools |
 |:--|:--|--:|
-| Release manager | `distribution` + `general` | 146 |
+| Release manager | `distribution` + `general` | 148 |
 | ASO / marketing | `marketing` + `analytics` | 96 |
 | QA / TestFlight | `testflight` | 99 |
 | Monetization | `monetization` | 206 |
-| Game developer | `game-center` + `distribution:version,publish` | 200 |
+| Game developer | `game-center` + `distribution:version,publish` | 202 |
 | Customer support | `marketing:customer-reviews` + `monetization:transactions` | 51 |
 | Build and signing | `provisioning` + `xcode-cloud` | 101 |
 | Team admin | `access` | 33 |
@@ -223,7 +223,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `bg_assets__vers__list` — Lists every version of a background asset
 - `release__submit_items` — Sends a background asset version to review
 
-### `distribution` · 81 tools
+### `distribution` · 83 tools
 
 **Server:** `ASC-Distribution` · **Key role:** App Manager
 
@@ -316,7 +316,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `asv_release_requests__create` — Releases an approved version right away; cannot be undone
 - `asvs__phased_release__get` — Fetches a version's phased release status
 
-#### `distribution:publish` · 14 tools
+#### `distribution:publish` · 16 tools
 
 **What is inside:** Submitting for review and releasing: review submissions and their items, release requests, the one-call submit macro.
 
@@ -333,6 +333,8 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `review_submissions__list` — Lists review submissions
 - `review_submissions__update` — Sends a review submission or withdraws it
 - `release__submit` — Checks the version and sends it to App Review
+- `release__submission_status` — Shows where your submissions stand in App Review
+- `release__cancel_submission` — Withdraws a submission from App Review
 
 #### `distribution:version` · 24 tools
 

@@ -41,7 +41,7 @@ import { PREFLIGHT_TOOL_NAMES, executePreflightTool } from './tools/preflight.js
 import { METADATA_TOOL_NAMES, executeMetadataTool } from './tools/metadata.js';
 import { ACCOUNT_TOOL_NAMES, executeAccountTool } from './tools/account.js';
 import { availablePrompts } from './prompts.js';
-import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releasePreviewArgs, releaseItemsPreviewArgs } from './tools/release.js';
+import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releaseWritePreviewArgs } from './tools/release.js';
 import { TESTFLIGHT_TOOL_NAMES, executeTestflightTool, buildTestflightPreview, testflightDialog, testflightPreviewArgs, IMAGE_CONTENT, type ImageContent } from './tools/testflight.js';
 import { ANALYTICS_TOOL_NAMES, executeAnalyticsTool } from './tools/analytics.js';
 import { CI_TOOL_NAMES, executeCiTool } from './tools/ci.js';
@@ -840,7 +840,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
                   `confirmation prompt could be shown to the user here. Nothing was changed. ` +
                   `A yes in chat does not count, because this server cannot see the chat. Tell ` +
                   (RELEASE_TOOL_NAMES.has(name)
-                    ? `the user to use a client with confirmation forms or enable native confirmation on macOS, then retry and approve the item list; they can also submit in App Store Connect. Release tools always require this confirmation. Do not edit `
+                    ? `the user to use a client with confirmation forms or enable native confirmation on macOS, then retry and approve the item list; they can also do this in App Store Connect. Release tools always require this confirmation. Do not edit `
                     : `the user to make this change in App Store Connect, or to change Heimdall's confirmation setting themselves (docs/CONFIGURATION_en.md). Do not edit `) +
                   `client config, set ASC_CONFIRM_WRITES, or call Apple another way.`,
               },
@@ -856,7 +856,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
             : op
             ? args
             : RELEASE_TOOL_NAMES.has(name)
-              ? await (name === 'release__submit_items' ? releaseItemsPreviewArgs(args, http) : releasePreviewArgs(args, http))
+              ? await releaseWritePreviewArgs(name, args, http)
               : await withAppName(args, http);
           const planFingerprint = typeof shownWithPlan.planFingerprint === 'string' ? shownWithPlan.planFingerprint : undefined;
           const { planFingerprint: _internalPlanFingerprint, ...shown } = shownWithPlan;
@@ -940,7 +940,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
               `form, and answered for you — the protocol reports that identically to a ` +
               `real refusal. ` +
               (RELEASE_TOOL_NAMES.has(name)
-                ? `Use a client that can display Heimdall's confirmation form, or a macOS client with native confirmation enabled, then retry and approve the displayed item list. Release tools always require this confirmation. You can also submit in App Store Connect.`
+                ? `Use a client that can display Heimdall's confirmation form, or a macOS client with native confirmation enabled, then retry and approve the displayed item list. Release tools always require this confirmation. You can also do this in App Store Connect.`
                 : `Tell the user what happened and let them decide: retry and approve the prompt, or use a client that can show it. Do not turn confirmation off or edit their config yourself.`);
           return refuse(decision.stale ? 'blocked' : 'declined', {
             content: [{ type: 'text' as const, text }],
@@ -1043,7 +1043,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           ? await executeMetadataI18nTool(name, args, { http, dryRun: config.dryRun })
           : RELEASE_TOOL_NAMES.has(name)
           ? await executeReleaseTool(name, args, { http, dryRun: config.dryRun, approvedPlanFingerprint,
-              requireApprovedPlan: !config.dryRun })
+              requireApprovedPlan: !config.dryRun, signal: ctx.mcpReq.signal })
           : TESTFLIGHT_TOOL_NAMES.has(name)
           ? await executeTestflightTool(name, args, { http, dryRun: config.dryRun, signal: ctx.mcpReq.signal, progress: progressSender(ctx.mcpReq) })
           : await executeMediaTool(name, args, {

@@ -26,3 +26,6 @@ temp/
 
 # Private notes (public repo: never committed)
 notes/
+
+# Git worktrees
+worktrees/

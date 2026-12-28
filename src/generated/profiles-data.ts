@@ -122,7 +122,7 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "publish",
       operations: ["app_store_version_release_requests.create","apps.review_submissions.list","review_submission_items.create","review_submission_items.delete","review_submission_items.update","review_submissions.create","review_submissions.get","review_submissions.items.list","review_submissions.list","review_submissions.update"],
-      manualTools: ["release__submit"],
+      manualTools: ["release__cancel_submission","release__submission_status","release__submit"],
       rootResources: ["app_store_version_release_requests","apps","review_submission_items","review_submissions"],
     },
     {

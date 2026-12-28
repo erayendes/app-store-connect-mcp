@@ -555,8 +555,8 @@ describe('distribution:version write and check descriptions', () => {
   });
 
   it('flags submitting and writing store text as destructive writes', () => {
-    const writes = [...RELEASE_TOOLS, ...METADATA_I18N_TOOLS.filter((t) => t.name === 'metadata_ai__apply_localizations')];
-    expect(writes.map((t) => t.name)).toEqual(['release__submit', 'release__submit_items', 'metadata_ai__apply_localizations']);
+    const writes = [...RELEASE_TOOLS.filter((t) => !t.annotations?.readOnlyHint), ...METADATA_I18N_TOOLS.filter((t) => t.name === 'metadata_ai__apply_localizations')];
+    expect(writes.map((t) => t.name)).toEqual(['release__submit', 'release__submit_items', 'release__cancel_submission', 'metadata_ai__apply_localizations']);
     for (const t of writes) expect(t.annotations, t.name).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
   });
 });
