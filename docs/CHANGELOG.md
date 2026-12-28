@@ -10,6 +10,8 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+### [3.7.0-beta.2] — 2026-12-28
+
 - **See where a submission stands.** `release__submission_status` shows each submission in App Review, how long ago you submitted it, and whether the next step is yours or Apple's. If a version hasn't been submitted yet, it lists what is missing.
 - **Withdraw a submission.** `release__cancel_submission` withdraws a submission that is waiting for review or in review. It always asks you first, then lets you know when you can submit again.
 - **Clearer errors when Apple won't accept a submission.** Apple often says only that an item "is not in valid state". Heimdall now shows the reasons Apple sends along with that error, such as an unanswered age rating question, and says how to fix each one.
@@ -640,6 +642,8 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+### [3.7.0-beta.2] — 2026-12-28
 
 - **Gönderiminiz ne durumda?** `release__submission_status` App Review'daki her gönderimi, ne kadar önce gönderdiğinizi ve sıradaki adımın sizde mi Apple'da mı olduğunu gösteriyor. Sürüm henüz gönderilmediyse neyin eksik olduğunu listeliyor.
 - **Gönderimi geri çekme.** `release__cancel_submission` inceleme bekleyen ya da incelenmekte olan bir gönderimi geri çekiyor. Önce mutlaka size soruyor, sonra ne zaman yeniden gönderebileceğinizi söylüyor.
