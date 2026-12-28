@@ -6,7 +6,7 @@ Instructions for AI coding agents (Claude Code, Codex, Cursor, Antigravity, and 
 
 ## What this is
 
-Heimdall is an MCP server for the App Store Connect API and the App Store Server API (StoreKit 2). It is published to npm as `@erayendes/asc-mcp` and runs via `npx` — there is **nothing to clone, build, or `npm install`** to use it. It is client-agnostic: standard MCP over stdio. It serves 791 tools across 14 profiles: 738 generated from Apple's 1040 operations (the 185 that Apple deprecated or replaced are not built) and 53 hand-written.
+Heimdall is an MCP server for the App Store Connect API and the App Store Server API (StoreKit 2). It is published to npm as `@erayendes/asc-mcp` and runs via `npx` — there is **nothing to clone, build, or `npm install`** to use it. It is client-agnostic: standard MCP over stdio. It serves 793 tools across 14 profiles: 738 generated from Apple's 1040 operations (the 185 that Apple deprecated or replaced are not built) and 55 hand-written.
 
 Profiles are cut by the work the user does: `general`, `distribution`, `monetization`, `marketing`, `testflight`, `access` and so on. App lookup, `asc__search_tools`, `asc__discover_domains`, `asc__account_status` and the `media__*` tools are in none of them — they live in **ASC-Core** (`core`), a server of its own that `register` and `setup` add next to the profiles. A profile server also carries them when started with `--with-core`, as the Xcode plug-ins are. Every server, ASC-Core or not, has its own `asc__status`. If app lookup or search is missing from the session, ASC-Core is not registered for this client; the fix is `register` or `setup`, not another profile.
 
@@ -108,6 +108,8 @@ Several questions have a one-call answer that replaces walking a chain of resour
 | checking subscription catalog gaps before review | `preflight__check_subscription` — one subscription or up to 20 in a group; `monetization:subscription`, read-only, capped, no approval prediction |
 | open a submission, add the version, hand it over | `release__submit` (`distribution:publish`) |
 | the same for an in-app purchase, subscription, retention message, in-app event, custom product page, product page test, Game Center item or background asset | `release__submit_items` — on each of those sub-profiles; `with_app_version: true` when the item has to go in with the app's editable version, as an app's first in-app purchase or subscription does |
+| reading submissions, items and version states to see where a review stands | `release__submission_status` (`distribution:publish`) — whose move it is, and what blocks a version not sent yet |
+| finding a submission in review, cancelling it, polling until it closes | `release__cancel_submission` (`distribution:publish`) — withdraws everything in it, says when to submit again |
 | resolve a build, set What to Test, assign it to several beta groups, submit beta review | `testflight__assign_build_to_groups` (`testflight:groups`); give the build number or ID; call again after a dropped call and it finishes the rest |
 | checking processing, expiry, export compliance, beta review and groups by hand when testers can't see a build | `testflight__build_status` (`testflight:test-builds`) — every blocking reason with its fix, separately for internal and external testers |
 | polling a freshly uploaded build until it finishes processing | `build__wait_for_processing` (`testflight:test-builds`) — 1 minute by default, up to 15 when asked, then says to call again |

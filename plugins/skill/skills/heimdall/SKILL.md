@@ -190,7 +190,7 @@ A large profile takes a colon and a list of sub-profiles —
 `distribution`, `testflight`, `general` and `marketing`. The server is still
 `ASC-Monetization`.
 
-Heimdall serves 791 distinct tools across 14 profiles: 738 reachable Apple operations plus 53 hand-written tools.
+Heimdall serves 793 distinct tools across 14 profiles: 738 reachable Apple operations plus 55 hand-written tools.
 
 ## Prefer the macro over the chain
 
@@ -221,6 +221,8 @@ right choice for anything the macro does not cover.
 | checking subscription catalog gaps before review | `preflight__check_subscription` — one subscription or up to 20 in a group; `monetization:subscription`, read-only, capped, no approval prediction |
 | open a submission, add the version, hand it over | `release__submit` (`distribution:publish`) |
 | the same for an in-app purchase, subscription, retention message, in-app event, custom product page, product page test, Game Center item or background asset | `release__submit_items` — on each of those sub-profiles; `with_app_version: true` when the item has to go in with the app's editable version, as an app's first in-app purchase or subscription does |
+| reading submissions, items and version states to see where a review stands | `release__submission_status` (`distribution:publish`) — whose move it is, and what blocks a version not sent yet |
+| finding a submission in review, cancelling it, polling until it closes | `release__cancel_submission` (`distribution:publish`) — withdraws everything in it, says when to submit again |
 | resolve a build, set What to Test, assign it to several beta groups, submit beta review | `testflight__assign_build_to_groups` (`testflight:groups`); give the build number or ID; call again after a dropped call and it finishes the rest |
 | checking processing, expiry, export compliance, beta review and groups by hand when testers can't see a build | `testflight__build_status` (`testflight:test-builds`) — every blocking reason with its fix, separately for internal and external testers |
 | polling a freshly uploaded build until it finishes processing | `build__wait_for_processing` (`testflight:test-builds`) — 1 minute by default, up to 15 when asked, then says to call again |

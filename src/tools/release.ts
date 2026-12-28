@@ -23,6 +23,7 @@ import { AscApiError } from '../core/errors.js';
 import { resolveApp, type ResolvedApp } from '../core/resolve-app.js';
 import { createHash } from 'node:crypto';
 import { PLATFORMS, PLATFORM_NAMES, EDITABLE_STATES, executePreflightTool, pickVersion, readAppStoreVersions } from './preflight.js';
+import { verdictFor } from './account.js';
 import { APPROVED_STATES, PRODUCT_APPROVED_STATES } from '../core/review-states.js';
 import type { DialogText } from '../core/native-confirm.js';
 import { appLabel, listText } from './pricing.js';
@@ -199,18 +200,98 @@ export const RELEASE_TOOLS: McpToolDefinition[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
   },
+  {
+    name: 'release__submission_status',
+    description:
+      'Show where an app stands in App Review: each open submission and the latest finished one, with its ' +
+      'state, how long ago it was sent, every item in it and whose move it is. For a version not sent ' +
+      'yet, lists what blocks it. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        app: { type: 'string', description: 'App name, bundle ID or numeric Apple ID.' },
+        platform: { type: 'string', enum: PLATFORMS, description: 'Only this platform. Defaults to all of them.' },
+      },
+      required: ['app'],
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        app: { type: 'string' },
+        submissions: { type: 'array', items: { type: 'object', properties: {
+          id: { type: 'string' }, platform: { type: 'string' }, state: { type: 'string' },
+          submittedDate: { type: 'string' },
+          hoursSinceSubmitted: { type: 'number', description: 'Since it was sent, not since the state last changed: Apple does not give that time.' },
+          waitingOn: { type: 'string', description: 'you, Apple, or nobody.' },
+          next: { type: 'string' },
+          items: { type: 'array', items: { type: 'object', properties: {
+            type: { type: 'string' }, id: { type: 'string' }, itemId: { type: 'string', description: 'The review submission item, for review_submission_items__update.' },
+            state: { type: 'string', description: 'Apple’s decision on this item.' },
+            version: { type: 'string' }, versionState: { type: 'string' },
+          } } },
+        } } },
+        drafts: { type: 'array', description: 'App versions that are not in review.', items: { type: 'object', properties: {
+          version: { type: 'string' }, platform: { type: 'string' }, state: { type: 'string' }, next: { type: 'string' },
+          blocking: { type: 'array', items: { type: 'object', properties: {
+            check: { type: 'string' }, problem: { type: 'string' }, fixWith: { type: 'string' },
+          } } },
+        } } },
+        notes: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['app', 'submissions', 'drafts', 'notes'],
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'release__cancel_submission',
+    description:
+      'Withdraw a submission from App Review while it is waiting for review or in review, then say when ' +
+      'it can be submitted again. Everything in the submission is withdrawn together, and a new ' +
+      'submission starts review from the beginning.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        app: { type: 'string', description: 'App name, bundle ID or numeric Apple ID.' },
+        platform: { type: 'string', enum: PLATFORMS, description: 'Needed when submissions are in review on more than one platform.' },
+        submission_id: { type: 'string', description: 'Needed when one platform has more than one submission in review.' },
+      },
+      required: ['app'],
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        app: { type: 'string' }, platform: { type: 'string' }, submissionId: { type: 'string' }, state: { type: 'string' },
+        canResubmit: { type: 'boolean' }, next: { type: 'string' },
+        items: { type: 'array', items: { type: 'object', properties: { type: { type: 'string' }, id: { type: 'string' } }, required: ['type', 'id'] } },
+      },
+      required: ['app', 'platform', 'submissionId', 'items'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+  },
 ];
 
 export const RELEASE_TOOL_NAMES: ReadonlySet<string> = new Set(RELEASE_TOOLS.map((t) => t.name));
 
+interface ReleaseContext {
+  http: AscHttpClient;
+  dryRun?: boolean;
+  approvedPlanFingerprint?: string;
+  requireApprovedPlan?: boolean;
+  sleep?: (ms: number) => Promise<void>;
+  signal?: AbortSignal;
+}
+
 export async function executeReleaseTool(
   name: string,
   args: Record<string, unknown>,
-  ctx: { http: AscHttpClient; dryRun?: boolean; approvedPlanFingerprint?: string; requireApprovedPlan?: boolean }
+  ctx: ReleaseContext
 ): Promise<unknown> {
   if (!RELEASE_TOOL_NAMES.has(name)) throw new Error(`Unknown release tool: ${name}`);
   if (!args.app || typeof args.app !== 'string') throw new AscApiError('"app" is required.', 0);
+  if (args.platform !== undefined && !PLATFORMS.includes(String(args.platform))) throw new AscApiError(`Unknown platform ${args.platform}.`, 0);
   if (name === 'release__submit_items') return submitItems(args, ctx);
+  if (name === 'release__submission_status') return submissionStatus(args, ctx.http);
+  if (name === 'release__cancel_submission') return cancelSubmission(args, ctx);
 
   const http = ctx.http;
   const app = await resolveApp(http, String(args.app));
@@ -722,6 +803,177 @@ export async function releaseItemsPreviewArgs(args: Record<string, unknown>, htt
     planFingerprint: planFingerprint(app.id, target.platform, plan.submission?.id, plan.items) };
 }
 
+/** What the confirmation shows, for whichever release write is being asked about. */
+export function releaseWritePreviewArgs(name: string, args: Record<string, unknown>, http: AscHttpClient): Promise<Record<string, unknown>> {
+  if (name === 'release__submit_items') return releaseItemsPreviewArgs(args, http);
+  if (name === 'release__cancel_submission') return cancelPreviewArgs(args, http);
+  return releasePreviewArgs(args, http);
+}
+
+const OPEN_STATES = 'READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES,CANCELING,COMPLETING';
+const CANCELLABLE_STATES = new Set(['WAITING_FOR_REVIEW', 'IN_REVIEW']);
+
+/** Whose move a submission is, and what the move is. */
+const SUBMISSION_VERDICTS: Record<string, { waitingOn: 'you' | 'Apple' | 'nobody'; next: string }> = {
+  READY_FOR_REVIEW: { waitingOn: 'you', next: 'Never sent to Apple. Send it with release__submit (app version) or release__submit_items (anything else).' },
+  WAITING_FOR_REVIEW: { waitingOn: 'Apple', next: 'In the queue; review has not started. To change something, withdraw it with release__cancel_submission.' },
+  IN_REVIEW: { waitingOn: 'Apple', next: 'Apple is reviewing it. It can still be withdrawn with release__cancel_submission.' },
+  UNRESOLVED_ISSUES: {
+    waitingOn: 'you',
+    next: 'Apple rejected at least one item. Read why in App Store Connect and fix it, mark each rejected item with ' +
+      'review_submission_items__update (resolved: true), then send the same submission again with review_submissions__update (submitted: true).',
+  },
+  CANCELING: { waitingOn: 'Apple', next: 'Being withdrawn. Submit again once it is COMPLETE.' },
+  COMPLETING: { waitingOn: 'Apple', next: 'Review is over and Apple is closing it. Nothing to do.' },
+  COMPLETE: { waitingOn: 'nobody', next: 'Finished: reviewed or withdrawn. The item states say which.' },
+};
+const REJECTION_NOTE = 'Apple does not give the rejection text through the API. The user can read it, and reply, on the App Review page in App Store Connect.';
+
+async function readSubmissionItems(http: AscHttpClient, id: string) {
+  const res: any = await http.get(`/v1/reviewSubmissions/${encodeURIComponent(id)}/items`, { include: ITEM_INCLUDES, limit: 200 });
+  return { rows: completeRows(res, 'Review submission items'), included: (res.included ?? []) as any[] };
+}
+
+async function submissionStatus(args: Record<string, unknown>, http: AscHttpClient) {
+  const app = await resolveApp(http, String(args.app));
+  const platform = args.platform ? String(args.platform) : undefined;
+  const reader = limitedReader(http);
+  const path = `/v1/apps/${encodeURIComponent(app.id)}/reviewSubmissions`;
+  const scope = { ...(platform ? { 'filter[platform]': platform } : {}), limit: 200 };
+  const [open, finished, versions] = await Promise.all([
+    reader.get(path, { ...scope, 'filter[state]': OPEN_STATES }) as Promise<any>,
+    reader.get(path, { ...scope, 'filter[state]': 'COMPLETE' }) as Promise<any>,
+    readAppStoreVersions(reader, app.id, undefined, platform),
+  ]);
+
+  const latest = new Map<string, any>();
+  for (const row of finished?.data ?? []) {
+    const key = String(row.attributes?.platform ?? '');
+    const best = latest.get(key);
+    if (!best || String(row.attributes?.submittedDate ?? '') > String(best.attributes?.submittedDate ?? '')) latest.set(key, row);
+  }
+
+  const submissions = await Promise.all([...completeRows(open, 'Open review submissions'), ...latest.values()].map(async (row) => {
+    const { rows, included } = await readSubmissionItems(reader, String(row.id));
+    const items = rows.map((item) => {
+      const target = itemFromResource(item);
+      const version = target?.type === 'appStoreVersion'
+        ? included.find((i) => i.type === 'appStoreVersions' && i.id === target.id)?.attributes : undefined;
+      return {
+        type: target?.type ?? 'unknown', id: target?.id ?? String(item.id), itemId: String(item.id), state: String(item.attributes?.state ?? 'unknown'),
+        ...(version ? { version: String(version.versionString ?? ''), versionState: String(version.appStoreState ?? '') } : {}),
+      };
+    });
+    const state = String(row.attributes?.state ?? 'unknown');
+    const sent = row.attributes?.submittedDate as string | undefined;
+    const verdict = SUBMISSION_VERDICTS[state] ?? { waitingOn: 'nobody' as const, next: `Apple reports ${state}.` };
+    // A finished review can still leave the version waiting on a person: approved and held for release.
+    const held = state === 'COMPLETE' ? items.find((i) => i.versionState === 'PENDING_DEVELOPER_RELEASE') : undefined;
+    const move = held ? verdictFor(held.versionState, held.version) : undefined;
+    return {
+      id: String(row.id), platform: String(row.attributes?.platform ?? ''), state,
+      ...(sent ? { submittedDate: sent, hoursSinceSubmitted: Math.max(0, Math.round((Date.now() - Date.parse(sent)) / 360_000) / 10) } : {}),
+      waitingOn: move?.waitingOn ?? verdict.waitingOn,
+      next: move?.action ?? verdict.next,
+      items,
+    };
+  }));
+
+  // A version in an unsent or rejected submission is still the user's to fix; one Apple has is not editable.
+  const drafts = await Promise.all(versions.data
+    .filter((v: any) => EDITABLE_STATES.has(String(v.attributes?.appStoreState ?? '')))
+    .map(async (v: any) => {
+      const version = String(v.attributes?.versionString ?? '');
+      const on = String(v.attributes?.platform ?? '');
+      const state = String(v.attributes?.appStoreState ?? '');
+      const check: any = await executePreflightTool('preflight__check_version',
+        { app: app.id, version, ...(on ? { platform: on } : {}) },
+        { http, resolvedApp: app, expectedVersionId: String(v.id) });
+      return { version, platform: on, state, next: verdictFor(state, version).action, blocking: check.blocking };
+    }));
+
+  const rejected = submissions.some((s) => s.state === 'UNRESOLVED_ISSUES' || s.items.some((i) => i.state === 'REJECTED')) ||
+    drafts.some((d) => ['REJECTED', 'METADATA_REJECTED'].includes(d.state));
+  return {
+    app: `${app.name} (${app.id})`, submissions, drafts,
+    notes: [
+      ...(rejected ? [REJECTION_NOTE] : []),
+      ...(finished?.links?.next ? ['Only the first 200 finished submissions were read, so the latest one may be missing.'] : []),
+    ],
+  };
+}
+
+async function planCancel(args: Record<string, unknown>, http: AscHttpClient) {
+  const app = await resolveApp(http, String(args.app ?? ''));
+  const open: any = await http.get(`/v1/apps/${encodeURIComponent(app.id)}/reviewSubmissions`, {
+    'filter[state]': OPEN_STATES, ...(args.platform ? { 'filter[platform]': String(args.platform) } : {}), limit: 200,
+  });
+  const rows = completeRows(open, 'Open review submissions')
+    .filter((r) => !args.submission_id || String(r.id) === String(args.submission_id));
+  const describe = (r: any) => `${r.id} (${PLATFORM_NAMES[r.attributes?.platform] ?? r.attributes?.platform}, ${r.attributes?.state})`;
+  const candidates = rows.filter((r) => CANCELLABLE_STATES.has(r.attributes?.state));
+  if (!candidates.length) {
+    const why = rows.map((r) => `\n  - ${describe(r)}: ${SUBMISSION_VERDICTS[r.attributes?.state]?.next ?? 'cannot be cancelled in this state.'}`).join('');
+    throw new AscApiError(`${app.name} has no ${args.submission_id ? `submission ${args.submission_id} that is` : 'submission'} waiting for review or in review, so there is nothing to cancel. Nothing was changed.${why}`, 0);
+  }
+  if (candidates.length > 1) {
+    throw new AscApiError(`${app.name} has more than one submission in review: ${candidates.map(describe).join(', ')}. Say which with submission_id. Nothing was changed.`, 0);
+  }
+  const submission = candidates[0];
+  const { rows: itemRows, included } = await readSubmissionItems(http, String(submission.id));
+  const items = listedItems(itemRows);
+  const versionId = items.find((i) => i.type === 'appStoreVersion')?.id;
+  const version = included.find((i) => i.type === 'appStoreVersions' && i.id === versionId)?.attributes?.versionString as string | undefined;
+  return { app, submission, items, platform: String(submission.attributes?.platform ?? ''), version };
+}
+
+async function cancelPreviewArgs(args: Record<string, unknown>, http: AscHttpClient): Promise<Record<string, unknown>> {
+  const { app, submission, items, platform, version } = await planCancel(args, http);
+  return {
+    app: `${app.name} (${app.id})`, platform: PLATFORM_NAMES[platform] ?? platform, state: submission.attributes?.state,
+    submission_id: String(submission.id), items, existingItems: items,
+    ...(version ? { version, itemNames: { [itemKey(items.find((i) => i.type === 'appStoreVersion')!)]: `Version ${version}` } } : {}),
+    planFingerprint: planFingerprint(app.id, platform, String(submission.id), items),
+  };
+}
+
+const CANCEL_POLL_MS = 5_000;
+const CANCEL_POLLS = 6;
+
+async function cancelSubmission(args: Record<string, unknown>, ctx: ReleaseContext) {
+  const { http } = ctx;
+  const { app, submission, items, platform } = await planCancel(args, http);
+  const id = String(submission.id);
+  if (ctx.requireApprovedPlan && !ctx.approvedPlanFingerprint) throw new AscApiError('The approved review item snapshot is missing; no write was sent.', 0);
+  if (ctx.approvedPlanFingerprint && ctx.approvedPlanFingerprint !== planFingerprint(app.id, platform, id, items)) {
+    throw new AscApiError('Review submission changed since confirmation; no write was sent. Confirm the current item list again.', 0);
+  }
+  const base = { app: `${app.name} (${app.id})`, platform, submissionId: id, items };
+  if (ctx.dryRun) return { ...base, dryRun: true, wouldDo: [`patch canceled=true on review submission ${id}`] };
+
+  const path = `/v1/reviewSubmissions/${encodeURIComponent(id)}`;
+  const sent: any = await http.request('PATCH', path, { body: { data: { type: 'reviewSubmissions', id, attributes: { canceled: true } } } });
+  let state = String(sent?.data?.attributes?.state ?? 'CANCELING');
+  const sleep = ctx.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  for (let i = 0; i < CANCEL_POLLS && state !== 'COMPLETE' && !ctx.signal?.aborted; i++) {
+    await sleep(CANCEL_POLL_MS);
+    try {
+      const read: any = await http.get(path);
+      state = String(read?.data?.attributes?.state ?? state);
+    } catch {
+      // The cancellation is already with Apple; a failed read must not report it as failed.
+      break;
+    }
+  }
+  const canResubmit = state === 'COMPLETE';
+  return {
+    ...base, state, canResubmit,
+    next: canResubmit
+      ? 'Withdrawn. Make the changes, then submit again with release__submit (app version) or release__submit_items (anything else).'
+      : 'Apple is still withdrawing it. Check with release__submission_status and submit again once this submission is COMPLETE.',
+  };
+}
+
 const ITEM_NOUNS: Record<string, string> = {
   appStoreVersion: 'app version', appCustomProductPageVersion: 'custom product page',
   appStoreVersionExperiment: 'product page test', appStoreVersionExperimentV2: 'product page test',
@@ -754,9 +1006,21 @@ function itemPhrases(items: ReviewItem[], shown: Record<string, unknown>): strin
  * open submission said apart, no ids or states.
  */
 export function releaseDialog(name: string, shown: Record<string, unknown>): DialogText | undefined {
-  if (name !== 'release__submit' && name !== 'release__submit_items') return undefined;
+  if (name !== 'release__submit' && name !== 'release__submit_items' && name !== 'release__cancel_submission') return undefined;
   const app = appLabel(shown.app);
   const items = (Array.isArray(shown.items) ? shown.items : []) as ReviewItem[];
+  if (name === 'release__cancel_submission') {
+    return {
+      title: `Withdraw ${[app, shown.version].filter(Boolean).join(' ')} from App Review?`,
+      body: [
+        [app, shown.platform].filter(Boolean).join(' · '),
+        `This will withdraw ${new Intl.ListFormat('en').format(itemPhrases(items, shown))}.`,
+        ...(shown.state === 'IN_REVIEW' ? ['⚠️ Apple has already started reviewing this submission.'] : []),
+        '', "If you withdraw it, you'll lose your place in the queue, and a new submission will start review from the beginning.",
+      ].join('\n'),
+      action: 'Withdraw',
+    };
+  }
   const existing = new Set((Array.isArray(shown.existingItems) ? shown.existingItems as ReviewItem[] : []).map(itemKey));
   const added = items.filter((i) => !existing.has(itemKey(i)));
   // The version is in the title of release__submit; it is not news when it was already there.

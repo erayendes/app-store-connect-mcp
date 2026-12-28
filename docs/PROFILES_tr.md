@@ -12,7 +12,7 @@ Setup, seçtiklerinizin yanına **ASC-Core**'u da kaydeder: uygulamalarınızı 
 | `analytics` | `ASC-Analytics` | Satış ve raporlar | 19 | — |
 | `app-clips` | `ASC-AppClips` | App Clip'ler | 34 | — |
 | `background-assets` | `ASC-BackgroundAssets` | İndirilebilir içerik | 13 | — |
-| `distribution` | `ASC-Distribution` | Sürümler ve yayın | 81 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
+| `distribution` | `ASC-Distribution` | Sürümler ve yayın | 83 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | Uygulama bilgileri | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Mağaza sayfası ve yorumlar | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
@@ -71,11 +71,11 @@ Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçl
 
 | Rol | Kurun | Araç |
 |:--|:--|--:|
-| Yayın yöneticisi | `distribution` + `general` | 146 |
+| Yayın yöneticisi | `distribution` + `general` | 148 |
 | ASO / pazarlama | `marketing` + `analytics` | 96 |
 | QA / TestFlight | `testflight` | 99 |
 | Monetizasyon | `monetization` | 206 |
-| Oyun geliştirici | `game-center` + `distribution:version,publish` | 200 |
+| Oyun geliştirici | `game-center` + `distribution:version,publish` | 202 |
 | Müşteri desteği | `marketing:customer-reviews` + `monetization:transactions` | 51 |
 | Build ve imzalama | `provisioning` + `xcode-cloud` | 101 |
 | Ekip yöneticisi | `access` | 33 |
@@ -223,7 +223,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `bg_assets__vers__list` — Bir arka plan varlığına ait tüm sürümleri listeler
 - `release__submit_items` — Background asset sürümünü incelemeye gönderir
 
-### `distribution` · 81 araç
+### `distribution` · 83 araç
 
 **Sunucu:** `ASC-Distribution` · **Anahtar rolü:** App Manager
 
@@ -316,7 +316,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `asv_release_requests__create` — Onaylanmış sürümü hemen yayımlar; geri alınamaz
 - `asvs__phased_release__get` — Sürümün kademeli yayın durumunu getirir
 
-#### `distribution:publish` · 14 araç
+#### `distribution:publish` · 16 araç
 
 **İçinde ne var:** İncelemeye gönderme ve yayınlama: inceleme başvuruları ve öğeleri, yayın istekleri, tek çağrılık gönderim makrosu.
 
@@ -333,6 +333,8 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `review_submissions__list` — İnceleme başvurularını listeler
 - `review_submissions__update` — İnceleme başvurusunu gönderir veya geri çeker
 - `release__submit` — Sürümü kontrol eder ve Apple incelemesine gönderir
+- `release__submission_status` — Gönderimlerin App Review'daki durumunu gösterir
+- `release__cancel_submission` — Gönderimi App Review'dan geri çeker
 
 #### `distribution:version` · 24 araç
 

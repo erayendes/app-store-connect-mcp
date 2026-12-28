@@ -113,6 +113,7 @@ describe('write-gate annotations (offline)', () => {
       'metadata_ai__apply_localizations',
       'release__submit',
       'release__submit_items',
+      'release__cancel_submission',
       'testflight__assign_build_to_groups',
     ].sort());
     // The media and analytics families were outside this check until the

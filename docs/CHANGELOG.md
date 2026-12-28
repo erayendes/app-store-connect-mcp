@@ -10,6 +10,11 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **See where a submission stands.** `release__submission_status` shows each submission in App Review, how long ago you submitted it, and whether the next step is yours or Apple's. If a version hasn't been submitted yet, it lists what is missing.
+- **Withdraw a submission.** `release__cancel_submission` withdraws a submission that is waiting for review or in review. It always asks you first, then lets you know when you can submit again.
+- **Clearer errors when Apple won't accept a submission.** Apple often says only that an item "is not in valid state". Heimdall now shows the reasons Apple sends along with that error, such as an unanswered age rating question, and says how to fix each one.
+- **Two new tools.** Heimdall now has 793 tools.
+
 ### [3.7.0-beta.1] — 2026-12-28
 
 - **Why testers can't see a build.** `testflight__build_status` checks processing, expiry, export compliance, beta review and groups in one call. It lists everything that keeps the build from testers, each with what to do, separately for internal and external testers. Heimdall now has 791 tools.
@@ -633,6 +638,11 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+- **Gönderiminiz ne durumda?** `release__submission_status` App Review'daki her gönderimi, ne kadar önce gönderdiğinizi ve sıradaki adımın sizde mi Apple'da mı olduğunu gösteriyor. Sürüm henüz gönderilmediyse neyin eksik olduğunu listeliyor.
+- **Gönderimi geri çekme.** `release__cancel_submission` inceleme bekleyen ya da incelenmekte olan bir gönderimi geri çekiyor. Önce mutlaka size soruyor, sonra ne zaman yeniden gönderebileceğinizi söylüyor.
+- **Apple gönderimi kabul etmediğinde hata mesajları daha açık.** Apple çoğu zaman yalnızca öğenin durumunun uygun olmadığını ("is not in valid state") söylüyor. Heimdall artık Apple'ın bu hatayla birlikte gönderdiği nedenleri de (örneğin yanıtlanmamış bir yaş sınırı sorusu) gösteriyor ve her birini nasıl düzelteceğinizi söylüyor.
+- **İki yeni araç.** Heimdall artık 793 araç içeriyor.
 
 ### [3.7.0-beta.1] — 2026-12-28
 

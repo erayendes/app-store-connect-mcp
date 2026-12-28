@@ -9,6 +9,8 @@ export interface AscApiErrorDetail {
   title?: string;
   detail?: string;
   source?: { pointer?: string; parameter?: string };
+  /** On a refused review item, the reasons, keyed by the path of the resource each is about. */
+  meta?: { associatedErrors?: Record<string, AscApiErrorDetail[]> };
 }
 
 /** Statuses the HTTP layer will retry; anything else is the caller's to fix. */

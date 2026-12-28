@@ -20,11 +20,11 @@ so every pack below counts it.
 
 | You are | Install | Tools |
 |:--|:--|--:|
-| Release manager | `core` + `distribution` + `general` | 146 |
+| Release manager | `core` + `distribution` + `general` | 148 |
 | ASO / marketing | `core` + `marketing` + `analytics` | 96 |
 | QA / TestFlight | `core` + `testflight` | 99 |
 | Monetization | `core` + `monetization` | 206 |
-| Game developer | `core` + `game-center` + `distribution:version,publish` | 200 |
+| Game developer | `core` + `game-center` + `distribution:version,publish` | 202 |
 | Customer support | `core` + `marketing:customer-reviews` + `monetization:transactions` | 51 |
 | Build & signing | `core` + `provisioning` + `xcode-cloud` | 101 |
 | Team admin | `core` + `access` | 33 |
@@ -198,11 +198,11 @@ taşımıyor; bu yüzden aşağıdaki her paket onu da sayar.
 
 | Siz | Kurun | Araç |
 |:--|:--|--:|
-| Yayın yöneticisi | `core` + `distribution` + `general` | 146 |
+| Yayın yöneticisi | `core` + `distribution` + `general` | 148 |
 | ASO / pazarlama | `core` + `marketing` + `analytics` | 96 |
 | QA / TestFlight | `core` + `testflight` | 99 |
 | Monetizasyon | `core` + `monetization` | 206 |
-| Oyun geliştirici | `core` + `game-center` + `distribution:version,publish` | 200 |
+| Oyun geliştirici | `core` + `game-center` + `distribution:version,publish` | 202 |
 | Müşteri desteği | `core` + `marketing:customer-reviews` + `monetization:transactions` | 51 |
 | Build ve imzalama | `core` + `provisioning` + `xcode-cloud` | 101 |
 | Ekip yöneticisi | `core` + `access` | 33 |

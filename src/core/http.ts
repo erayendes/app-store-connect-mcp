@@ -13,6 +13,7 @@
 import { TokenProvider } from './jwt.js';
 import { RateLimiter, type RateLimitOptions } from './rate-limit.js';
 import { AscApiError, type AscApiErrorDetail } from './errors.js';
+import { submissionHint } from './submission-errors.js';
 
 export const ASC_HOST = 'api.appstoreconnect.apple.com';
 export const ASC_BASE_URL = `https://${ASC_HOST}`;
@@ -557,6 +558,8 @@ export function hintFor(status: number, errors: AscApiErrorDetail[]): string | u
   const said = errors.map((e) => `${e.title ?? ''} ${e.detail ?? ''}`).join(' ');
   const known = REMEDIES.find((r) => r.match.test(said));
   if (known) return known.remedy;
+  const refused = submissionHint(errors);
+  if (refused) return refused;
   // Apple answers an invalid value with 409 too (ENTITY_ERROR); the locked-state
   // hint sent readers of those to check a version that was never the problem.
   // ENTITY_ERROR.ATTRIBUTE.INVALID.UNMODIFIABLE is the exception: "can not be
