@@ -17,7 +17,7 @@ Next to whatever you pick, setup registers **ASC-Core**: finding your apps, sear
 | `general` | `ASC-General` | App details | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Store page and reviews | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
 | `monetization` | `ASC-Monetization` | Prices and subscriptions | 192 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
-| `provisioning` | `ASC-Provisioning` | Certificates and devices | 41 | bundle, certificates, devices, profiles, wallet |
+| `provisioning` | `ASC-Provisioning` | Certificates and devices | 44 | bundle, certificates, devices, profiles, wallet |
 | `testflight` | `ASC-TestFlight` | Beta testing | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Notifications to your server | 9 | — |
 | `xcode-cloud` | `ASC-XcodeCloud` | Builds in the cloud | 44 | repositories, workflows |
@@ -77,7 +77,7 @@ A quick answer to "Which profiles should I install?" The counts include ASC-Core
 | Monetization | `monetization` | 208 |
 | Game developer | `game-center` + `distribution:version,publish` | 202 |
 | Customer support | `marketing:customer-reviews` + `monetization:transactions` | 53 |
-| Build and signing | `provisioning` + `xcode-cloud` | 101 |
+| Build and signing | `provisioning` + `xcode-cloud` | 104 |
 | Team admin | `access` | 33 |
 
 > [!TIP]
@@ -1080,7 +1080,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `storekit__sign_promotional_offer` — Creates the signature your app needs for a promotional offer
 - `storekit__sign_introductory_offer` — Creates the signature that says whether a customer is eligible for an introductory offer
 
-### `provisioning` · 41 tools
+### `provisioning` · 44 tools
 
 **Server:** `ASC-Provisioning` · **Key role:** Admin
 
@@ -1118,23 +1118,27 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `certificates__list` — Lists every signing certificate on the account
 - `certificates__update` — Updates whether a signing certificate is activated
 
-#### `provisioning:devices` · 7 tools
+#### `provisioning:devices` · 8 tools
 
 **What is inside:** Registered test devices.
 
 **When you need it:** The devices registered for testing. · **Key role:** Admin
 
+- `ad_hoc__register_devices` — Registers test devices by UDID, skipping the ones already registered
 - `devices__create` — Registers a new device for testing on the developer account
 - `devices__get` — Fetches a registered test device's details
 - `devices__list` — Lists every test device registered on the account
 - `devices__update` — Updates a registered test device's name or status
 
-#### `provisioning:profiles` · 13 tools
+#### `provisioning:profiles` · 16 tools
 
 **What is inside:** Provisioning profiles and the bundle ID, certificates and devices they bind.
 
 **When you need it:** Provisioning profiles that tie an app, certificates and devices together. · **Key role:** Admin
 
+- `ad_hoc__check_devices` — Lists the enabled devices missing from an IPA or a provisioning profile, and says if the profile has expired
+- `ad_hoc__make_profile` — Creates the ad hoc profile for a bundle ID with every enabled device, or replaces it when a device is missing or it is about to expire
+- `ad_hoc__register_devices` — Registers test devices by UDID, skipping the ones already registered
 - `bundle_ids__list` — Lists every bundle ID on the developer account
 - `certificates__list` — Lists every signing certificate on the account
 - `devices__list` — Lists every test device registered on the account

@@ -6,7 +6,7 @@ Instructions for AI coding agents (Claude Code, Codex, Cursor, Antigravity, and 
 
 ## What this is
 
-Heimdall is an MCP server for the App Store Connect API and the App Store Server API (StoreKit 2). It is published to npm as `@erayendes/asc-mcp` and runs via `npx` — there is **nothing to clone, build, or `npm install`** to use it. It is client-agnostic: standard MCP over stdio. It serves 798 tools across 14 profiles: 738 generated from Apple's 1040 operations (the 185 that Apple deprecated or replaced are not built) and 60 hand-written.
+Heimdall is an MCP server for the App Store Connect API and the App Store Server API (StoreKit 2). It is published to npm as `@erayendes/asc-mcp` and runs via `npx` — there is **nothing to clone, build, or `npm install`** to use it. It is client-agnostic: standard MCP over stdio. It serves 801 tools across 14 profiles: 738 generated from Apple's 1040 operations (the 185 that Apple deprecated or replaced are not built) and 63 hand-written.
 
 Profiles are cut by the work the user does: `general`, `distribution`, `monetization`, `marketing`, `testflight`, `access` and so on. App lookup, `asc__search_tools`, `asc__discover_domains`, `asc__account_status` and the `media__*` tools are in none of them — they live in **ASC-Core** (`core`), a server of its own that `register` and `setup` add next to the profiles. A profile server also carries them when started with `--with-core`, as the Xcode plug-ins are. Every server, ASC-Core or not, has its own `asc__status`. If app lookup or search is missing from the session, ASC-Core is not registered for this client; the fix is `register` or `setup`, not another profile.
 
@@ -115,6 +115,8 @@ Several questions have a one-call answer that replaces walking a chain of resour
 | checking processing, expiry, export compliance, beta review and groups by hand when testers can't see a build | `testflight__build_status` (`testflight:test-builds`) — every blocking reason with its fix, separately for internal and external testers |
 | polling a freshly uploaded build until it finishes processing | `build__wait_for_processing` (`testflight:test-builds`) — 1 minute by default, up to 15 when asked, then says to call again |
 | `xcrun notarytool` for a Mac app sold outside the App Store | `notary__submit`, then `notary__status` (`distribution:builds`) — takes a signed zip, dmg or pkg; signing and stapling stay on the Mac |
+| registering devices, then deleting and recreating the ad hoc profile by hand | `ad_hoc__register_devices`, then `ad_hoc__make_profile` (`provisioning:profiles`) — puts every enabled device in; building, exporting and signing stay with Xcode |
+| finding out why a build won't install on a device | `ad_hoc__check_devices` (`provisioning:profiles`) — lists the devices an IPA or a profile leaves out |
 | comparing store text across languages by eye | `metadata_ai__audit_localizations` (`distribution:version`) |
 | drafting the store text for the languages asked for | `metadata_ai__draft_translation` (`distribution:version`) — your own model drafts it |
 | pasting a translation into each locale | `metadata_ai__apply_localizations` (`distribution:version`) |

@@ -10,6 +10,10 @@ Her sürümde neyin değiştiği, en yenisi en üstte. Sürüm numaraları [Sema
 
 ### [Unreleased]
 
+- **Install a build on test devices without TestFlight.** `ad_hoc__register_devices` registers iPhones, iPads and Apple TVs by UDID and skips the ones already registered. `ad_hoc__make_profile` then makes your app's ad hoc profile with every enabled iPhone and iPad in it, or every enabled Apple TV for a tvOS app. If a device is missing, or the profile has expired or is about to, it deletes the old profile and makes a new one. Then you export the app again in Xcode with the new profile.
+- **Check whether a device is missing from a build.** `ad_hoc__check_devices` reads an IPA or a profile, lists your enabled devices that aren't in it, and says whether the profile has expired.
+- **Three new tools.** Heimdall now has 801 tools.
+
 ### [3.7.0-beta.2] — 2026-12-28
 
 - **See where a submission stands.** `release__submission_status` shows each submission in App Review, how long ago you submitted it, and whether the next step is yours or Apple's. If a version hasn't been submitted yet, it lists what is missing.
@@ -642,6 +646,10 @@ A safety release. Every change is now checked on your machine, shown to you befo
 ## Türkçe
 
 ### [Yayımlanmamış]
+
+- **Build'i TestFlight olmadan test cihazlarına yükleyin.** `ad_hoc__register_devices`, iPhone, iPad ve Apple TV'leri UDID ile kaydeder, zaten kayıtlı olanları atlar. Ardından `ad_hoc__make_profile`, uygulamanızın ad hoc profilini etkin tüm iPhone ve iPad'lerle, tvOS uygulamasında ise etkin tüm Apple TV'lerle oluşturur. Eksik cihaz varsa ya da profilin süresi dolduysa veya dolmak üzereyse eski profili silip yenisini oluşturur. Sonra uygulamayı Xcode'dan bu profille tekrar dışa aktarırsınız.
+- **Build'de eksik cihaz var mı?** `ad_hoc__check_devices`, bir IPA'yı ya da profili okur, içinde olmayan etkin cihazları listeler ve profilin süresinin dolup dolmadığını söyler.
+- **Üç yeni araç.** Heimdall artık 801 araç içeriyor.
 
 ### [3.7.0-beta.2] — 2026-12-28
 

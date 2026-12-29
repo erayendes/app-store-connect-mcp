@@ -664,6 +664,7 @@ provisioning,devices,devices__create,cihaz · oluştur,oluştur,HAYIR,65,devices
 provisioning,devices,devices__get,cihaz · getir,getir,EVET,51,devices,provisioning,devices.get,GET,/v1/devices/{id},Read one device by ID.
 provisioning,devices,devices__list,cihaz · listele,listele,EVET,240,devices,provisioning,devices.list,GET,/v1/devices,List devices.
 provisioning,devices,devices__update,cihaz · güncelle,güncelle,HAYIR,50,devices,provisioning,devices.update,PATCH,/v1/devices/{id},Update a device.
+provisioning,devices,ad_hoc__register_devices,"Test cihazlarını kaydeder, kayıtlı olanları atlar",yaz,HAYIR,60,(makro),ad-hoc-makro,(elle yazılmış),-,-,"Register devices by UDID, skipping the ones already registered."
 provisioning,profiles,profiles__bundle_id__get,provisioning profili → bundle ID · getir,getir,EVET,56,profiles,provisioning,profiles.bundle_id.get,GET,/v1/profiles/{id}/bundleId,Read the bundle ID for a profile.
 provisioning,profiles,profiles__certificates__list,provisioning profili → sertifika · listele,listele,EVET,79,profiles,provisioning,profiles.certificates.list,GET,/v1/profiles/{id}/certificates,List the certificates belonging to a profile.
 provisioning,profiles,profiles__create,provisioning profili · oluştur,oluştur,HAYIR,69,profiles,provisioning,profiles.create,POST,/v1/profiles,"Create a provisioning profile from a bundle ID, certificate and (for development) device list."
@@ -671,6 +672,9 @@ provisioning,profiles,profiles__delete,provisioning profili · sil,sil,HAYIR,50,
 provisioning,profiles,profiles__devices__list,provisioning profili → cihaz · listele,listele,EVET,76,profiles,provisioning,profiles.devices.list,GET,/v1/profiles/{id}/devices,List the devices belonging to a profile.
 provisioning,profiles,profiles__get,provisioning profili · getir,getir,EVET,87,profiles,provisioning,profiles.get,GET,/v1/profiles/{id},Read one profile by ID.
 provisioning,profiles,profiles__list,provisioning profili · listele,listele,EVET,325,profiles,provisioning,profiles.list,GET,/v1/profiles,List profiles.
+provisioning,profiles,ad_hoc__register_devices,"Test cihazlarını kaydeder, kayıtlı olanları atlar",yaz,HAYIR,60,(makro),ad-hoc-makro,(elle yazılmış),-,-,"Register devices by UDID, skipping the ones already registered."
+provisioning,profiles,ad_hoc__make_profile,"Ad hoc profilini bütün cihazlarla oluşturur, eksikse yeniler",yaz,HAYIR,60,(makro),ad-hoc-makro,(elle yazılmış),-,-,"Create or replace the ad hoc profile for a bundle ID so every enabled device is in it."
+provisioning,profiles,ad_hoc__check_devices,"Bir IPA'nın ya da profilin kapsamadığı cihazları listeler",getir,EVET,60,(makro),ad-hoc-makro,(elle yazılmış),-,-,"List the enabled devices an IPA or a profile leaves out. Read-only."
 provisioning,wallet,certificates__pass_type_id__get,sertifika → pass type ID · getir,getir,EVET,90,certificates,provisioning,certificates.pass_type_id.get,GET,/v1/certificates/{id}/passTypeId,Read the pass type ID for a certificate.
 provisioning,wallet,merchant_ids__certificates__list,merchant ID → sertifika · listele,listele,EVET,361,merchant_ids,provisioning,merchant_ids.certificates.list,GET,/v1/merchantIds/{id}/certificates,List the certificates belonging to a merchant ID.
 provisioning,wallet,merchant_ids__create,merchant ID · oluştur,oluştur,HAYIR,51,merchant_ids,provisioning,merchant_ids.create,POST,/v1/merchantIds,Create a merchant ID.

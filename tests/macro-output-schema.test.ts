@@ -18,11 +18,12 @@ import { METADATA_TOOLS } from '../src/tools/metadata.js';
 import { ACCOUNT_TOOLS } from '../src/tools/account.js';
 import { TESTFLIGHT_TOOLS, executeTestflightTool } from '../src/tools/testflight.js';
 import { NOTARY_TOOLS } from '../src/tools/notary.js';
+import { AD_HOC_TOOLS } from '../src/tools/ad-hoc.js';
 import { RELEASE_TOOLS } from '../src/tools/release.js';
 import { OPERATIONS } from '../src/generated/operations.js';
 import { toMcpTool } from '../src/core/registry.js';
 
-const macros = [...PRICING_TOOLS, ...MEDIA_TOOLS, ...ANALYTICS_TOOLS, ...CI_TOOLS, ...PREFLIGHT_TOOLS, ...METADATA_TOOLS, ...ACCOUNT_TOOLS, ...TESTFLIGHT_TOOLS, ...NOTARY_TOOLS, ...RELEASE_TOOLS];
+const macros = [...PRICING_TOOLS, ...MEDIA_TOOLS, ...ANALYTICS_TOOLS, ...CI_TOOLS, ...PREFLIGHT_TOOLS, ...METADATA_TOOLS, ...ACCOUNT_TOOLS, ...TESTFLIGHT_TOOLS, ...NOTARY_TOOLS, ...AD_HOC_TOOLS, ...RELEASE_TOOLS];
 const byName = (name: string) => macros.find((t) => t.name === name);
 
 /** Every property a schema declares, at any depth, as dotted paths. */

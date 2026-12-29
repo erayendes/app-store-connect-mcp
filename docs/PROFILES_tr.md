@@ -17,7 +17,7 @@ Setup, seçtiklerinizin yanına **ASC-Core**'u da kaydeder: uygulamalarınızı 
 | `general` | `ASC-General` | Uygulama bilgileri | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Mağaza sayfası ve yorumlar | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
 | `monetization` | `ASC-Monetization` | Fiyatlar ve abonelikler | 192 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
-| `provisioning` | `ASC-Provisioning` | Sertifikalar ve cihazlar | 41 | bundle, certificates, devices, profiles, wallet |
+| `provisioning` | `ASC-Provisioning` | Sertifikalar ve cihazlar | 44 | bundle, certificates, devices, profiles, wallet |
 | `testflight` | `ASC-TestFlight` | Beta testi | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Sunucunuza bildirimler | 9 | — |
 | `xcode-cloud` | `ASC-XcodeCloud` | Bulutta build | 44 | repositories, workflows |
@@ -77,7 +77,7 @@ Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçl
 | Monetizasyon | `monetization` | 208 |
 | Oyun geliştirici | `game-center` + `distribution:version,publish` | 202 |
 | Müşteri desteği | `marketing:customer-reviews` + `monetization:transactions` | 53 |
-| Build ve imzalama | `provisioning` + `xcode-cloud` | 101 |
+| Build ve imzalama | `provisioning` + `xcode-cloud` | 104 |
 | Ekip yöneticisi | `access` | 33 |
 
 > [!TIP]
@@ -1080,7 +1080,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `storekit__sign_promotional_offer` — Uygulamanızın promosyon teklifini gösterebilmesi için gereken imzayı oluşturur
 - `storekit__sign_introductory_offer` — Müşterinin tanıtım teklifinden yararlanıp yararlanamayacağını belirten imzayı oluşturur
 
-### `provisioning` · 41 araç
+### `provisioning` · 44 araç
 
 **Sunucu:** `ASC-Provisioning` · **Anahtar rolü:** Admin
 
@@ -1118,23 +1118,27 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `certificates__list` — Hesaptaki tüm imzalama sertifikalarını listeler
 - `certificates__update` — Bir imzalama sertifikasının etkinleştirilme durumunu günceller
 
-#### `provisioning:devices` · 7 araç
+#### `provisioning:devices` · 8 araç
 
 **İçinde ne var:** Kayıtlı test cihazları.
 
 **Ne zaman gerekir:** Test cihazlarını kaydetmek ve yönetmek için. · **Anahtar rolü:** Admin
 
+- `ad_hoc__register_devices` — Test cihazlarını UDID ile kaydeder, kayıtlı olanları atlar
 - `devices__create` — Geliştirici hesabına test için yeni bir cihaz kaydeder
 - `devices__get` — Kayıtlı bir test cihazının ayrıntılarını getirir
 - `devices__list` — Hesaba kayıtlı tüm test cihazlarını listeler
 - `devices__update` — Kayıtlı bir test cihazının adını veya durumunu günceller
 
-#### `provisioning:profiles` · 13 araç
+#### `provisioning:profiles` · 16 araç
 
 **İçinde ne var:** Provisioning profilleri ve bağladıkları bundle ID, sertifikalar ve cihazlar.
 
 **Ne zaman gerekir:** Bir uygulamayı, sertifikaları ve cihazları birbirine bağlayan provisioning profilleri için. · **Anahtar rolü:** Admin
 
+- `ad_hoc__check_devices` — Bir IPA'da ya da provisioning profilinde bulunmayan etkin cihazları listeler, profilin süresinin dolup dolmadığını söyler
+- `ad_hoc__make_profile` — Bir bundle ID'nin ad hoc profilini etkin tüm cihazlarla oluşturur; eksik cihaz varsa ya da profilin süresi dolmak üzereyse eskisini silip yenisini oluşturur
+- `ad_hoc__register_devices` — Test cihazlarını UDID ile kaydeder, kayıtlı olanları atlar
 - `bundle_ids__list` — Geliştirici hesabındaki tüm uygulama paket kimliklerini listeler
 - `certificates__list` — Hesaptaki tüm imzalama sertifikalarını listeler
 - `devices__list` — Hesaba kayıtlı tüm test cihazlarını listeler

@@ -345,13 +345,13 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "devices",
       operations: ["devices.create","devices.get","devices.list","devices.update"],
-      manualTools: [],
+      manualTools: ["ad_hoc__register_devices"],
       rootResources: ["devices"],
     },
     {
       name: "profiles",
       operations: ["bundle_ids.list","certificates.list","devices.list","profiles.bundle_id.get","profiles.certificates.list","profiles.create","profiles.delete","profiles.devices.list","profiles.get","profiles.list"],
-      manualTools: [],
+      manualTools: ["ad_hoc__check_devices","ad_hoc__make_profile","ad_hoc__register_devices"],
       rootResources: ["bundle_ids","certificates","devices","profiles"],
     },
     {
