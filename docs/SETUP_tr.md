@@ -2,7 +2,7 @@
 
 🇬🇧 [English](SETUP_en.md) · 🇹🇷 Türkçe
 
-Profil argümanı vermediğinizde Heimdall, **ASC-Default** adıyla `core` + `general` + `analytics` profillerini tek süreçte, zorunlu salt okunur olarak başlatır. `ASC_READ_ONLY=false` olsa bile yazma araçları listelenmez. Kimlik bilgileri olmadan araçları listeleyebilirsiniz; hesabınızdaki verileri okumak için kimlik bilgileri gerekir. Tam kullanım için bir terminalde `npx -y @erayendes/asc-mcp@beta setup` komutunu çalıştırın ve profillerinizi seçin. Bilinmeyen veya kaldırılmış bir profil adı hâlâ yalnızca `asc__profile_unknown` bildirimini gösterir.
+Profil argümanı vermediğinizde Heimdall, **ASC-Default** adıyla `core` + `general` + `analytics` profillerini tek süreçte, zorunlu salt okunur olarak başlatır. `ASC_READ_ONLY=false` olsa bile yazma araçları listelenmez. Kimlik bilgileri olmadan araçları listeleyebilirsiniz; hesabınızdaki verileri okumak için kimlik bilgileri gerekir. Tam kullanım için bir terminalde `npx -y @erayendes/asc-mcp setup` komutunu çalıştırın ve profillerinizi seçin. Bilinmeyen veya kaldırılmış bir profil adı hâlâ yalnızca `asc__profile_unknown` bildirimini gösterir.
 
 Heimdall, Node.js **20.19+**'in çalıştığı her yerde çalışır — macOS, Linux ve Windows. Yalnızca bir özellik macOS'a özgüdür: `.p8` anahtarını **macOS Keychain**'de saklamak. Linux ve Windows'ta anahtar dosyasının yolu kaydedilir. Bir fark daha var: Claude masaüstü uygulamasına otomatik kayıt şimdilik yalnızca macOS'ta yapılıyor.
 
@@ -20,7 +20,7 @@ Hesapta ilk kez API anahtarı oluşturuluyorsa API erişimini önce Account Hold
 
 Terminali açın.
 ```bash
-npx -y @erayendes/asc-mcp@beta setup
+npx -y @erayendes/asc-mcp setup
 ```
 
 **Tarayıcıda yapın.** Setup önce tarayıcıda mı terminalde mi devam etmek istediğinizi sorar; tarayıcıyı seçin. Kendi bilgisayarınızda bir sayfa açılır ve sizi aşağıdaki dört adımdan geçirir.
@@ -102,7 +102,7 @@ Heimdall'ı belirli projelerde kullanmak için tarayıcıdaki kurulumun başınd
 Profilleri terminalden ya da yapay zekâ uygulamanızdan kaydetmek için proje içinde şu komutu çalıştırın:
 
 ```bash
-npx -y @erayendes/asc-mcp@beta register analytics --scope=project
+npx -y @erayendes/asc-mcp register analytics --scope=project
 ```
 
 Bu komut deponun kök klasörüne projenin kendi dosyalarını yazar: `.mcp.json` (Claude Code bunları başlatmadan önce bir kez sorar; tüm projeler için de kayıtlı bir profilde o kayıt geçerli olur), `.codex/config.toml` (Codex bunu yalnızca güvendiğiniz projelerde okur), `.agents/mcp_config.json` (Antigravity), `.cursor/mcp.json` ve `.vscode/mcp.json`. Claude Desktop ve Windsurf'te proje dosyası yoktur. Dosyaları commit'lediğinizde her worktree aynı sunuculara sahip olur. İçlerinde anahtar yoktur: projeyi anahtarsız açan bir ekip arkadaşı, `setup`'ı çalıştırmasını ya da sunucuyu kapatmasını söyleyen tek bir araç görür. Anahtarınız yine `setup`'tan gelir, her bilgisayarda bir kez.
@@ -123,7 +123,7 @@ Yorum yanıtlarını seçtiğinizde yanıtların nasıl yazılacağını yalnız
 
 Her şeyi baştan kurmanız gerekmez. Bu yüzden önce ihtiyacınız olan birkaç profille başlayın, proje ihtiyaç duydukça daha fazlasını ekleyin.
 
-- **Setup'ı yeniden çalıştırın** — `npx -y @erayendes/asc-mcp@beta setup`.
+- **Setup'ı yeniden çalıştırın** — `npx -y @erayendes/asc-mcp setup`.
 - Kimlik bilgilerinizi yeniden kullanır ve seçicileri tekrar gösterir.
 - Uygulamalar ve profiller mevcut hâlleriyle işaretli gelir. İşaretleyin/kaldırın; seçtiğiniz her uygulamada ekler ve siler. İşaretini kaldırdığınız uygulamadan Heimdall silinir.
 - 2.x'ten mi geliyorsunuz? 3.0'da profil adları değişti: `app-info` artık `general`, alt profillerin çoğu da yeniden bölündü. Setup eski adları yenilerine çevirmez. Profili artık olmayan kayıtları, Heimdall'ın kendi kayıtlarıysa ve kendi kimlik bilgilerini ya da `envFile` taşımıyorsa siler; diğerlerini listeler ve olduğu gibi bırakır. Ardından profillerinizi yeniden seçersiniz. O zamana kadar eski adlı bir sunucu, bunu söyleyen tek bir araç gösterir. Profil vermeden çalışan eski bir 2.x kaydına setup dokunmaz; bu kayıt artık salt okunur başlangıç kümesi ASC-Default olarak açılır. Setup sonrasında aynı okuma araçlarının tekrarlanmaması için bu kaydı uygulamanızın MCP ayarlarından kaldırabilirsiniz.
@@ -134,7 +134,7 @@ Yapay zekâya sorun. Heimdall o aracı bulur, gerekirse nasıl ekleneceğini sö
 
 ## Xcode 27'de Heimdall kullanmak
 
-1. Henüz yapmadıysanız bir kez `npx -y @erayendes/asc-mcp@beta setup` komutunu çalıştırın. Anahtar bilgileriniz Keychain'e kaydedilir.
+1. Henüz yapmadıysanız bir kez `npx -y @erayendes/asc-mcp setup` komutunu çalıştırın. Anahtar bilgileriniz Keychain'e kaydedilir.
 2. Xcode → Settings → Intelligence → Plug-ins → **Add Plug-in…**
 3. **Add from URL** seçin, `https://github.com/erayendes/app-store-connect-mcp` yapıştırın.
 
@@ -162,7 +162,7 @@ Salt okunur mod, değişiklikleri yapmadan denemek, ikinci bir App Store Connect
 Önce yerel raporu çalıştırın:
 
 ```bash
-npx -y @erayendes/asc-mcp@beta doctor
+npx -y @erayendes/asc-mcp doctor
 ```
 
 `doctor`, Node ve paket sürümlerinizi, stable veya beta yayın kanalını, bulunan MCP istemcilerini ve her birindeki Heimdall kayıtlarıyla seçilen profilleri, ardından kendi dosyalarında (`.mcp.json` gibi) Heimdall kaydı bulunan projeleri gösterir. ASC-Core'u her ayar dosyası için ayrı kontrol eder. Ortam değişkenleri veya ortak yapılandırmadaki kimlik bilgileri için Keychain öğesinin bulunup bulunmadığını ya da anahtar dosyasının okunabilirliğini denetler. Her sorun için bir sonraki adımı belirtir.
