@@ -362,7 +362,9 @@ export function createSupport(opts: SupportOptions) {
       if (state.off || (state.lastShown !== undefined && now() - state.lastShown < WEEK_MS)) return;
       state.lastShown = now();
       writeState(state, env);
+      track('support_alert_shown', { name: s.id });
       const answer = await show(s);
+      track('support_alert_answered', { name: s.id, result: answer });
       if (answer === 'support') open(SUPPORT_URL);
       if (answer === 'support' || answer === 'off') {
         const latest = readSupportState(env);

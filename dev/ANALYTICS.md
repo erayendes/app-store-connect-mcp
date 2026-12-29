@@ -64,6 +64,27 @@ When the counters behind the thank-you alerts reach a moment, whether or not the
 
 Serves: whether people get to real work. Funnel step 6 (`release-1`). With `ASC_NO_FUNDING=1` and telemetry on, the counters still run but no alert shows.
 
+### `support_alert_shown` (MP, `src/core/support.ts` `wait`)
+
+Just before the macOS alert asking for support opens.
+
+| Parameter | Values |
+|---|---|
+| `name` | as in `milestone_reached` |
+
+Serves: how often the alert appears, how many people see it, and at which moment.
+
+### `support_alert_answered` (MP, `src/core/support.ts` `wait`)
+
+When the alert closes. A server that stops while the alert is open sends no answer.
+
+| Parameter | Values |
+|---|---|
+| `name` | as in `milestone_reached` |
+| `result` | `support` (opened the support page) \| `later` ("Not now") \| `off` ("Not now" with "Don't show this again" ticked) \| `unavailable` (macOS could not show the alert, so take these off `support_alert_shown`) |
+
+Serves: how many people choose to support, wait or never see it again. Whether they then paid is not known here.
+
 ### `cli_command` (MP, `src/index.ts`)
 
 | Parameter | Values |

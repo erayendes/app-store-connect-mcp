@@ -2,7 +2,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advance, closing, createSupport, hits, readSupportState, type SupportEvent, type SupportState } from '../src/core/support.js';
+import { advance, closing, createSupport, hits, readSupportState, type SupportAnswer, type SupportEvent, type SupportState } from '../src/core/support.js';
+import { track } from '../src/telemetry.js';
+
+vi.mock('../src/telemetry.js', () => ({ track: vi.fn(), telemetryEnabled: () => false }));
 
 const DAY = 86_400_000;
 const T0 = new Date('2026-12-01T10:00:00').getTime();
@@ -79,11 +82,11 @@ describe('support: when it asks', () => {
 describe('support: the alert', () => {
   afterEach(() => vi.useRealTimers());
 
-  const setup = (answer: 'support' | 'later' | 'off') => {
+  const setup = (answer: SupportAnswer) => {
     vi.useFakeTimers();
     const env = { ASC_STATE_DIR: mkdtempSync(join(tmpdir(), 'support-')) };
     let clock = T0 + DAY;
-    const show = vi.fn(async () => answer);
+    const show = vi.fn(async (): Promise<SupportAnswer> => answer);
     const open = vi.fn();
     const support = createSupport({ env, enabled: true, show, open, now: () => clock, busy: () => false, quietMs: 1000 });
     // The first use is a day before, so the setup day rule does not apply.
@@ -118,6 +121,24 @@ describe('support: the alert', () => {
     await b.tick(5000);
     expect(b.show).toHaveBeenCalledOnce();
     expect(readSupportState(b.env).off).toBeUndefined();
+  });
+
+  it('reports that it was shown, then what the user chose', async () => {
+    for (const answer of ['support', 'later', 'off', 'unavailable'] as const) {
+      const { show, support, tick } = setup(answer);
+      vi.mocked(track).mockClear();
+      let choose!: (a: typeof answer) => void;
+      show.mockImplementation(() => new Promise((resolve) => { choose = resolve; }));
+      support.record(write('release__submit'));
+      const alerts = () => vi.mocked(track).mock.calls.filter(([name]) => name.startsWith('support_alert'));
+      expect(alerts()).toEqual([]);
+      await tick(2000);
+      expect(alerts()).toEqual([['support_alert_shown', { name: 'release-1' }]]);
+      choose(answer);
+      await tick(0);
+      expect(alerts()[1]).toEqual(['support_alert_answered', { name: 'release-1', result: answer }]);
+      vi.useRealTimers();
+    }
   });
 
   it('does nothing when off by env', () => {
