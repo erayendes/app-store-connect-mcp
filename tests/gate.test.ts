@@ -32,6 +32,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { STOREKIT_TOOLS } from '../src/storekit/index.js';
 import { MACRO_TOOLS } from '../src/tools/catalog.js';
 import { TESTFLIGHT_TOOLS } from '../src/tools/testflight.js';
+import { NOTARY_TOOLS } from '../src/tools/notary.js';
 import { RELEASE_TOOLS } from '../src/tools/release.js';
 import { REVIEWS_AI_TOOLS } from '../src/tools/reviews-ai.js';
 import { META_TOOLS } from '../src/tools/meta.js';
@@ -102,6 +103,8 @@ describe('write-gate annotations (offline)', () => {
       'storekit__request_test_notification',
       'storekit__send_consumption_info',
       'storekit__set_app_account_token',
+      'storekit__sign_promotional_offer',
+      'storekit__sign_introductory_offer',
       'pricing__set_subscription_price',
       'pricing__equalize_price',
       'pricing__set_iap_price',
@@ -113,7 +116,11 @@ describe('write-gate annotations (offline)', () => {
       'metadata_ai__apply_localizations',
       'release__submit',
       'release__submit_items',
+      'release__cancel_submission',
       'testflight__assign_build_to_groups',
+      'notary__submit',
+      'ad_hoc__register_devices',
+      'ad_hoc__make_profile',
     ].sort());
     // The media and analytics families were outside this check until the
     // upload macro made one of them a write — an unchecked family is exactly
@@ -161,6 +168,7 @@ describe('write-gate annotations (offline)', () => {
       ...OPERATIONS.map((op) => encodeToolName(op.name)),
       ...RELEASE_TOOLS.map((t) => t.name),
       ...TESTFLIGHT_TOOLS.map((t) => t.name),
+      ...NOTARY_TOOLS.map((t) => t.name),
       ...STOREKIT_TOOLS.map((t) => t.name),
     ]);
     expect([...ASK_BY_DEFAULT].filter((n) => !real.has(n))).toEqual([]);

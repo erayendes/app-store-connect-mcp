@@ -32,6 +32,7 @@ Heimdall collects anonymous usage data so the maintainer can see which tools mat
 - `tool_called`: the name of the tool, the profile, whether it worked, how long it took (grouped into `<1s`, `1-3s`, `3-10s`, `10-30s` or `>30s`), and, when it failed, the kind of error: `auth`, `forbidden`, `agreement`, `rate_limit`, `conflict` or `other`.
 - `write_performed`: the tool name, and whether it was a dry run.
 - `milestone_reached`: the name of a thank-you milestone, such as `release-1` or `week`.
+- `support_alert_shown`, `support_alert_answered`: which milestone the alert asking for support appeared at, and which button you chose: `support` ("Support"), `later` ("Not now") or `off` ("Don't show this again"). If macOS could not show the alert, the answer is `unavailable`.
 - `cli_command`: which of `setup`, `register`, `audit` or `doctor` ran.
 - `setup_step_viewed`, `key_verified`, `setup_completed`, `setup_abandoned`: where you are in setup, whether Apple accepted the key (`ok`, `invalid`, `unreachable` and so on), how many profiles were picked and which AI apps they were added to.
 

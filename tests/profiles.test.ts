@@ -245,8 +245,8 @@ describe('AI-136 improvements', () => {
     );
   });
 
-  it('every StoreKit tool accepts an optional environment override', () => {
-    for (const t of STOREKIT_TOOLS) {
+  it('every StoreKit tool that reaches Apple accepts an optional environment override', () => {
+    for (const t of STOREKIT_TOOLS.filter((t) => !t.name.startsWith('storekit__sign_'))) {
       const env = (t.inputSchema.properties as Record<string, any>).environment;
       expect(env?.enum).toEqual(['Production', 'Sandbox']);
     }

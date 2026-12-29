@@ -104,7 +104,7 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "builds",
       operations: ["apps.build_uploads.list","build_bundles.build_bundle_file_sizes.list","build_upload_files.update","build_uploads.get","builds.app.get","builds.app_store_version.get","builds.get","builds.icons.list","builds.list","builds.update"],
-      manualTools: ["build__wait_for_processing"],
+      manualTools: ["build__wait_for_processing","notary__history","notary__status","notary__submit"],
       rootResources: ["apps","build_bundles","build_upload_files","build_uploads","builds"],
     },
     {
@@ -122,7 +122,7 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "publish",
       operations: ["app_store_version_release_requests.create","apps.review_submissions.list","review_submission_items.create","review_submission_items.delete","review_submission_items.update","review_submissions.create","review_submissions.get","review_submissions.items.list","review_submissions.list","review_submissions.update"],
-      manualTools: ["release__submit"],
+      manualTools: ["release__cancel_submission","release__submission_status","release__submit"],
       rootResources: ["app_store_version_release_requests","apps","review_submission_items","review_submissions"],
     },
     {
@@ -322,7 +322,7 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "transactions",
       operations: [],
-      manualTools: ["storekit__check_entitlement","storekit__extend_renewal_date","storekit__finish_transaction","storekit__get_app_transaction","storekit__get_mass_extension_status","storekit__get_notification_history","storekit__get_refund_history","storekit__get_retention_messaging","storekit__get_subscription_statuses","storekit__get_test_notification_status","storekit__get_transaction_history","storekit__get_transaction_info","storekit__lookup_order","storekit__manage_retention_messaging","storekit__mass_extend_renewal_date","storekit__request_test_notification","storekit__send_consumption_info","storekit__set_app_account_token"],
+      manualTools: ["storekit__check_entitlement","storekit__extend_renewal_date","storekit__finish_transaction","storekit__get_app_transaction","storekit__get_mass_extension_status","storekit__get_notification_history","storekit__get_refund_history","storekit__get_retention_messaging","storekit__get_subscription_statuses","storekit__get_test_notification_status","storekit__get_transaction_history","storekit__get_transaction_info","storekit__lookup_order","storekit__manage_retention_messaging","storekit__mass_extend_renewal_date","storekit__request_test_notification","storekit__send_consumption_info","storekit__set_app_account_token","storekit__sign_introductory_offer","storekit__sign_promotional_offer"],
       rootResources: [],
     },
     ],
@@ -345,13 +345,13 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "devices",
       operations: ["devices.create","devices.get","devices.list","devices.update"],
-      manualTools: [],
+      manualTools: ["ad_hoc__register_devices"],
       rootResources: ["devices"],
     },
     {
       name: "profiles",
       operations: ["bundle_ids.list","certificates.list","devices.list","profiles.bundle_id.get","profiles.certificates.list","profiles.create","profiles.delete","profiles.devices.list","profiles.get","profiles.list"],
-      manualTools: [],
+      manualTools: ["ad_hoc__check_devices","ad_hoc__make_profile","ad_hoc__register_devices"],
       rootResources: ["bundle_ids","certificates","devices","profiles"],
     },
     {
@@ -386,7 +386,7 @@ export const PROFILE_DATA: GeneratedProfile[] = [
     {
       name: "test-builds",
       operations: ["apps.beta_app_localizations.list","apps.beta_groups.list","apps.pre_release_versions.list","beta_app_localizations.create","beta_app_localizations.delete","beta_app_localizations.get","beta_app_localizations.list","beta_app_localizations.update","beta_build_localizations.create","beta_build_localizations.delete","beta_build_localizations.get","beta_build_localizations.list","beta_build_localizations.update","build_beta_details.get","build_beta_details.list","build_beta_details.update","build_beta_notifications.create","builds.beta_build_localizations.list","builds.build_beta_detail.get","builds.pre_release_version.get","pre_release_versions.builds.list","pre_release_versions.get","pre_release_versions.list"],
-      manualTools: ["build__wait_for_processing","testflight__assign_build_to_groups"],
+      manualTools: ["build__wait_for_processing","testflight__assign_build_to_groups","testflight__build_status"],
       rootResources: ["apps","beta_app_localizations","beta_build_localizations","build_beta_details","build_beta_notifications","builds","pre_release_versions"],
     },
     {

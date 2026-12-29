@@ -13,6 +13,7 @@
 import { TokenProvider } from './jwt.js';
 import { RateLimiter, type RateLimitOptions } from './rate-limit.js';
 import { AscApiError, type AscApiErrorDetail } from './errors.js';
+import { submissionHint } from './submission-errors.js';
 
 export const ASC_HOST = 'api.appstoreconnect.apple.com';
 export const ASC_BASE_URL = `https://${ASC_HOST}`;
@@ -20,6 +21,8 @@ export const ASC_BASE_URL = `https://${ASC_HOST}`;
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
 
 export interface HttpOptions {
+  /** Read every answer as JSON: Apple's Notary API labels its own application/octet-stream. */
+  alwaysJson?: boolean;
   maxRetries?: number;
   timeoutMs?: number;
   rateLimit?: RateLimitOptions;
@@ -89,6 +92,7 @@ export function encodePathSegment(value: unknown, paramName: string, toolName?: 
 export class AscHttpClient {
   private readonly maxRetries: number;
   private readonly timeoutMs: number;
+  private readonly alwaysJson: boolean;
   private readonly baseUrl: string;
   private readonly allowedHost: string;
   private readonly allowedProtocol: string;
@@ -100,6 +104,7 @@ export class AscHttpClient {
   ) {
     this.maxRetries = opts.maxRetries ?? 3;
     this.timeoutMs = opts.timeoutMs ?? 60_000;
+    this.alwaysJson = opts.alwaysJson ?? false;
     this.baseUrl = (opts.baseUrl ?? ASC_BASE_URL).replace(/\/$/, '');
     const base = new URL(this.baseUrl);
     this.allowedHost = base.host;
@@ -188,7 +193,7 @@ export class AscHttpClient {
         if (res.ok) {
           if (res.status === 204) return undefined as T;
           const contentType = res.headers.get('content-type') ?? '';
-          if (contentType.includes('json')) return (await res.json()) as T;
+          if (this.alwaysJson || contentType.includes('json')) return (await res.json()) as T;
           // Sales and finance reports come back as gzipped TSV.
           const buf = Buffer.from(await res.arrayBuffer());
           return { contentType, base64: buf.toString('base64') } as T;
@@ -329,16 +334,16 @@ export class AscHttpClient {
    * Same reasoning as `uploadAssetPart`: no bearer token, because the URL
    * already carries its own signature and is not on the API host, and a host
    * check because the URL is API-supplied data rather than something the user
-   * typed.
+   * typed. `alsoAllowed` names a host outside Apple where Apple keeps that file.
    */
-  async downloadAsset(rawUrl: string, maxBytes = 64 * 1024 * 1024): Promise<Buffer> {
+  async downloadAsset(rawUrl: string, maxBytes = 64 * 1024 * 1024, alsoAllowed?: RegExp): Promise<Buffer> {
     let url: URL;
     try {
       url = new URL(rawUrl);
     } catch {
       throw new AscApiError(`Malformed asset URL: ${rawUrl}`, 0);
     }
-    const appleHost = url.protocol === 'https:' && /(^|\.)apple\.com$/.test(url.hostname);
+    const appleHost = url.protocol === 'https:' && (/(^|\.)apple\.com$/.test(url.hostname) || Boolean(alsoAllowed?.test(url.hostname)));
     const fixtureHost = url.protocol === this.allowedProtocol && url.host === this.allowedHost;
     if (!appleHost && !fixtureHost) {
       throw new AscApiError(
@@ -539,6 +544,14 @@ export const REMEDIES: ReadonlyArray<{ match: RegExp; remedy: string }> = [
       'Only one build per version can be in TestFlight beta review at a time. Wait until that ' +
       'review finishes, then submit this build; or give testers the build already in review.',
   },
+  {
+    // subscription_groups__delete on a group that still holds subscriptions.
+    match: /active subscriptions in this group/i,
+    remedy:
+      'A subscription group can be deleted only when it has no subscriptions left. List them ' +
+      'with subscription_groups__subscriptions__list, delete each with subscriptions__delete, ' +
+      'then delete the group.',
+  },
 ];
 
 /** The hint for an Apple error: by status, unless the error codes say the status hint is wrong. */
@@ -549,9 +562,14 @@ export function hintFor(status: number, errors: AscApiErrorDetail[]): string | u
   const said = errors.map((e) => `${e.title ?? ''} ${e.detail ?? ''}`).join(' ');
   const known = REMEDIES.find((r) => r.match.test(said));
   if (known) return known.remedy;
+  const refused = submissionHint(errors);
+  if (refused) return refused;
   // Apple answers an invalid value with 409 too (ENTITY_ERROR); the locked-state
   // hint sent readers of those to check a version that was never the problem.
-  if (status === 409 && errors.length > 0 && errors.every((e) => String(e.code ?? '').startsWith('ENTITY_ERROR'))) return ENTITY_HINT;
+  // ENTITY_ERROR.ATTRIBUTE.INVALID.UNMODIFIABLE is the exception: "can not be
+  // modified in the current state" is a locked state, so it keeps that hint.
+  const code = (e: AscApiErrorDetail) => String(e.code ?? '');
+  if (status === 409 && errors.length > 0 && errors.every((e) => code(e).startsWith('ENTITY_ERROR') && !code(e).endsWith('.UNMODIFIABLE'))) return ENTITY_HINT;
   return STATUS_HINTS[status];
 }
 

@@ -12,13 +12,13 @@ Next to whatever you pick, setup registers **ASC-Core**: finding your apps, sear
 | `analytics` | `ASC-Analytics` | Sales and reports | 19 | — |
 | `app-clips` | `ASC-AppClips` | App Clips | 34 | — |
 | `background-assets` | `ASC-BackgroundAssets` | Downloadable content | 13 | — |
-| `distribution` | `ASC-Distribution` | Releases | 81 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
+| `distribution` | `ASC-Distribution` | Releases | 86 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | App details | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Store page and reviews | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
-| `monetization` | `ASC-Monetization` | Prices and subscriptions | 190 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
-| `provisioning` | `ASC-Provisioning` | Certificates and devices | 41 | bundle, certificates, devices, profiles, wallet |
-| `testflight` | `ASC-TestFlight` | Beta testing | 82 | external-testing, feedbacks, groups, test-builds, testers |
+| `monetization` | `ASC-Monetization` | Prices and subscriptions | 192 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
+| `provisioning` | `ASC-Provisioning` | Certificates and devices | 44 | bundle, certificates, devices, profiles, wallet |
+| `testflight` | `ASC-TestFlight` | Beta testing | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Notifications to your server | 9 | — |
 | `xcode-cloud` | `ASC-XcodeCloud` | Builds in the cloud | 44 | repositories, workflows |
 | `core` | `ASC-Core` | Added with every profile: app lookup and screenshots | 16 | — |
@@ -58,7 +58,7 @@ Its media tools (`media__*`) handle every screenshot, video, image and file. Sto
 <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step1.png" alt="The browser setup, step 1: each profile with its tool count and token cost; Monetization is open, with two of its sub-profiles ticked" width="560">
 
 Tick a profile in the [setup](SETUP_en.md) picker. When you move the cursor onto it, its sub-profiles open, all ticked; untick the ones you don't want.
-For example, `monetization` has 190 tools, but if you only work on subscriptions and their offers, the 69 tools in `monetization:subscription,subscription-offers` are enough. Either way, the server is still called `ASC-Monetization`.
+For example, `monetization` has 192 tools, but if you only work on subscriptions and their offers, the 69 tools in `monetization:subscription,subscription-offers` are enough. Either way, the server is still called `ASC-Monetization`.
 
 The tool counts on this page are what the server lists: its own tools plus `asc__status`. A server started with only some of its sub-profiles also gets `asc__call` and `asc__describe`, which reach the reads of the parts you left out.
 
@@ -71,13 +71,13 @@ A quick answer to "Which profiles should I install?" The counts include ASC-Core
 
 | Role | Install | Tools |
 |:--|:--|--:|
-| Release manager | `distribution` + `general` | 146 |
+| Release manager | `distribution` + `general` | 151 |
 | ASO / marketing | `marketing` + `analytics` | 96 |
-| QA / TestFlight | `testflight` | 98 |
-| Monetization | `monetization` | 206 |
-| Game developer | `game-center` + `distribution:version,publish` | 200 |
-| Customer support | `marketing:customer-reviews` + `monetization:transactions` | 51 |
-| Build and signing | `provisioning` + `xcode-cloud` | 101 |
+| QA / TestFlight | `testflight` | 99 |
+| Monetization | `monetization` | 208 |
+| Game developer | `game-center` + `distribution:version,publish` | 202 |
+| Customer support | `marketing:customer-reviews` + `monetization:transactions` | 53 |
+| Build and signing | `provisioning` + `xcode-cloud` | 104 |
 | Team admin | `access` | 33 |
 
 > [!TIP]
@@ -223,7 +223,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `bg_assets__vers__list` — Lists every version of a background asset
 - `release__submit_items` — Sends a background asset version to review
 
-### `distribution` · 81 tools
+### `distribution` · 86 tools
 
 **Server:** `ASC-Distribution` · **Key role:** App Manager
 
@@ -257,9 +257,9 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `review_details__update` — Updates the review contact and access details
 - `asvs__review_detail__get` — Fetches a version's review contact and access details
 
-#### `distribution:builds` · 14 tools
+#### `distribution:builds` · 17 tools
 
-**What is inside:** Uploaded builds: upload sessions, bundles, file sizes, build details.
+**What is inside:** Uploaded builds: upload sessions, bundles, file sizes, build details. Also notarization for Mac apps sold outside the App Store.
 
 **When you need it:** The builds you uploaded, their sizes and details. · **Key role:** Developer
 
@@ -274,6 +274,9 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `builds__list` — Lists uploaded builds
 - `builds__update` — Expires a build or records its encryption answer
 - `build__wait_for_processing` — Waits for an uploaded build to finish processing and says whether it is valid
+- `notary__submit` — Sends a Mac app to Apple for notarization
+- `notary__status` — Shows the notarization result, and how to fix any problems
+- `notary__history` — Lists recent notarizations
 
 #### `distribution:dma-distribution` · 25 tools
 
@@ -316,7 +319,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `asv_release_requests__create` — Releases an approved version right away; cannot be undone
 - `asvs__phased_release__get` — Fetches a version's phased release status
 
-#### `distribution:publish` · 14 tools
+#### `distribution:publish` · 16 tools
 
 **What is inside:** Submitting for review and releasing: review submissions and their items, release requests, the one-call submit macro.
 
@@ -333,6 +336,8 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `review_submissions__list` — Lists review submissions
 - `review_submissions__update` — Sends a review submission or withdraws it
 - `release__submit` — Checks the version and sends it to App Review
+- `release__submission_status` — Shows where your submissions stand in App Review
+- `release__cancel_submission` — Withdraws a submission from App Review
 
 #### `distribution:version` · 24 tools
 
@@ -790,7 +795,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `apps__asv_exps_v2__list` — Lists the app's product page tests
 - `release__submit_items` — Sends a product page test to review
 
-### `monetization` · 190 tools
+### `monetization` · 192 tools
 
 **Server:** `ASC-Monetization` · **Key role:** App Manager
 
@@ -1048,7 +1053,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `win_back_offers__update` — Changes a win-back offer's terms, dates and promotion settings
 - `pricing__make_offer` — Creates an introductory, promotional, win-back or retention offer for a subscription, priced in every country
 
-#### `monetization:transactions` · 21 tools
+#### `monetization:transactions` · 23 tools
 
 **What is inside:** App Store Server API: customer transactions, refunds and their consumption answers, subscription status, renewal dates for one subscriber or all, retention messaging.
 
@@ -1072,8 +1077,10 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `storekit__request_test_notification` — Asks Apple to send a test notification to check the notification endpoint
 - `storekit__send_consumption_info` — Sends Apple delivery and usage details for a refund request
 - `storekit__set_app_account_token` — Links a purchase to an account in your own system
+- `storekit__sign_promotional_offer` — Creates the signature your app needs for a promotional offer
+- `storekit__sign_introductory_offer` — Creates the signature that says whether a customer is eligible for an introductory offer
 
-### `provisioning` · 41 tools
+### `provisioning` · 44 tools
 
 **Server:** `ASC-Provisioning` · **Key role:** Admin
 
@@ -1111,23 +1118,27 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `certificates__list` — Lists every signing certificate on the account
 - `certificates__update` — Updates whether a signing certificate is activated
 
-#### `provisioning:devices` · 7 tools
+#### `provisioning:devices` · 8 tools
 
 **What is inside:** Registered test devices.
 
 **When you need it:** The devices registered for testing. · **Key role:** Admin
 
+- `ad_hoc__register_devices` — Registers test devices by UDID, skipping the ones already registered
 - `devices__create` — Registers a new device for testing on the developer account
 - `devices__get` — Fetches a registered test device's details
 - `devices__list` — Lists every test device registered on the account
 - `devices__update` — Updates a registered test device's name or status
 
-#### `provisioning:profiles` · 13 tools
+#### `provisioning:profiles` · 16 tools
 
 **What is inside:** Provisioning profiles and the bundle ID, certificates and devices they bind.
 
 **When you need it:** Provisioning profiles that tie an app, certificates and devices together. · **Key role:** Admin
 
+- `ad_hoc__check_devices` — Lists the enabled devices missing from an IPA or a provisioning profile, and says if the profile has expired
+- `ad_hoc__make_profile` — Creates the ad hoc profile for a bundle ID with every enabled device, or replaces it when a device is missing or it is about to expire
+- `ad_hoc__register_devices` — Registers test devices by UDID, skipping the ones already registered
 - `bundle_ids__list` — Lists every bundle ID on the developer account
 - `certificates__list` — Lists every signing certificate on the account
 - `devices__list` — Lists every test device registered on the account
@@ -1159,7 +1170,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `pass_type_ids__list` — Lists every Apple Wallet pass type ID on the account
 - `pass_type_ids__update` — Updates an Apple Wallet pass type ID's name
 
-### `testflight` · 82 tools
+### `testflight` · 83 tools
 
 **Server:** `ASC-TestFlight` · **Key role:** Developer
 
@@ -1235,7 +1246,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `beta_groups__update` — Updates a group's name, public invite link, tester limit and test options
 - `testflight__assign_build_to_groups` — Gives a processed build to the chosen groups
 
-#### `testflight:test-builds` · 28 tools
+#### `testflight:test-builds` · 29 tools
 
 **What is inside:** Builds under test: what to test notes, beta details, tester notifications, pre-release versions.
 
@@ -1266,6 +1277,7 @@ Each profile with what it holds, when you need it, the narrowest [key role](ROLE
 - `pre_release_vers__list` — Lists pre-release versions
 - `testflight__assign_build_to_groups` — Gives a processed build to the chosen groups
 - `build__wait_for_processing` — Waits for an uploaded build to finish processing and says whether it is valid
+- `testflight__build_status` — Says why testers can't see a build, and what to do
 
 #### `testflight:testers` · 18 tools
 

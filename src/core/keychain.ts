@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { ConfigError } from './errors.js';
 
 /** Injectable for tests; matches the shape of execFileSync we rely on. */
@@ -122,5 +123,25 @@ export function writeKeychainPassword(
       `Could not write the private key to the macOS Keychain ` +
         `(service "${service}", account "${account}"): ${detail}`
     );
+  }
+}
+
+/** Whether two private keys are the same key, whatever ID each was given. */
+export function sameKey(a: string, b: string): boolean {
+  try {
+    const [x, y] = [a, b].map((pem) => createPublicKey(pem).export({ type: 'spki', format: 'der' }) as Buffer);
+    return x.equals(y);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether this is the kind of private key Apple issues as a .p8: P-256. */
+export function isP256Key(pem: string): boolean {
+  try {
+    const key = createPrivateKey(pem);
+    return key.asymmetricKeyType === 'ec' && key.asymmetricKeyDetails?.namedCurve === 'prime256v1';
+  } catch {
+    return false;
   }
 }

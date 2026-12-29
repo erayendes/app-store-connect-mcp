@@ -29,7 +29,7 @@ import {
   METADATA_I18N_WRITE_TOOLS,
   executeMetadataI18nTool,
 } from './tools/metadata-i18n.js';
-import { STOREKIT_TOOLS, STOREKIT_TOOL_NAMES, StoreKitService, storekitDialog, storekitRisk } from './storekit/index.js';
+import { SIGNING_TOOLS, STOREKIT_TOOLS, STOREKIT_TOOL_NAMES, StoreKitService, storekitDialog, storekitRisk } from './storekit/index.js';
 import {
   PRICING_TOOL_NAMES,
   executePricingTool,
@@ -41,8 +41,10 @@ import { PREFLIGHT_TOOL_NAMES, executePreflightTool } from './tools/preflight.js
 import { METADATA_TOOL_NAMES, executeMetadataTool } from './tools/metadata.js';
 import { ACCOUNT_TOOL_NAMES, executeAccountTool } from './tools/account.js';
 import { availablePrompts } from './prompts.js';
-import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releasePreviewArgs, releaseItemsPreviewArgs } from './tools/release.js';
+import { RELEASE_TOOL_NAMES, executeReleaseTool, releaseDialog, releaseWritePreviewArgs } from './tools/release.js';
 import { TESTFLIGHT_TOOL_NAMES, executeTestflightTool, buildTestflightPreview, testflightDialog, testflightPreviewArgs, IMAGE_CONTENT, type ImageContent } from './tools/testflight.js';
+import { NOTARY_TOOL_NAMES, executeNotaryTool, notaryClient, notaryDialog, notaryPreviewArgs } from './tools/notary.js';
+import { AD_HOC_TOOL_NAMES, adHocDialog, adHocPreview, executeAdHocTool } from './tools/ad-hoc.js';
 import { ANALYTICS_TOOL_NAMES, executeAnalyticsTool } from './tools/analytics.js';
 import { CI_TOOL_NAMES, executeCiTool } from './tools/ci.js';
 import { OPERATIONS, SPEC_VERSION } from './generated/operations.js';
@@ -227,6 +229,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
   // ASC_BASE_URL redirects everything to a local fixture server for testing;
   // host-pinning then pins to that origin instead of Apple's.
   const http = new AscHttpClient(tokens, { baseUrl: config.baseUrl, rateLimit: config.rateLimit });
+  const notaryHttp = notaryClient(tokens, { baseUrl: config.baseUrl, rateLimit: config.rateLimit });
 
   const isCore = selection.profile.name === CORE_PROFILE;
   /**
@@ -780,6 +783,10 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
             ? // A macro that moves a build or version toward users carries
               // the same release risk as its raw calls.
               'release'
+            : NOTARY_TOOL_NAMES.has(name)
+            ? 'low'
+            : AD_HOC_TOOL_NAMES.has(name)
+            ? 'infrastructure'
             : METADATA_I18N_WRITE_TOOLS.has(name)
             ? // One call rewrites the store listing in every language it names.
               // The raw tool behind it is `public` per operation; doing forty
@@ -797,8 +804,9 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
         const asks =
           (config.confirmWrites !== 'off' || RELEASE_TOOL_NAMES.has(name)) &&
           (config.confirmWrites === 'all' || STRONG_CONFIRM_LEVELS.has(risk) || ASK_BY_DEFAULT.has(listed));
-        // Release writes are approved against an item list, so each is asked.
-        const release = RELEASE_TOOL_NAMES.has(name);
+        // Release writes are approved against an item list, a notarization against
+        // one file's bytes and a profile against its device list, so each is asked.
+        const release = RELEASE_TOOL_NAMES.has(name) || NOTARY_TOOL_NAMES.has(name) || name === 'ad_hoc__make_profile';
         // "Ask before every change" means every change: no "don't ask again" box there.
         const series = !release && config.confirmWrites !== 'all';
         // One media tool does several things: a yes to a run of page removals must
@@ -840,7 +848,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
                   `confirmation prompt could be shown to the user here. Nothing was changed. ` +
                   `A yes in chat does not count, because this server cannot see the chat. Tell ` +
                   (RELEASE_TOOL_NAMES.has(name)
-                    ? `the user to use a client with confirmation forms or enable native confirmation on macOS, then retry and approve the item list; they can also submit in App Store Connect. Release tools always require this confirmation. Do not edit `
+                    ? `the user to use a client with confirmation forms or enable native confirmation on macOS, then retry and approve the item list; they can also do this in App Store Connect. Release tools always require this confirmation. Do not edit `
                     : `the user to make this change in App Store Connect, or to change Heimdall's confirmation setting themselves (docs/CONFIGURATION_en.md). Do not edit `) +
                   `client config, set ASC_CONFIRM_WRITES, or call Apple another way.`,
               },
@@ -849,14 +857,21 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           };
           if (!canElicit && !canDialog) return refuse('blocked', blocked);
           // What the prompt shows; the fingerprint stays on the arguments as sent.
-          const uploadPolicy = { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath };
+          const uploadPolicy = { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path };
           const mediaPreview = MEDIA_TOOL_NAMES.has(name) ? await buildMediaPreview(name, args, http, uploadPolicy) : undefined;
+          const adHoc = AD_HOC_TOOL_NAMES.has(name) ? await adHocPreview(name, args, http) : undefined;
+          // Nothing to change, so nothing to ask.
+          if (adHoc && 'done' in adHoc) return refuse('not asked', textResult(adHoc.done));
           const shownWithPlan = mediaPreview
             ? { ...args, planFingerprint: mediaPreview.planFingerprint }
+            : adHoc
+            ? adHoc.shown
             : op
             ? args
             : RELEASE_TOOL_NAMES.has(name)
-              ? await (name === 'release__submit_items' ? releaseItemsPreviewArgs(args, http) : releasePreviewArgs(args, http))
+              ? await releaseWritePreviewArgs(name, args, http)
+              : NOTARY_TOOL_NAMES.has(name)
+              ? await notaryPreviewArgs(args, uploadPolicy)
               : await withAppName(args, http);
           const planFingerprint = typeof shownWithPlan.planFingerprint === 'string' ? shownWithPlan.planFingerprint : undefined;
           const { planFingerprint: _internalPlanFingerprint, ...shown } = shownWithPlan;
@@ -882,13 +897,15 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
                   config.credentials.keyId,
                   http
                 )),
-                dialog: releaseDialog(name, shown),
+                dialog: adHoc ? adHocDialog(name, shown) : NOTARY_TOOL_NAMES.has(name) ? notaryDialog(shown) : releaseDialog(name, shown),
               }
             : withDialog(
                 await buildWritePreview(
                   name,
                   // StoreKit tools live outside the spec and carry their own risk.
-                  { method: 'POST', path: 'App Store Server API', risk },
+                  SIGNING_TOOLS.has(name)
+                    ? { method: 'SIGN', path: 'on this computer; nothing is sent to Apple', risk }
+                    : { method: 'POST', path: 'App Store Server API', risk },
                   shown
                 ),
                 storekitDialog(name, shown, { environment: config.storekit?.environment === 'Sandbox' ? 'Sandbox' : 'Production' })
@@ -940,7 +957,7 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
               `form, and answered for you — the protocol reports that identically to a ` +
               `real refusal. ` +
               (RELEASE_TOOL_NAMES.has(name)
-                ? `Use a client that can display Heimdall's confirmation form, or a macOS client with native confirmation enabled, then retry and approve the displayed item list. Release tools always require this confirmation. You can also submit in App Store Connect.`
+                ? `Use a client that can display Heimdall's confirmation form, or a macOS client with native confirmation enabled, then retry and approve the displayed item list. Release tools always require this confirmation. You can also do this in App Store Connect.`
                 : `Tell the user what happened and let them decide: retry and approve the prompt, or use a client that can show it. Do not turn confirmation off or edit their config yourself.`);
           return refuse(decision.stale ? 'blocked' : 'declined', {
             content: [{ type: 'text' as const, text }],
@@ -1043,14 +1060,25 @@ export function createServer(config: ServerConfig, selection: ProfileSelection):
           ? await executeMetadataI18nTool(name, args, { http, dryRun: config.dryRun })
           : RELEASE_TOOL_NAMES.has(name)
           ? await executeReleaseTool(name, args, { http, dryRun: config.dryRun, approvedPlanFingerprint,
-              requireApprovedPlan: !config.dryRun })
+              requireApprovedPlan: !config.dryRun, signal: ctx.mcpReq.signal })
           : TESTFLIGHT_TOOL_NAMES.has(name)
           ? await executeTestflightTool(name, args, { http, dryRun: config.dryRun, signal: ctx.mcpReq.signal, progress: progressSender(ctx.mcpReq) })
+          : AD_HOC_TOOL_NAMES.has(name)
+          ? await executeAdHocTool(name, args, {
+              http, dryRun: config.dryRun, approvedPlanFingerprint,
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path },
+            })
+          : NOTARY_TOOL_NAMES.has(name)
+          ? await executeNotaryTool(name, args, {
+              http: notaryHttp, s3Origin: config.baseUrl, dryRun: config.dryRun, approvedPlanFingerprint,
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path },
+              signal: ctx.mcpReq.signal, progress: progressSender(ctx.mcpReq),
+            })
           : await executeMediaTool(name, args, {
               http,
               dryRun: config.dryRun,
               approvedPlanFingerprint,
-              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath },
+              uploadPolicy: { allowedDirs: config.uploadDirs, privateKeyPath: config.credentials.privateKeyPath, iapKeyPath: config.iapKey?.path },
             });
         // Macro results are hand-built and small, so the read ones can also go
         // back as structuredContent against their declared outputSchema. Apple

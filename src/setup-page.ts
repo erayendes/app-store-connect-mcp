@@ -258,6 +258,21 @@ a { color: var(--fg); }
       <p class="help hidden" id="vendorAdmin">The very first request for a new report type needs an Admin key, once.</p>
     </div>
 
+    <div id="iapBox" class="hidden">
+      <div class="field-row">
+        <label class="field" for="iapKeyId">In-App Purchase Key ID <span class="hint">— optional, for signing offers</span></label>
+        <button type="button" class="help-link" data-help="iapHelp" aria-controls="iapHelp" aria-expanded="false">Where do I find it?</button>
+      </div>
+      <p class="help hidden" id="iapHelp">
+        This is not your App Store Connect API key. In App Store Connect, open <a href="https://appstoreconnect.apple.com/access/integrations/api/subs" target="_blank" rel="noreferrer">Users and Access → Integrations → In-App Purchase</a>,
+        create a key and download its .p8 file. You can leave this empty and add it later.
+      </p>
+      <input class="input mono" type="text" id="iapKeyId" placeholder="ABC123XYZ9" autocomplete="off" spellcheck="false">
+      <span class="field" id="iapFileLabel">In-App Purchase key file (.p8) <span class="hint">— it stays on this computer</span></span>
+      <div class="drop" id="iapDrop" role="button" tabindex="0" aria-labelledby="iapFileLabel iapDrop">Drop the .p8 file here, or click to choose it</div>
+      <input type="file" id="iapFile" accept=".p8" class="hidden">
+    </div>
+
     <div class="row nav"><span class="msg" data-why role="status"></span><button class="btn btn-primary" data-next>Next</button></div>
   </section>
 
@@ -312,7 +327,7 @@ a { color: var(--fg); }
   function event(name, params) { return { track: [name, params] }; }
   var track = function (name, params) { call('track', event(name, params)).catch(function () {}); };
   var $ = function (id) { return document.getElementById(id); };
-  var state, pem = '', reuse = false, keyReady = false, finished = false, applying = false, role = '', step = 1;
+  var state, iapPem = '', pem = '', reuse = false, keyReady = false, finished = false, applying = false, role = '', step = 1;
 
   function call(name, body) {
     return fetch('/api/' + name, {
@@ -390,6 +405,7 @@ a { color: var(--fg); }
     Array.prototype.forEach.call(document.querySelectorAll('.roleName'), function (n) { n.textContent = role || 'right'; });
     $('vendorBox').classList.toggle('hidden', !picked.some(function (r) { return r.vendor; }));
     $('vendorAdmin').classList.toggle('hidden', role === 'Admin');
+    $('iapBox').classList.toggle('hidden', !picked.some(function (r) { return r.iap; }));
     showFit();
   }
 
@@ -428,17 +444,30 @@ a { color: var(--fg); }
     invalidatePlan();
   }
 
-  function readFile(file) {
-    var reader = new FileReader();
-    reader.onload = function () {
-      if (finished) return;
-      pem = String(reader.result || '').trim();
-      var d = $('drop');
-      if (pem.indexOf('PRIVATE KEY') === -1) { d.className = 'drop'; d.textContent = file.name + " doesn't look like a .p8 key. Try another file."; pem = ''; return; }
-      d.className = 'drop has'; d.textContent = '✓ ' + file.name;
-    };
-    reader.readAsText(file);
+  /** A .p8 box: click, keyboard or drop. got() receives the key, or '' when the file is not one. */
+  function keyDrop(dropId, fileId, got) {
+    var drop = $(dropId), input = $(fileId);
+    function open() { return !input.disabled; }
+    function read(file) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (finished) return;
+        var text = String(reader.result || '').trim(), ok = text.indexOf('PRIVATE KEY') !== -1;
+        drop.className = ok ? 'drop has' : 'drop';
+        drop.textContent = ok ? '✓ ' + file.name : file.name + " doesn't look like a .p8 key. Try another file.";
+        got(ok ? text : '');
+      };
+      reader.readAsText(file);
+    }
+    drop.onclick = function () { if (open()) input.click(); };
+    drop.onkeydown = function (e) { if (open() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); input.click(); } };
+    input.onchange = function () { if (this.files[0]) read(this.files[0]); };
+    drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = function () { drop.classList.remove('over'); };
+    drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (open() && e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); };
   }
+  keyDrop('drop', 'file', function (text) { pem = text; });
+  keyDrop('iapDrop', 'iapFile', function (text) { iapPem = text; invalidatePlan(); });
 
   $('reuseNo').onclick = function () {
     reuse = false; keyReady = newKeyReady;
@@ -457,15 +486,6 @@ a { color: var(--fg); }
       b.setAttribute('aria-expanded', String(open));
     };
   });
-
-  var drop = $('drop');
-  function dropOpen() { return !$('file').disabled; }
-  drop.onclick = function () { if (dropOpen()) $('file').click(); };
-  drop.onkeydown = function (e) { if (dropOpen() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); } };
-  $('file').onchange = function () { if (this.files[0]) readFile(this.files[0]); };
-  drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
-  drop.ondragleave = function () { drop.classList.remove('over'); };
-  drop.ondrop = function (e) { e.preventDefault(); drop.classList.remove('over'); if (dropOpen() && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
 
   var verdicts = {
     ok: ['✓ Apple accepted the key.', 'ok'],
@@ -875,9 +895,13 @@ a { color: var(--fg); }
     const picked = $('modes').querySelector('input:checked');
     return picked ? picked.value : 'strong';
   }
+  // Sent only while the box shows: a key for a profile no longer picked is not saved.
+  function iapFields() {
+    return $('iapBox').classList.contains('hidden') ? { iapKeyId: '', iapPem: '' } : { iapKeyId: $('iapKeyId').value.trim(), iapPem: iapPem };
+  }
   function extrasChanged() {
     const existing = state.existing || {}, vendor = $('vendor').value.trim();
-    return (vendor !== '' && vendor !== existing.vendorNumber) || mode() !== (existing.writeMode || 'strong');
+    return (vendor !== '' && vendor !== existing.vendorNumber) || iapFields().iapPem !== '' || (iapFields().iapKeyId !== '' && iapFields().iapKeyId !== existing.iapKeyId) || mode() !== (existing.writeMode || 'strong');
   }
   function say(text) { $('plan').textContent = text; }
 
@@ -1085,6 +1109,7 @@ a { color: var(--fg); }
     const body = selection();
     body.reuse = reuse;
     body.vendorNumber = $('vendor').value;
+    Object.assign(body, iapFields());
     body.mogut = $('mogutSetup').checked;
     applying = true;
     clearTimeout(planTimer);
@@ -1170,6 +1195,7 @@ a { color: var(--fg); }
       $('savedKey').textContent = s.existing.keyId;
       $('reuseBox').classList.remove('hidden');
       $('vendor').value = s.existing.vendorNumber || '';
+      $('iapKeyId').value = s.existing.iapKeyId || '';
       reuse = true;
       keyDone();
       checkAdmin(true);
@@ -1211,6 +1237,7 @@ a { color: var(--fg); }
     });
     $('modes').onchange = invalidatePlan;
     $('vendor').oninput = invalidatePlan;
+    $('iapKeyId').oninput = invalidatePlan;
     track('setup_step_viewed', { step: 's1' });
   }).catch(function (e) {
     if (finished) return;

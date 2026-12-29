@@ -51,6 +51,8 @@ export const ASK_BY_DEFAULT: ReadonlySet<string> = new Set([
   'review_submissions__update',
   'release__submit',
   'release__submit_items',
+  // Loses the place in Apple's queue.
+  'release__cancel_submission',
   'subscription_versions__create',
   'subscription_group_versions__create',
   'in_app_purchase_versions__create',
@@ -60,6 +62,8 @@ export const ASK_BY_DEFAULT: ReadonlySet<string> = new Set([
   // Sends a build to Apple for external TestFlight review.
   'beta_app_review_submissions__create',
   'testflight__assign_build_to_groups',
+  // The user's own file leaves the computer.
+  'notary__submit',
   // Puts the version on the App Store for everyone.
   'app_store_version_release_requests__create',
   // Opens or closes the app in a country, or turns a pre-order into a sale.
@@ -130,6 +134,10 @@ const CONSEQUENCES: Record<string, string> = {
   subscription_group_versions__create: 'Apple keeps this draft; it can’t be deleted.',
   in_app_purchase_versions__create: 'Apple keeps this draft; it can’t be deleted.',
   retention_message_versions__create: 'Apple keeps this draft; it can’t be deleted.',
+  release__cancel_submission: "If you withdraw it, you'll lose your place in the queue, and a new submission will start review from the beginning.",
+  notary__submit: 'Apple checks the file; it is not published anywhere.',
+  ad_hoc__register_devices: 'They count toward this year’s device limit, even if you disable them later.',
+  ad_hoc__make_profile: 'Apps already installed keep working until the old profile expires; new builds need the new profile.',
   review_submissions__update: 'You can withdraw it until App Review starts.',
   app_store_version_release_requests__create: 'It goes live for everyone; this can’t be undone.',
   beta_app_review_submissions__create: 'External testers get it once Apple approves it.',

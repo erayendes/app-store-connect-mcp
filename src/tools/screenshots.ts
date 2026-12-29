@@ -137,6 +137,8 @@ export interface UploadPathPolicy {
   allowedDirs?: readonly string[];
   /** Configured server private key path (from ASC_PRIVATE_KEY_PATH or shared config). */
   privateKeyPath?: string;
+  /** The In-App Purchase key file, when one is set. */
+  iapKeyPath?: string;
 }
 export interface MediaContext { http: AscHttpClient; dryRun?: boolean; approvedPlanFingerprint?: string; uploadPolicy?: UploadPathPolicy }
 type Args = Record<string, unknown>;
@@ -443,7 +445,7 @@ async function canonicalVariants(p: string): Promise<string[]> {
   return canonical && canonical !== expanded ? [expanded, canonical] : [expanded];
 }
 
-async function assertUploadPathAllowed(resolvedPath: string, policy?: UploadPathPolicy): Promise<void> {
+export async function assertUploadPathAllowed(resolvedPath: string, policy?: UploadPathPolicy): Promise<void> {
   const home = homedir();
   const sensitiveDirs = [
     join(home, '.ssh'),
@@ -461,8 +463,11 @@ async function assertUploadPathAllowed(resolvedPath: string, policy?: UploadPath
       }
     }
   }
-  const keyPath = policy?.privateKeyPath ?? process.env.ASC_PRIVATE_KEY_PATH;
-  if (keyPath) {
+  for (const keyPath of [
+    policy?.privateKeyPath ?? process.env.ASC_PRIVATE_KEY_PATH,
+    policy?.iapKeyPath ?? process.env.ASC_IAP_PRIVATE_KEY_PATH,
+  ]) {
+    if (!keyPath) continue;
     for (const variant of await canonicalVariants(keyPath)) {
       if (normalizeForCompare(resolvedPath) === normalizeForCompare(variant)) {
         fail(`Upload path "${resolvedPath}" points to the server's configured private key; no bytes were sent.`);

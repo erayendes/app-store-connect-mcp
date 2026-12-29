@@ -173,6 +173,9 @@ describe('what a failure tells the caller', () => {
     expect(parsed.suggestedAction).toMatch(/refused a value/);
     const locked = new AscApiError('App Store Connect API returned 409', 409, [{ code: 'STATE_ERROR', title: 'Invalid state' }]);
     expect(JSON.parse(formatError(locked, 'build_uploads__delete')).error.suggestedAction).toMatch(/in review or already released/);
+    // UNMODIFIABLE is an ENTITY_ERROR about state, not value (live run, 2026-12-16).
+    const unmodifiable = new AscApiError('App Store Connect API returned 409', 409, [{ code: 'ENTITY_ERROR.ATTRIBUTE.INVALID.UNMODIFIABLE', title: 'The provided entity contains a field that can not be modified in the current state' }]);
+    expect(JSON.parse(formatError(unmodifiable, 'x')).error.suggestedAction).toMatch(/in review or already released/);
   });
 
   it('says what to do for the Apple errors seen on live accounts, and leaves the rest alone', () => {
@@ -187,6 +190,8 @@ describe('what a failure tells the caller', () => {
       "You must provide a value for the relationship 'territory' with this request")).toMatch(/relationships\.territory[\s\S]*pricing__make_offer/);
     expect(remedy(422, 'Another build is in review.',
       'Another build in the same train is already in beta review. Please submit it again once it gets completed.')).toMatch(/one build per version/);
+    expect(remedy(409, 'The provided entity contains a field that can not be modified in the current state',
+      'There are active subscriptions in this group.')).toMatch(/subscription_groups__subscriptions__list[\s\S]*subscriptions__delete/);
     // Not one of them: the status hint stays.
     expect(remedy(409, 'The request cannot be fulfilled because of the state of another resource.',
       'Tester(s) cannot be assigned')).toMatch(/in review or already released/);

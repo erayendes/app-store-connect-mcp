@@ -12,13 +12,13 @@ Setup, seçtiklerinizin yanına **ASC-Core**'u da kaydeder: uygulamalarınızı 
 | `analytics` | `ASC-Analytics` | Satış ve raporlar | 19 | — |
 | `app-clips` | `ASC-AppClips` | App Clip'ler | 34 | — |
 | `background-assets` | `ASC-BackgroundAssets` | İndirilebilir içerik | 13 | — |
-| `distribution` | `ASC-Distribution` | Sürümler ve yayın | 81 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
+| `distribution` | `ASC-Distribution` | Sürümler ve yayın | 86 | app-encryption, app-review-information, builds, dma-distribution, phased-releases, publish, version |
 | `game-center` | `ASC-GameCenter` | Game Center | 149 | achievements, activities, challenges, groups, leaderboards, matchmaking, setup |
 | `general` | `ASC-General` | Uygulama bilgileri | 49 | android-link, app-accessibility, app-availabilities, app-categories, app-information, app-tags, legal |
 | `marketing` | `ASC-Marketing` | Mağaza sayfası ve yorumlar | 61 | app-events, custom-pp, customer-reviews, nominations, pp-optimization |
-| `monetization` | `ASC-Monetization` | Fiyatlar ve abonelikler | 190 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
-| `provisioning` | `ASC-Provisioning` | Sertifikalar ve cihazlar | 41 | bundle, certificates, devices, profiles, wallet |
-| `testflight` | `ASC-TestFlight` | Beta testi | 82 | external-testing, feedbacks, groups, test-builds, testers |
+| `monetization` | `ASC-Monetization` | Fiyatlar ve abonelikler | 192 | app-price, iap-offers, in-app-purchases, plan-promote, subscription, subscription-codes, subscription-offers, subscription-retention, subscription-win-back, transactions |
+| `provisioning` | `ASC-Provisioning` | Sertifikalar ve cihazlar | 44 | bundle, certificates, devices, profiles, wallet |
+| `testflight` | `ASC-TestFlight` | Beta testi | 83 | external-testing, feedbacks, groups, test-builds, testers |
 | `webhooks` | `ASC-Webhooks` | Sunucunuza bildirimler | 9 | — |
 | `xcode-cloud` | `ASC-XcodeCloud` | Bulutta build | 44 | repositories, workflows |
 | `core` | `ASC-Core` | Her profille gelir: uygulama bulma ve ekran görüntüleri | 16 | — |
@@ -58,7 +58,7 @@ Medya araçları (`media__*`) her ekran görüntüsünü, videoyu, görseli ve d
 <img src="https://raw.githubusercontent.com/erayendes/app-store-connect-mcp/main/assets/setup-web-step1.png" alt="Tarayıcıda kurulum, 1. adım: her profil araç sayısı ve token maliyetiyle; Monetization açık, iki alt profili seçili" width="560">
 
 [Kurulum](SETUP_tr.md) seçicisinde bir profili işaretleyin; imleci üstüne getirdiğinizde alt profillerin hepsi işaretli olarak açılır, istemediğinizi kaldırın.
-Örneğin `monetization` 190 araç; ama yalnızca abonelikler ve teklifleriyle uğraşıyorsanız 69 araçlık `monetization:subscription,subscription-offers` yeterlidir. Her iki durumda da sunucunun adı `ASC-Monetization` kalır.
+Örneğin `monetization` 192 araç; ama yalnızca abonelikler ve teklifleriyle uğraşıyorsanız 69 araçlık `monetization:subscription,subscription-offers` yeterlidir. Her iki durumda da sunucunun adı `ASC-Monetization` kalır.
 
 Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçları ve `asc__status`. Alt profillerinin yalnızca bir kısmıyla başlatılan bir sunucuya ayrıca `asc__call` ve `asc__describe` gelir; bunlar dışarıda bıraktığınız kısımlardaki okumalara ulaşır.
 
@@ -71,13 +71,13 @@ Bu sayfadaki araç sayıları, sunucunun listelediği araçlardır: kendi araçl
 
 | Rol | Kurun | Araç |
 |:--|:--|--:|
-| Yayın yöneticisi | `distribution` + `general` | 146 |
+| Yayın yöneticisi | `distribution` + `general` | 151 |
 | ASO / pazarlama | `marketing` + `analytics` | 96 |
-| QA / TestFlight | `testflight` | 98 |
-| Monetizasyon | `monetization` | 206 |
-| Oyun geliştirici | `game-center` + `distribution:version,publish` | 200 |
-| Müşteri desteği | `marketing:customer-reviews` + `monetization:transactions` | 51 |
-| Build ve imzalama | `provisioning` + `xcode-cloud` | 101 |
+| QA / TestFlight | `testflight` | 99 |
+| Monetizasyon | `monetization` | 208 |
+| Oyun geliştirici | `game-center` + `distribution:version,publish` | 202 |
+| Müşteri desteği | `marketing:customer-reviews` + `monetization:transactions` | 53 |
+| Build ve imzalama | `provisioning` + `xcode-cloud` | 104 |
 | Ekip yöneticisi | `access` | 33 |
 
 > [!TIP]
@@ -223,7 +223,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `bg_assets__vers__list` — Bir arka plan varlığına ait tüm sürümleri listeler
 - `release__submit_items` — Background asset sürümünü incelemeye gönderir
 
-### `distribution` · 81 araç
+### `distribution` · 86 araç
 
 **Sunucu:** `ASC-Distribution` · **Anahtar rolü:** App Manager
 
@@ -257,9 +257,9 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `review_details__update` — İnceleme iletişim ve erişim bilgilerini günceller
 - `asvs__review_detail__get` — Sürümün inceleme iletişim ve erişim bilgilerini getirir
 
-#### `distribution:builds` · 14 araç
+#### `distribution:builds` · 17 araç
 
-**İçinde ne var:** Yüklenen build'ler: yükleme kayıtları, paketler, dosya boyutları, build ayrıntıları.
+**İçinde ne var:** Yüklenen build'ler: yükleme kayıtları, paketler, dosya boyutları, build ayrıntıları. App Store dışında satılan Mac uygulamaları için notarization da burada.
 
 **Ne zaman gerekir:** Yüklediğiniz build'ler, boyutları ve ayrıntıları için. · **Anahtar rolü:** Developer
 
@@ -274,6 +274,9 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `builds__list` — Yüklenmiş build'leri listeler
 - `builds__update` — Build'in süresini bitirir veya şifreleme cevabını kaydeder
 - `build__wait_for_processing` — Yüklenen build'in işlenmesini bekler ve geçerli olup olmadığını söyler
+- `notary__submit` — Mac uygulamasını notarization için Apple'a gönderir
+- `notary__status` — Notarization sonucunu, sorun varsa nasıl düzeltileceğini gösterir
+- `notary__history` — Son notarization gönderimlerini listeler
 
 #### `distribution:dma-distribution` · 25 araç
 
@@ -316,7 +319,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `asv_release_requests__create` — Onaylanmış sürümü hemen yayımlar; geri alınamaz
 - `asvs__phased_release__get` — Sürümün kademeli yayın durumunu getirir
 
-#### `distribution:publish` · 14 araç
+#### `distribution:publish` · 16 araç
 
 **İçinde ne var:** İncelemeye gönderme ve yayınlama: inceleme başvuruları ve öğeleri, yayın istekleri, tek çağrılık gönderim makrosu.
 
@@ -333,6 +336,8 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `review_submissions__list` — İnceleme başvurularını listeler
 - `review_submissions__update` — İnceleme başvurusunu gönderir veya geri çeker
 - `release__submit` — Sürümü kontrol eder ve Apple incelemesine gönderir
+- `release__submission_status` — Gönderimlerin App Review'daki durumunu gösterir
+- `release__cancel_submission` — Gönderimi App Review'dan geri çeker
 
 #### `distribution:version` · 24 araç
 
@@ -790,7 +795,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `apps__asv_exps_v2__list` — Uygulamanın ürün sayfası testlerini listeler
 - `release__submit_items` — Ürün sayfası testini incelemeye gönderir
 
-### `monetization` · 190 araç
+### `monetization` · 192 araç
 
 **Sunucu:** `ASC-Monetization` · **Anahtar rolü:** App Manager
 
@@ -1048,7 +1053,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `win_back_offers__update` — Geri kazanma teklifinin koşullarını, tarihlerini ve tanıtım ayarlarını değiştirir
 - `pricing__make_offer` — Abonelik için tüm ülkelerde fiyatlı introductory, promosyon, geri kazanma veya elde tutma teklifi oluşturur
 
-#### `monetization:transactions` · 21 araç
+#### `monetization:transactions` · 23 araç
 
 **İçinde ne var:** App Store Server API: müşteri işlemleri, iadeler ve tüketim yanıtları, abonelik durumu, tek bir abonenin ya da tümünün yenileme tarihleri, retention mesajları.
 
@@ -1072,8 +1077,10 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `storekit__request_test_notification` — Apple'dan bildirim bağlantısını sınamak için deneme bildirimi göndermesini ister
 - `storekit__send_consumption_info` — İade talebi için Apple'a teslim ve kullanım bilgisini gönderir
 - `storekit__set_app_account_token` — Bir satın almayı kendi sisteminizdeki bir hesaba bağlar
+- `storekit__sign_promotional_offer` — Uygulamanızın promosyon teklifini gösterebilmesi için gereken imzayı oluşturur
+- `storekit__sign_introductory_offer` — Müşterinin tanıtım teklifinden yararlanıp yararlanamayacağını belirten imzayı oluşturur
 
-### `provisioning` · 41 araç
+### `provisioning` · 44 araç
 
 **Sunucu:** `ASC-Provisioning` · **Anahtar rolü:** Admin
 
@@ -1111,23 +1118,27 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `certificates__list` — Hesaptaki tüm imzalama sertifikalarını listeler
 - `certificates__update` — Bir imzalama sertifikasının etkinleştirilme durumunu günceller
 
-#### `provisioning:devices` · 7 araç
+#### `provisioning:devices` · 8 araç
 
 **İçinde ne var:** Kayıtlı test cihazları.
 
 **Ne zaman gerekir:** Test cihazlarını kaydetmek ve yönetmek için. · **Anahtar rolü:** Admin
 
+- `ad_hoc__register_devices` — Test cihazlarını UDID ile kaydeder, kayıtlı olanları atlar
 - `devices__create` — Geliştirici hesabına test için yeni bir cihaz kaydeder
 - `devices__get` — Kayıtlı bir test cihazının ayrıntılarını getirir
 - `devices__list` — Hesaba kayıtlı tüm test cihazlarını listeler
 - `devices__update` — Kayıtlı bir test cihazının adını veya durumunu günceller
 
-#### `provisioning:profiles` · 13 araç
+#### `provisioning:profiles` · 16 araç
 
 **İçinde ne var:** Provisioning profilleri ve bağladıkları bundle ID, sertifikalar ve cihazlar.
 
 **Ne zaman gerekir:** Bir uygulamayı, sertifikaları ve cihazları birbirine bağlayan provisioning profilleri için. · **Anahtar rolü:** Admin
 
+- `ad_hoc__check_devices` — Bir IPA'da ya da provisioning profilinde bulunmayan etkin cihazları listeler, profilin süresinin dolup dolmadığını söyler
+- `ad_hoc__make_profile` — Bir bundle ID'nin ad hoc profilini etkin tüm cihazlarla oluşturur; eksik cihaz varsa ya da profilin süresi dolmak üzereyse eskisini silip yenisini oluşturur
+- `ad_hoc__register_devices` — Test cihazlarını UDID ile kaydeder, kayıtlı olanları atlar
 - `bundle_ids__list` — Geliştirici hesabındaki tüm uygulama paket kimliklerini listeler
 - `certificates__list` — Hesaptaki tüm imzalama sertifikalarını listeler
 - `devices__list` — Hesaba kayıtlı tüm test cihazlarını listeler
@@ -1159,7 +1170,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `pass_type_ids__list` — Hesaptaki tüm Apple Cüzdan kartı tanıtıcılarını listeler
 - `pass_type_ids__update` — Bir Apple Cüzdan kartı tanıtıcısının adını günceller
 
-### `testflight` · 82 araç
+### `testflight` · 83 araç
 
 **Sunucu:** `ASC-TestFlight` · **Anahtar rolü:** Developer
 
@@ -1235,7 +1246,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `beta_groups__update` — Grubun adını, açık davet bağlantısını, katılım sınırını ve test seçeneklerini günceller
 - `testflight__assign_build_to_groups` — İşlenmiş bir build'i seçilen gruplara verir
 
-#### `testflight:test-builds` · 28 araç
+#### `testflight:test-builds` · 29 araç
 
 **İçinde ne var:** Testteki build'ler: “What to Test” notları, beta ayrıntıları, testçi bildirimleri, pre-release sürümler.
 
@@ -1266,6 +1277,7 @@ Her profilin içinde ne olduğu, ne zaman gerektiği, onu karşılayan en dar [a
 - `pre_release_vers__list` — Pre-release sürümleri listeler
 - `testflight__assign_build_to_groups` — İşlenmiş bir build'i seçilen gruplara verir
 - `build__wait_for_processing` — Yüklenen build'in işlenmesini bekler ve geçerli olup olmadığını söyler
+- `testflight__build_status` — Test edenlerin bir build'i neden göremediğini ve ne yapılacağını söyler
 
 #### `testflight:testers` · 18 araç
 

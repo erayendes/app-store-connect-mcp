@@ -20,13 +20,13 @@ so every pack below counts it.
 
 | You are | Install | Tools |
 |:--|:--|--:|
-| Release manager | `core` + `distribution` + `general` | 146 |
+| Release manager | `core` + `distribution` + `general` | 151 |
 | ASO / marketing | `core` + `marketing` + `analytics` | 96 |
-| QA / TestFlight | `core` + `testflight` | 98 |
-| Monetization | `core` + `monetization` | 206 |
-| Game developer | `core` + `game-center` + `distribution:version,publish` | 200 |
-| Customer support | `core` + `marketing:customer-reviews` + `monetization:transactions` | 51 |
-| Build & signing | `core` + `provisioning` + `xcode-cloud` | 101 |
+| QA / TestFlight | `core` + `testflight` | 99 |
+| Monetization | `core` + `monetization` | 208 |
+| Game developer | `core` + `game-center` + `distribution:version,publish` | 202 |
+| Customer support | `core` + `marketing:customer-reviews` + `monetization:transactions` | 53 |
+| Build & signing | `core` + `provisioning` + `xcode-cloud` | 104 |
 | Team admin | `core` + `access` | 33 |
 
 ```bash
@@ -36,7 +36,7 @@ npx -y @erayendes/asc-mcp register distribution general
 Ask “why did my Xcode Cloud build fail?” with `ci__diagnose_run` on `xcode-cloud`. It defaults to the newest failed or errored run within the newest 40, and lists only failed tests.
 
 Narrower is better than broader: `monetization:subscription-offers` is 17
-tools where `monetization` is 190, and the reads in the sub-profiles you
+tools where `monetization` is 192, and the reads in the sub-profiles you
 skipped are one `asc__call` away — the proxy reaches any read of its own
 profile, loaded or not; a write needs its sub-profile registered.
 
@@ -198,13 +198,13 @@ taşımıyor; bu yüzden aşağıdaki her paket onu da sayar.
 
 | Siz | Kurun | Araç |
 |:--|:--|--:|
-| Yayın yöneticisi | `core` + `distribution` + `general` | 146 |
+| Yayın yöneticisi | `core` + `distribution` + `general` | 151 |
 | ASO / pazarlama | `core` + `marketing` + `analytics` | 96 |
-| QA / TestFlight | `core` + `testflight` | 98 |
-| Monetizasyon | `core` + `monetization` | 206 |
-| Oyun geliştirici | `core` + `game-center` + `distribution:version,publish` | 200 |
-| Müşteri desteği | `core` + `marketing:customer-reviews` + `monetization:transactions` | 51 |
-| Build ve imzalama | `core` + `provisioning` + `xcode-cloud` | 101 |
+| QA / TestFlight | `core` + `testflight` | 99 |
+| Monetizasyon | `core` + `monetization` | 208 |
+| Oyun geliştirici | `core` + `game-center` + `distribution:version,publish` | 202 |
+| Müşteri desteği | `core` + `marketing:customer-reviews` + `monetization:transactions` | 53 |
+| Build ve imzalama | `core` + `provisioning` + `xcode-cloud` | 104 |
 | Ekip yöneticisi | `core` + `access` | 33 |
 
 ```bash
@@ -214,7 +214,7 @@ npx -y @erayendes/asc-mcp register distribution general
 “Xcode Cloud derlemem neden başarısız oldu?” sorusu için `xcode-cloud` profilinde `ci__diagnose_run` kullanın. En yeni 40 koşu içindeki en yeni hata vermiş (FAILED ya da ERRORED) koşuyu seçer ve yalnızca başarısız testleri listeler.
 
 Dar olan geniş olandan iyidir: `monetization:subscription-offers` 17 araç,
-`monetization` 190. Atladığınız sub-profile'lardaki okumalar bir `asc__call`
+`monetization` 192. Atladığınız sub-profile'lardaki okumalar bir `asc__call`
 uzaklıkta — proxy, yüklü olsun olmasın kendi profilindeki her okumaya ulaşır; bir yazma için o alt profilin kayıtlı olması gerekir.
 
 ---
